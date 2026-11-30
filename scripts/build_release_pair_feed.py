@@ -488,6 +488,7 @@ def finalize_product_site(index_path: Path, signature_path: Path, output: Path, 
             'content="width=device-width,initial-scale=1"><title>原神拉表下载</title><main>'
             f'<h1>原神拉表</h1><p>当前兼容组合为应用 {html.escape(app_version)} '
             f'和游戏数据 {html.escape(data_version)}。</p><ul>{"".join(links)}</ul>'
+            '<p><a href="https://github.com/Aiur-wzy/gs_ai_calculator/tree/main/examples/plans">方案共享库 · 下载与使用说明</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/compare?expand=1&amp;template=shared-plan.md">上传方案（PR）</a></p>'
             f'<p><a href="{PRODUCT_RELEASE_NOTES["app"]}">安装器及应用发行说明</a> · '
             f'<a href="{PRODUCT_RELEASE_NOTES["database"]}">数据库发行说明</a></p>'
             '<p>Windows 工件未做代码签名。本页提供 SHA-256 校验值。</p>'

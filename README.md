@@ -6,6 +6,12 @@
 
 原神拉表是 Windows 上的队伍排轴、能量与伤害计算工具。Agent 查询资料并整理计算输入，引擎执行计算；GUI 用于查看动作、Buff 和伤害时间轴，人工审核和寻找问题。
 
+## 方案共享库
+
+下载成型队伍的原生输入，按角色、命座、轮数和帧率选择。每份方案注明原 App、数据库及上传者。复用前请让 Agent 按本机版本适配副本并重新计算。也欢迎上传自己的方案，或提交已有方案的改进。
+
+**[下载方案与查看使用说明](examples/plans/README.md)** · [共建与上传](examples/plans/README.md#共建与上传) · [提交方案 PR](https://github.com/Aiur-wzy/gs_ai_calculator/compare?expand=1&template=shared-plan.md)
+
 ## 当前推荐的使用方式
 
 **当前建议通过 CLI 完成任务，使用 GPT-6.1 Sol 或能力更强的模型。GUI 的最佳用途是人工看图、审核方案、查找问题。**
