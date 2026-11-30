@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1] / "examples" / "plans"
 START = "<!-- catalog:start -->"
 END = "<!-- catalog:end -->"
-REPO = "https://github.com/Aiur-wzy/gs_ai_calculator"
+RAW = "https://raw.githubusercontent.com/Aiur-wzy/gs_ai_calculator/main/examples/plans"
 
 
 def handle(name):
@@ -57,8 +57,8 @@ def refresh(write):
             people += " · 修订 " + "、".join(names[1:])
         if row.get("credit"):
             people += " · " + cell(row["credit"])
-        link = f"[下载]({REPO}/raw/refs/heads/main/examples/plans/{filename})"
-        values = [cell(row["title"]) + " · " + link, cell("、".join(row["team"])),
+        link = f"[下载]({RAW}/{filename})"
+        values = [f'[{cell(row["title"])}]({filename}) · {link}', cell("、".join(row["team"])),
                   cell(row["description"]), f'{row["rounds"]} 轮 / {row["damage_window_seconds"]} 秒',
                   cell(version), people]
         groups.setdefault(row["category"], []).append("| " + " | ".join(values) + " |")
