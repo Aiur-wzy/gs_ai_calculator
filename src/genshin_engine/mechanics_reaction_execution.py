@@ -137,7 +137,7 @@ def project_special_damage(self: MechanicsExecutionPort, request, cycle, parent,
         hit = _special_damage_hit(request, contributor, index, cycle=cycle)
         event = {
             "id": hit["id"], "origin": cycle, "run_id": f"{cycle}:{hit['id']}",
-            "event": "reaction_damage", "character": contributor,
+            "event": "reaction_damage", "character": contributor, "area_id": request.get("area_id"),
             "reaction_type": request["reaction_type"], "element": hit["element"],
             "reaction_element": hit["element"], "damage_type_ids": ["damage.reaction"],
             "conditions": dict(self.conditions),
@@ -450,6 +450,33 @@ def enqueue_special_application(self: MechanicsExecutionPort, request, cycle, pa
     return child
 
 
+def project_ordinary_reaction_damage(self: MechanicsExecutionPort, request, cycle, parent):
+    from .ordinary_reactions import DAMAGE_ELEMENTS
+    reaction, actor, target = request["reaction_type"], request["owner"], request["target_id"]
+    event_id = request["event_id"]
+    if (request["time_tick"] != self.time or actor not in self.data["chars"] or
+            request["element"] != DAMAGE_ELEMENTS[reaction]):
+        raise ElementalPending("ordinary_reaction_projection_mismatch", "反应出伤时钟、触发者或元素不匹配。", event_id)
+    caption = {"overload": "超载", "superconduct": "超导", "electro_charged": "感电", "burning": "燃烧"}[reaction]
+    hit = {"id": event_id, "t": request["t"], "character": actor, "skill": caption, "hit_name": caption,
+           "damage_type_ids": ["damage.reaction"], "damage_system": "transformative", "element": request["element"],
+           "reaction": {"type": reaction}, "count": 1, "extensions": {"elemental": {
+               "mode": "ordinary_reaction", "target_id": target, "reaction_run_id": request["reaction_run_id"],
+               "parent_event_id": request["parent_event_id"], "source": request["source"]}}}
+    snapshot = self.ordinary_owner_samples.get((target, reaction))
+    if snapshot is None or snapshot[0] != request["reaction_run_id"]:
+        raise ElementalPending("ordinary_owner_sample_missing", "缺少本次反应发生时触发者的属性采样。", event_id)
+    event = {**hit, "event": "reaction_damage", "target_id": target, "origin": cycle, "run_id": event_id,
+             "conditions": dict(self.conditions), "action_id": request["action_id"],
+             "reaction_type": reaction, "reaction_element": request["element"], "reaction_snapshot": snapshot[1]}
+    payload = {"hit": hit, "descriptor": {"report": True}}
+    self.count_event("reaction_damage")
+    prepare_projected_damage(self, event, payload, request["reaction_id"])
+    self.phase(event, "pre", parent)
+    self.hit(event, payload)
+    self.phase(event, "post", {**parent, "id": event_id, "run_id": event_id})
+
+
 def project_ordinary_bloom_damage(self: MechanicsExecutionPort, request, cycle, parent):
     """Project one reviewed ordinary Dendro-core rupture at detonation time."""
     event_id = request.get("event_id", "ordinary_bloom_damage_request")
@@ -458,8 +485,11 @@ def project_ordinary_bloom_damage(self: MechanicsExecutionPort, request, cycle, 
         "max_hits": 2,
         "scope": ["owner", "target_id", "reaction_type"],
     }
-    if (request.get("core_variant") != "ordinary"
-            or request.get("core_lifetime_seconds") != 6
+    kind = request.get("reaction_type")
+    variant, lifetime = request.get("core_variant"), request.get("core_lifetime_seconds")
+    bounty = (variant == "bountiful" and bool(request.get("bounty_event_id")) and kind == "bloom"
+              and isinstance(lifetime, (int, float)) and 0 < lifetime < 6)
+    if (not (bounty or variant == "ordinary" and lifetime == 6)
             or request.get("field_limit") != 5
             or request.get("damage_sequence") != expected_sequence):
         raise ElementalPending(
@@ -472,7 +502,7 @@ def project_ordinary_bloom_damage(self: MechanicsExecutionPort, request, cycle, 
              "damage_sequence": copy.deepcopy(request.get("damage_sequence"))},
         )
     if (request.get("type") != "ordinary_bloom_damage_request"
-            or request.get("reaction_type") != "bloom"
+            or kind not in ("bloom", "hyperbloom", "burgeon")
             or request.get("damage_system") != "transformative"
             or request.get("element") != "dendro"
             or request.get("status") != "ready_for_damage_projection"):
@@ -506,13 +536,14 @@ def project_ordinary_bloom_damage(self: MechanicsExecutionPort, request, cycle, 
             "草原核没有保留可核对的元素附着贡献者。",
             event_id, {"contributor_ids": copy.deepcopy(contributors)},
         )
-    if request.get("reason") not in ("natural_expiry", "field_limit_oldest"):
+    reasons = ("natural_expiry", "field_limit_oldest") if kind == "bloom" else ("elemental_core_contact",)
+    if request.get("reason") not in reasons or (kind != "bloom" and not request.get("contact_event_id")):
         raise ElementalPending(
             "ordinary_bloom_detonation_reason_unreviewed",
             "草原核爆炸原因尚未接入普通绽放投影。",
             event_id, {"reason": request.get("reason")},
         )
-    key = (owner, target_id, "bloom")
+    key = (owner, target_id, kind)
     state = self.ordinary_bloom_damage_windows.get(key)
     reset_ticks = TICKS // 2
     if state is None or self.time >= state["anchor"] + reset_ticks:
@@ -529,12 +560,12 @@ def project_ordinary_bloom_damage(self: MechanicsExecutionPort, request, cycle, 
     admission = {
         "type": "ordinary_bloom_damage_admission", "event_id": event_id,
         "cycle": cycle, "t": self.time/TICKS, "time_tick": self.time,
-        "reaction_type": "bloom", "owner": owner, "target_id": target_id,
+        "reaction_type": kind, "owner": owner, "target_id": target_id,
         "area_id": request.get("area_id"), "reason": reason if allowed else "damage_sequence_blocked",
         "allowed": allowed, "sequence_index": sequence_index,
         "shared_key": list(key), "anchor_t": state["anchor"]/TICKS,
         "reset_at": (state["anchor"]+reset_ticks)/TICKS,
-        "core_variant": "ordinary", "detonation_reason": request["reason"],
+        "core_variant": variant, "detonation_reason": request["reason"],
         "status": "executed",
     }
     self.trace.append(copy.deepcopy(admission))
@@ -544,34 +575,34 @@ def project_ordinary_bloom_damage(self: MechanicsExecutionPort, request, cycle, 
     if not allowed:
         return
     register_generated(self, request, cycle)
+    caption = {"bloom": "丰穰之核" if bounty else "绽放", "hyperbloom": "超绽放", "burgeon": "烈绽放"}[kind]
     hit = {
         "id": event_id, "t": request["t"], "character": owner,
-        "skill": "绽放", "hit_name": ("草原核爆炸（自然到期）"
-            if request["reason"] == "natural_expiry" else "草原核爆炸（场上上限）"),
-        "description": "普通草原核爆炸；归属生成核心的触发角色，属性在爆炸时读取。",
+        "skill": caption, "hit_name": ({"natural_expiry": "草原核爆炸（自然到期）",
+            "field_limit_oldest": "草原核爆炸（场上上限）"}.get(request["reason"], caption) if not bounty else caption),
+        "description": "按核的实际去向和结算角色读取属性。",
         "damage_type_ids": ["damage.reaction"],
         "damage_system": "transformative", "element": "dendro",
-        "reaction": {"type": "bloom"}, "count": 1,
+        "reaction": {"type": kind}, "count": 1,
         "extensions": {"elemental": {
             "mode": "ordinary_bloom_core_runtime",
             "target_id": target_id, "area_id": request.get("area_id"),
             "parent_reaction_id": request.get("parent_reaction_id"),
-            "core_variant": "ordinary", "detonation_reason": request["reason"],
+            "core_variant": variant, "detonation_reason": request["reason"],
+            **{key: request[key] for key in ("core_id", "creator", "contact_event_id", "bounty_event_id") if key in request},
             "owner_sample_phase": "core_detonation",
             "target_sample_phase": "core_detonation",
             "damage_sequence": copy.deepcopy(admission),
             "contributor_ids": copy.deepcopy(contributors),
             "source": request.get("source"),
-            "target_selection_policy": "declared_single_target",
-            "area_multi_target_projection": "not_implemented",
-            "owner_survival_assumption": "party_member_available_no_death_state_model",
+            "target_selection_policy": "declared_contact_targets" if kind != "bloom" else "declared_single_target",
         }},
     }
     event = {
         **hit, "event": "reaction_damage", "origin": cycle,
         "run_id": f"{cycle}:{event_id}", "conditions": dict(self.conditions),
         "action_id": None, "action_type_id": None,
-        "reaction_type": "bloom", "reaction_element": "dendro",
+        "reaction_type": kind, "reaction_element": "dendro", "target_id": target_id,
         "reaction_snapshot": self.snapshot(),
     }
     generated_parent = {

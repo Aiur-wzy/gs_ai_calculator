@@ -20,11 +20,12 @@ from genshin_engine.elemental_schema import (
 )
 from genshin_engine.health_contract import (
     HEALTH_EXPR,
+    HEALTH_OUTCOMES,
     HEALTH_SCHEMA,
     health_capabilities,
 )
 from genshin_engine.particle_quantities import PARTICLE_COUNT, PARTICLE_MODE_FIELDS
-from genshin_engine.reaction_event_capabilities import reaction_listener_capabilities
+from genshin_engine.reaction_event_capabilities import OBSERVABLE_REACTION_TYPES, reaction_listener_capabilities
 from genshin_engine.registry import BENEFIT_TYPES
 from genshin_engine.resource_counter_schema import (
     COUNTER_LIMITS,
@@ -105,13 +106,13 @@ FILTER = obj({
     "event_refs": arr(RUNTIME_EVENT_REF_V2_SCHEMA),
     "action_type_ids": arr(STRING), "damage_type_ids": arr(STRING),
     "elements": arr({"enum": [*ELEMENTS, "physical"]}), "condition": STRING,
-    "reaction_types": arr({"enum": [
-        "vaporize", "melt", "swirl", "freeze", "crystallize",
-        "stellar_superconduct", "stellar_swirl",
-        "lunar_electro", "lunar_bloom", "lunar_crystallize",
-    ]}),
+    "reaction_types": arr({"enum": list(OBSERVABLE_REACTION_TYPES)}),
     "reaction_elements": arr({"enum": [*ELEMENTS]}),
     "owner_presence": {"enum": ["frontline", "any"]},
+    "health_outcome": {"enum": list(HEALTH_OUTCOMES)},
+    "vortex_mode": obj({"source_id": STRING, "mode": {"enum": ["ordinary", "roaming"]}}, ["source_id", "mode"]),
+    "critical_outcome": {"enum": ["critical", "noncritical"]},
+    "positive_damage": {"type": "boolean"},
     "action_admission": ACTION_ADMISSION_FILTER,
 }, ["event", "phase"])
 EXPR = {"oneOf": [NUM, obj({
@@ -121,6 +122,10 @@ EXPR = {"oneOf": [NUM, obj({
     "sample": {"enum": ["current", "trigger", "event"]}, "event_id": STRING,
     "basis": {"enum": ["total", "nonextra", "base"]},
 }, ["kind", "subject", "stat", "factor", "sample"])]}
+EXPR["oneOf"].append(obj({
+    "kind": {"const": "action_resource"}, "factor": NUM, "sample": {"const": "current"},
+    "add": NUM, "min": NUM, "max": NUM,
+}, ["kind", "factor", "sample"]))
 EXPR["oneOf"].append(obj({
     "kind": {"const": "counter_view"}, "view_id": STRING,
     "factor": NUM, "add": NUM, "min": NUM, "max": NUM,
@@ -140,13 +145,15 @@ EFFECT = obj({"id": STRING, "benefit_type_id": {"enum": [*BENEFIT_TYPES, "benefi
 QUOTA = obj({"capacity": {"type": "integer", "minimum": 1, "maximum": 10000},
              "scope": {"enum": ["per_beneficiary", "team"]},
              "unit": {"enum": ["damage_component_target"]},
-             "refresh": {"enum": ["reset", "add", "keep"]}, "consume": FILTER},
+             "refresh": {"enum": ["reset", "add", "keep"]}, "consume": FILTER, "ordinary_consume": FILTER},
             ["capacity", "scope", "refresh", "consume"])
-RESOURCE = obj({"id": STRING, "kind": {"enum": ["energy_direct", "particles"]},
+RESOURCE = obj({"id": STRING, "kind": {"enum": ["energy_direct", "particles", "cooldown_restore"]},
                 "delay": NONNEG, "amounts": {"type": "object", "additionalProperties": NONNEG},
                 "count": PARTICLE_COUNT, **PARTICLE_MODE_FIELDS,
                 "particle_type": {"enum": ["particle", "orb"]},
                 "element": {"enum": [*ELEMENTS, "clear"]}, "travel_time": NONNEG,
+                "character": STRING, "group": STRING,
+                "operation": {"enum": ["restore", "restore_rebase"]}, "charges": {"type": "integer", "minimum": 1},
                 "source_part": STRING}, ["id", "kind", "delay", "source_part"])
 ELIGIBILITY = obj({
     "contract": {"const": "beneficiary-eligibility-v1"},
@@ -157,14 +164,20 @@ ELIGIBILITY["x-label"] = "受益者资格"
 ELIGIBILITY["description"] = "触发时限定接收角色；不是伤害筛选。锁定名单切走后保留至到期。"
 RULE = obj({
     "id": STRING, "name_zh": STRING, "owner": STRING, "source_id": STRING,
-    "trigger": {"oneOf": [FILTER, THRESHOLD_TRIGGER]},
+    "trigger": {"oneOf": [FILTER, THRESHOLD_TRIGGER,
+        obj({"event": {"const": "health_state"}, "phase": {"const": "pre"},
+             "condition": STRING}, ["event", "phase", "condition"])]},
     "beneficiaries": obj({"mode": {"enum": ["self", "team", "characters", "frontline", "next_switch"]},
                           "characters": arr(STRING), "scope": {"enum": ["locked", "current_frontline", "current_offfield"]},
                           "eligibility": ELIGIBILITY}, ["mode", "scope"]),
     "timing": obj({"delay": NONNEG, "duration": NONNEG, "cooldown": NONNEG,
                    "cooldown_anchor": {"enum": ["success", "attempt"]}},
                   ["delay", "duration", "cooldown", "cooldown_anchor"]),
-    "stacking": obj({"max": {"type": "integer", "minimum": 1, "maximum": 1000},
+    "stacking": obj({"shared_key": STRING, "clear_on_hit": obj({
+                        "characters": {**arr(STRING), "minItems": 1, "uniqueItems": True},
+                        "critical_outcome": {"enum": ["critical", "noncritical"]}},
+                        ["characters", "critical_outcome"]),
+                     "max": {"type": "integer", "minimum": 1, "maximum": 1000},
                      "add": {"type": "integer", "minimum": 1, "maximum": 1000},
                      "policy": {"enum": ["refresh", "independent", "replace", "keep", "extend", "add_and_refresh"]}},
                     ["max", "add", "policy"]),
@@ -173,6 +186,7 @@ RULE = obj({
     "resource_damage": {**arr(RESOURCE_DAMAGE_SCHEMA), "minItems": 1}, **EVIDENCE,
 }, ["id", "name_zh", "owner", "source_id", "trigger", "beneficiaries", "timing", "stacking", "effects", "status", "source"])
 HIT_COMMON = {"action_id": STRING, "target_id": STRING, "report": {"type": "boolean"}, "self_snapshot_event": STRING,
+              "critical_outcome": {"enum": ["critical", "noncritical"]},
               "application": APPLICATION, "contact": CONTACT}
 CRYSTALLIZE_STATE_EVENT = obj({
     "id": STRING,
@@ -198,7 +212,17 @@ BLOOM_CORE_CONVERSION_EVENT = obj({**BLOOM_CORE_OPERATION_FIELDS,
 BLOOM_CORE_ABSORPTION_EVENT = obj({**BLOOM_CORE_OPERATION_FIELDS,
     "kind": {"const": "bloom_core_absorb"}, "maximum": {"type": "integer", "minimum": 1, "maximum": 256}},
     [*BLOOM_CORE_OPERATION_FIELDS, "kind", "maximum"])
-ELEMENTAL_STATE_EVENT = {"oneOf": [CRYSTALLIZE_STATE_EVENT, BLOOM_CORE_CONVERSION_EVENT, BLOOM_CORE_ABSORPTION_EVENT]}
+CORE_CONTACT = obj({**BLOOM_CORE_OPERATION_FIELDS, "kind": {"const": "bloom_core_contact"},
+    "element": {"enum": ["pyro", "electro"]}, "landed": {"type": "boolean"},
+    "core_ids": {**arr(STRING), "uniqueItems": True, "minItems": 1, "maxItems": 5},
+    "damage_target_ids": {**arr(STRING), "uniqueItems": True, "minItems": 1, "maxItems": 32}},
+    [*BLOOM_CORE_OPERATION_FIELDS, "kind", "element", "landed", "core_ids", "damage_target_ids"])
+BOUNTY = obj({**BLOOM_CORE_OPERATION_FIELDS, "kind": {"const": "bloom_core_bounty_open"},
+    "source_character_id": {"const": 10000070}, "dance_step": {"const": 3},
+    "core_lifetime_seconds": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 6}},
+    [*BLOOM_CORE_OPERATION_FIELDS, "kind", "source_character_id", "dance_step", "core_lifetime_seconds"])
+ELEMENTAL_STATE_EVENT = {"oneOf": [CRYSTALLIZE_STATE_EVENT, BLOOM_CORE_CONVERSION_EVENT, BLOOM_CORE_ABSORPTION_EVENT,
+                                   CORE_CONTACT, BOUNTY]}
 CONDITION_EVENT = obj({
     "id": STRING, "t": NONNEG, "order": INT, "condition": STRING, "repeat": REPEAT,
     "value": {"type": ["boolean", "null"], "x-label": "已知条件结果"},
@@ -289,6 +313,11 @@ MECHANICS_SCHEMA = obj({
     "manual_buff_repeat": {"enum": ["each_cycle", "once"]},
     "elemental_model": ELEMENTAL_SCHEMA,
     "target_scene": TARGET_SCENE_SCHEMA,
+    "vortex_mode_sources": {**arr(obj({"id": STRING, "area_id": STRING,
+        "action_ids": {**arr(STRING), "minItems": 1, "uniqueItems": True},
+        "duration_seconds": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
+        "after_seconds": {"type": "number", "minimum": 0, "maximum": 1000}, **EVIDENCE},
+        ["id", "area_id", "action_ids", "duration_seconds", "after_seconds", "status", "source"])), "maxItems": 16},
     "special_reaction_model": SPECIAL_REACTION_MODEL_SCHEMA,
     "special_reaction_party_capabilities": {
         **arr(PARTY_CAPABILITY_SCHEMA), "maxItems": 4,
@@ -444,7 +473,8 @@ def mechanics_capabilities():
         "elemental_state_operations": {
             "contract": "elemental-state-operation-v1",
             "input_field": "elemental_state_events",
-            "supported": ["crystallize_shard_pickup", "bloom_core_conversion_open", "bloom_core_absorb"],
+            "supported": ["crystallize_shard_pickup", "bloom_core_conversion_open", "bloom_core_absorb",
+                          "bloom_core_contact", "bloom_core_bounty_open"],
             "execution": "mechanics_event_queue",
             "crystallize_shard_pickup": {
                 "requires": ["gauge-multi-aura-v4", "真实shard_id", "明确拾取角色与目标"],
@@ -556,13 +586,13 @@ def mechanics_capabilities():
         "initial_state": "每条规则必须显式声明初始冷却与实例（空实例表示未触发）；未知不得填成已激活。",
         "manual_buff_repeat": "手工 Buff 的绝对窗口已逐次编排时显式写 once。需要每周期重新开始的窗口用 each_cycle，重叠窗口分别生效。旧文件省略此项时沿用 each_cycle。统计截止可恰好等于执行周期。",
         "beneficiaries": "frontline+locked 锁定触发时前台。current_frontline/current_offfield 从已登记的角色中筛选取样时位于前台/后台的角色。",
-        "component_target_quota": "quota.unit=damage_component_target：星扩散每段每个实际目标按规则实例扣一次团队池，前台/后台各自消耗并向同位置贡献者发放同一份收益。留空沿用逐命中次数。",
+        "component_target_quota": "星扩散每段每个实际目标按规则实例扣一次库存。ordinary_consume 允许普通水冰伤害使用该库存，vortex_mode_sources 根据战技与实际风旋切换。前后台可各有库存。",
         "limits": {"max_rules": 128, "max_expanded_events": 40000, "max_layers": 1000},
         "supported": ["动作开始/结束、切人、命中、显式条件触发", "实际接棒者", "内部冷却与延迟", "整体刷新与独立层到期",
                       "每角色/全队次数池", "逐事件前后相位", "显式命中偏移展开", "自己冻结/提供者当前/敌方当前",
                       "常量与单层属性比例/上下限", "确定性及显式期望数量产球与直接回能", "完整机制状态跨轮继承", "显式生命、治疗、生命之契和生命条件反馈",
                       "固定来源的逐命中目标条件暴击率（旧冻结参考合同）；general合同按显式伤害系统及实际公式消费常量",
                       "显式v4属性账的ATK/最大HP/DEF/EM/ER来源、传递取样及消费证明；支持范围以版本合同为准"],
-        "unsupported": ["从原文自动生成规则", "随机概率", "elemental 能力范围外的元素与反应", "多目标独立额度", "规则触发规则的递归链",
+        "unsupported": ["从原文自动生成规则", "随机抽样与分支枚举", "elemental 能力范围外的元素与反应", "未登记的多目标额度类型（已支持实际目标受益扣次及星扩散分项位置额度）", "规则触发规则的递归链",
                         "未声明属性图的转换依赖、图合同范围外属性或表达式", "任意表达式", "初始已冻结属性的活跃实例", "非动作开始时刻扣能", "自动排轴", "数据库关系补漏"],
     }

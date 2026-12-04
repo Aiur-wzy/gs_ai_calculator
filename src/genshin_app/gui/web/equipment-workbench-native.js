@@ -107,11 +107,17 @@ EQ.reportCalculation=(plan,calculation)=>{
 EQ.saveAgentCopy=async()=>{
   if(PL.state.draft&&!await PL.preview())return false;
   const source=PL.state.draft||PL.state.plan;if(!source)return false;
-  const path=window.prompt("保存待复核原生方案副本（请输入一个新文件路径）",`${RT.state.plansDir||"plans"}/装备修改待Agent复核-${Date.now()}.plan.json`);if(!path)return false;
   const report=UI.clone(PL.state.report||source.resolution||{}),plan=UI.clone(source),json=JSON.stringify(PL.input(source)),request=PL.state.request,
-    r=await callApi("save_plan",path,plan,null);
+    current=()=>source===(PL.state.draft||PL.state.plan)&&json===JSON.stringify(PL.input(source))&&request===PL.state.request;
+  let selected;
+  try{selected=await WB.pickUserFile({action:"save",document_kind:"native",suggested_name:`装备修改待复核-${Date.now()}.plan.json`});}
+  catch(error){setStatus(error.message||"无法选择保存位置");return false;}
+  if(!selected||selected.cancelled){setStatus("已取消保存，当前方案和装备草稿仍保留。");return false;}
+  if(!current()){setStatus("选择位置期间方案已变化，请重新核对后另存。");return false;}
+  if(selected.file_sha!=null||selected.path===RT.state.path){setStatus("请为待复核副本选择一个新的文件名。原文件已保留。");return false;}
+  const r=await callApi("save_plan",selected.path,plan,null);
   if(r.code){UI.error(r);setStatus(r.message||"副本保存失败");return false;}
-  if(source!==(PL.state.draft||PL.state.plan)||json!==JSON.stringify(PL.input(source))||request!==PL.state.request){
+  if(!current()){
     setStatus("已保存所提交的历史副本；当前方案已有变化，请重新检查当前配置。",{path:r.data.path});return true;}
   EQ.showFollowup(plan,report,r.data.path);setStatus("已另存交给 Agent 的原生方案，当前文件仍待保存",{path:r.data.path});return true;
 };
@@ -129,6 +135,7 @@ EQ.showFollowup=(plan,report,path="",calculated=false)=>{
   dialog.appBody.append(list,UI.details("全部缺项与来源定位",report.missing_inputs||report.issues||[]),text);
   const select=UI.button("选中任务说明",()=>{text.focus();text.select();}),save=UI.button("保存方案副本",()=>{
       if(current!==(PL.state.draft||PL.state.plan)||json!==JSON.stringify(PL.input(current))){setStatus("方案已变化，请返回后重新核对当前计算缺项。");return;}
+      if(dialog.finish("choose-copy")===false)return;
       return EQ.saveAgentCopy();}),back=UI.button("返回方案",()=>dialog.finish("back"));
   dialog.setActions(select,save,back);
   EQ.followupDialog=dialog;

@@ -1,5 +1,7 @@
 # 发行构建输入
 
+1.0.5 使用已签名的安装版配对 12 作为直接前代。清单保存在 `accepted-1.0.4-r2/release-pair-manifest.json`，来自正式 v3 索引。数据库继续使用 `1.0.4-r2/database-release-manifest.json`。便携包单独验收。
+
 App **1.0.4-r2** 构建使用 `accepted-1.0.4/release-pair-manifest.json` 作为上一份已验收的便携候选配对；它不构成公开更新路径。公开 1.0.3 的升级起点由 `accepted-1.0.3/stable-latest.json` 保留。本次精确数据库清单是 `1.0.4-r2/database-release-manifest.json`。构建须保留三个文件的原始字节。
 
 App **1.0.4** 使用 `1.0.3/release-pair-manifest.json` 作为正式前代配对。其 SHA-256 为 `06fef8ebed3b49da53df9a70e80f146eee0cf4e69e7e31f01144939ffdcfe056`。保留原始字节。

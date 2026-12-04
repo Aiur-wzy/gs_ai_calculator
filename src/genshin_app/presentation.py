@@ -62,6 +62,7 @@ STAT_LABELS = {
 ZONE_LABELS = {
     "base_add": "倍率后基础伤害加算", "base_mult": "基础伤害乘算",
     "stat_add": "面板平值加成", "stat_pct": "基础面板百分比加成",
+    "base_stat_add": "基础属性平值增加（参与百分比加成）",
     "dmg_bonus": "伤害加成", "crit_rate": "暴击率加成", "crit_dmg": "暴击伤害加成",
     "em": "元素精通加成", "reaction_bonus": "反应伤害加成",
     "reaction_flat": "反应伤害平值加算", "lunar_base": "月曜基础增伤",

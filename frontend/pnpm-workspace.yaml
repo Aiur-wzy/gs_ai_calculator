@@ -1,6 +1,11 @@
 packages:
   - .
 
+# Use the platform package pinned by the lockfile. A clean pnpm 11 install
+# should not run esbuild's optional postinstall download.
+allowBuilds:
+  esbuild: false
+
 overrides:
   '@types/react': 18.3.12
 

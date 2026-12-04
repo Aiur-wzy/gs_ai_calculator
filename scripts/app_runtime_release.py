@@ -60,3 +60,18 @@ def app_runtime_module_closure(source_root: Path, *, roots=APP_RUNTIME_ROOTS) ->
                     and module_source(source_root, dependency) is not None):
                 pending.add(dependency)
     return dict(sorted(result.items()))
+
+
+def worker_entry_modules(source_root: Path) -> set[str]:
+    """Only modules reachable from the separately packaged DSH entry belong to it."""
+    package = "genshin_app.dsh_plugin_worker"
+    if module_source(source_root, package + ".__main__") is None:
+        return set()
+    modules = app_runtime_module_closure(source_root, roots=(package + ".__main__",))
+    return {name for name in modules if name == package or name.startswith(package + ".")}
+
+
+def verify_worker_inventory(source_root: Path, inventory) -> None:
+    missing = worker_entry_modules(source_root) - set(inventory)
+    if missing:
+        raise ValueError(f"worker_archive_modules_missing:{sorted(missing)}")

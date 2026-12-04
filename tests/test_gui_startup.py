@@ -2,6 +2,7 @@
 
 import json
 import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -175,8 +176,42 @@ def test_verified_app_only_launches_main_without_database_service(tmp_path, monk
     assert api.ping()["data"]["app_identity"]["release_plan_state"] == "database_not_installed"
     assert api.db_overview()["reason"] == "database_not_installed"
     assert api.whiteboard_new()["code"] == 0
-    setup.validate_app_only.assert_called_once()
+    setup.validate_app_only.assert_called_once_with(startup=True)
     assert not (tmp_path / "genshin.db").exists()
+
+
+def test_signed_startup_can_open_whiteboard_while_legacy_service_verifies(tmp_path, monkeypatch):
+    service_entered = threading.Event()
+    close_service = threading.Event()
+    manager = Mock()
+
+    def ensure_running():
+        service_entered.set()
+        assert close_service.wait(5), "whiteboard was blocked by the legacy service"
+
+    manager.ensure_running.side_effect = ensure_running
+    manager.stop.side_effect = close_service.set
+    splash = SimpleNamespace(evaluate_js=Mock(), destroy=Mock())
+    main = SimpleNamespace()
+    create_window = Mock(side_effect=[splash, main])
+    monkeypatch.setitem(sys.modules, "webview", SimpleNamespace(
+        create_window=create_window, start=lambda callback, **_kwargs: callback(),
+    ))
+    monkeypatch.setattr(launcher, "ensure_data_dir", lambda path: path)
+    monkeypatch.setattr(launcher, "prepare_database_startup", Mock(return_value={
+        "state": "current_pair_ready", "app_integrity_scope": "startup_members", "can_start": True,
+    }))
+    monkeypatch.setattr(launcher, "ServiceManager", Mock(return_value=manager))
+    monkeypatch.setattr(launcher, "install_close_guard", Mock())
+
+    def main_ready(window, api):
+        assert window is main and api.ping()["code"] == 0
+        assert service_entered.wait(5)
+        assert not close_service.is_set()
+
+    assert launcher.run_gui(tmp_path, main_window_callback=main_ready, emit_startup_status=False) == 0
+    splash.destroy.assert_called_once()
+    manager.stop.assert_called_once()
 
 
 @pytest.mark.parametrize("has_database", [True, False], ids=["paired", "app-only"])
@@ -241,7 +276,7 @@ def test_frozen_registered_install_admits_main_window(tmp_path, monkeypatch, has
     else:
         gate.assert_not_called()
         service.assert_not_called()
-        setup.validate_app_only.assert_called_once()
+        setup.validate_app_only.assert_called_once_with(startup=True)
 
 
 @pytest.mark.parametrize("failure_stage", ["create_window", "close_guard", "start"])

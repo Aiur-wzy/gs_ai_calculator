@@ -203,7 +203,9 @@ def _catalog_schema(action):
 
 
 def _field_schema(name):
-    if name in {"definition_id", "origin_reference_id", "candidate_id", "mechanism_id"}:
+    # Action kinds are stable names such as action.elemental_burst. Treating
+    # every *_id as a numeric entity rejects even the reviewed Ayaka profile.
+    if name in {"definition_id", "origin_reference_id", "candidate_id", "mechanism_id", "action_type_id"}:
         return {"type": "string"}
     if name in {"selection", "context", "model_ref", "request"}:
         return {"type": "object"}

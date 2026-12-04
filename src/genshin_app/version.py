@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-APP_VERSION = "1.0.4"
+APP_VERSION = "1.0.5"
 UPDATE_MANIFEST_URL = ""  # 更新渠道确定后在此配置
 APP_DIR_NAME = 'GenshinCalcStable'
 
@@ -24,21 +24,14 @@ APP_DIR_NAME = 'GenshinCalcStable'
 # Advance the database ID/sequence only when database content or its own
 # release contract changes.  App compatibility is declared by PairManifest,
 # not by minting a duplicate database release.
-APP_RELEASE_ID = 'app-1.0.4-r2'
-RELEASE_PAIR_ID = 'pair-1.0.4-r2-db-7.2.54-r1'
+APP_RELEASE_ID = 'app-1.0.5'
+RELEASE_PAIR_ID = 'pair-1.0.5-db-7.2.54-r1'
 # APP_VERSION is the feature version; each release ID identifies one immutable
 # package and may never be reused for a different rebuild.
-RELEASE_PAIR_SEQUENCE = 12
-# Installed 1.0.4 first reuses the 1.0.3 database in pair 9. The portable
-# package goes from the last shipped portable pair (8) directly to pair 10.
-APP_ONLY_BRIDGE_FROM_TO = (10, 12)
-ACCEPTED_LEGACY_UPDATE_INDEX_SHA256 = 'e29d7b4557e5a92634681a8b2f384ed005eb605004ae54b8735f007b141a1943'
-# Exact bytes of the last accepted predecessor pair used by the portable
-# release build.  This prevents a builder from selecting an arbitrary older
-# in-repository pair merely because its sequence and database happen to look
-# compatible.  Advance this pin only after accepting a new portable candidate.
-ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = '8ca8ecce2737422cadcc5f3994ed969ed1cb0b9a4c08fb370988ef36e958638c'
-DATABASE_PAIR_POLICY = 'exact'
+RELEASE_PAIR_SEQUENCE = 13
+# Pair 12 is the signed installed release. The same database advances directly.
+ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = '47148c9bffe23c9ac18b8e0b56f4c3252027d5318a445ad771b3e8df0c73ea42'
+DATABASE_PAIR_POLICY = "exact"
 DATABASE_RELEASE_ID = "db-7.2.54-r1"
 DATABASE_RELEASE_SEQUENCE = 10
 DATABASE_RELEASE_CHANNEL = "stable"
@@ -60,7 +53,7 @@ NATIVE_AGENT_RUNTIME_GENERATION = "dsh_client_shell"
 # pins belong to historical release evidence, not executable fallback paths.
 # Set after the final runtime + frontend cohort has been reviewed together.
 NATIVE_AGENT_DSH_SHELL_MANIFEST_SHA256 = (
-    "7bf46cb68db0d6940682b92748c54bad8caf7f71b43189fb90466eba518c51c6"
+    "70c93ed8b415de1ae8c96fc42781f389e3b0f55458891a5816b57b36704f5d77"
 )
 NATIVE_AGENT_NODE_VERSION = "24.19.0"
 NATIVE_AGENT_NODE_BINARY_SHA256 = (

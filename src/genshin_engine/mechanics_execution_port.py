@@ -12,6 +12,8 @@ from typing import Any, Protocol
 
 
 class MechanicsExecutionPort(Protocol):
+    stack_clear_selectors: dict
+    damage_trigger_actors: set
     event_emitter: Any
     state_runtime: Any
     queue: Any

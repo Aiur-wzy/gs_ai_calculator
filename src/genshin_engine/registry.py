@@ -38,7 +38,7 @@ REACTION_TYPES = tuple(dict.fromkeys((
 )))
 
 _ZONE_LABELS = {
-    "base_add": "伤害基础平值加算", "stat_add": "面板平值加算",
+    "base_add": "伤害基础平值加算", "stat_add": "面板平值加算", "base_stat_add": "基础面板平值变化",
     "stat_pct": "按基础面板比例加算", "dmg_bonus": "传统增伤加算",
     "crit_rate": "暴击率加算", "crit_dmg": "暴击伤害加算", "em": "元素精通加算",
     "reaction_bonus": "反应增伤加算", "reaction_flat": "反应平值加算",
@@ -63,6 +63,8 @@ _STAT_LABELS = {
 
 
 def _zone_stats(zone: str) -> tuple[str, ...]:
+    if zone == "base_stat_add":
+        return ("atk",)
     if zone in ("stat_add", "stat_pct"):
         return ("atk", "hp", "def")
     if zone in ("dmg_bonus", "res_shred"):
@@ -81,7 +83,7 @@ for _zone in BUFF_ZONES:
             "id": _id, "label": f"{_ZONE_LABELS[_zone]}（{_STAT_LABELS[_stat]}）",
             "zone": _zone, "stat": _stat,
             "unit": "multiplier" if _mult else (
-                "flat" if _zone in ("base_add", "stat_add", "em", "reaction_flat") else "ratio"
+                "flat" if _zone in ("base_add", "stat_add", "base_stat_add", "em", "reaction_flat") else "ratio"
             ),
             "value_semantics": "multiply" if _mult else (
                 "add_base_fraction" if _zone == "stat_pct" else "add"

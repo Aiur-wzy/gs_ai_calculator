@@ -138,9 +138,9 @@ WS.releaseContextHistory = (node=WS.sidebar.ownedNode) => {
   if(!node||node!==WS.sidebar.ownedNode)return false;
   WS.sidebar.owner=null;WS.sidebar.ownedNode=null;node.hidden=true;WS.refreshSidebar();return true;
 };
-WS.refreshSidebar = () => {
+WS.refreshSidebar = snapshot => {
   if(!WS.sidebar.root)return;
-  const state=WS.pageChromeState(),page=WS.sidebarPages.find(item=>item.tab===state.context.tab);
+  const state=snapshot??WS.pageChromeState(),page=WS.sidebarPages.find(item=>item.tab===state.context.tab);
   for(const button of WS.sidebar.panel.querySelectorAll(".tab[data-tab]"))button.setAttribute("aria-current",button.dataset.tab===state.context.tab?"page":"false");
   const heading=WS.sidebar.context?.querySelector(".workspace-sidebar-context-title"),summary=WS.sidebar.context?.querySelector(".workspace-sidebar-context-summary");
   if(heading)heading.textContent=state.context.tab==="agent"?"对话项目":state.context.tab==="data"?"资料范围":"当前文档";
@@ -391,8 +391,8 @@ WS.openMenu = (index,focus=false) => {
 WS.pageChromeState = () => {
   const context=WS.commandContext(),labels=WS.sidebar.root?{whiteboard:"排轴白板",rotation:"计算模型（高级）",result:"计算报告",data:"资料库",agent:"AI 助手"}:{whiteboard:"创作白板",rotation:"高级编辑",result:"计算报告",data:"资料库",agent:"AI 助手"};
   let documentSummary="不依赖当前文档";
-  if(context.board){const board=window.WB?.state?.board;documentSummary=!board?"尚未打开文档":`${WB.dirty?.()?"尚未保存 · ":WB.state.path?"已保存 · ":"新白板 · "}${board.title||"未命名白板"}`;}
-  else if(context.plan){const template=window.RT?.tpl?.();documentSummary=!template?"尚未打开方案":`${window.PL?.dirty?.()?"尚未保存 · ":RT.state.path?"已保存 · ":"新方案 · "}${DS.prose(template.meta?.name||"未命名方案","方案中文名待补")}`;}
+  if(context.board){const board=window.WB?.state?.board;documentSummary=!board?"尚未打开文档":`${context.boardDirty?"尚未保存 · ":WB.state.path?"已保存 · ":"新白板 · "}${board.title||"未命名白板"}`;}
+  else if(context.plan){const template=window.RT?.tpl?.();documentSummary=!template?"尚未打开方案":`${context.planDirty?"尚未保存 · ":RT.state.path?"已保存 · ":"新方案 · "}${DS.prose(template.meta?.name||"未命名方案","方案中文名待补")}`;}
   else if(context.tab==="data")documentSummary="公共资料与版本维护";
   else if(context.tab==="agent")documentSummary="对话、任务和运行详情";
   return {context,title:labels[context.tab]||"工作区",documentSummary};
@@ -417,18 +417,20 @@ WS.openQuickMore = button => {
 };
 WS.refresh = () => {
   if(!WS.ready)return;
+  // Compare the document once per synchronous render. A later edit must take a new snapshot.
+  const chrome=WS.pageChromeState();
   const title=document.getElementById("workspace-plan-title"),template=window.RT?.tpl?.();
-  if(title){const name=template?.meta?.name||"未打开方案",dirty=!!window.PL?.dirty?.();title.textContent=`${dirty?"● ":""}${DS.prose(name,"方案中文名待补")}`;title.title=RT.state.path||"尚未保存";}
-  const chrome=WS.pageChromeState(),pageTitle=document.getElementById("workspace-page-title"),documentSummary=document.getElementById("workspace-document-summary"),statusSummary=document.getElementById("workspace-status-summary"),pageChrome=document.getElementById("workspace-page-chrome");
+  if(title){const name=template?.meta?.name||"未打开方案",dirty=chrome.context.planDirty;title.textContent=`${dirty?"● ":""}${DS.prose(name,"方案中文名待补")}`;title.title=RT.state.path||"尚未保存";}
+  const pageTitle=document.getElementById("workspace-page-title"),documentSummary=document.getElementById("workspace-document-summary"),statusSummary=document.getElementById("workspace-status-summary"),pageChrome=document.getElementById("workspace-page-chrome");
   if(pageTitle)pageTitle.textContent=chrome.title;if(documentSummary)documentSummary.textContent=chrome.documentSummary;if(statusSummary)statusSummary.textContent=chrome.documentSummary;
   if(pageChrome)pageChrome.dataset.page=chrome.context.tab;
-  const quick=document.getElementById("workspace-quick");if(!quick){WS.refreshSidebar();return;}
+  const quick=document.getElementById("workspace-quick");if(!quick){WS.refreshSidebar(chrome);return;}
   const registry=WS.registerCommands(),configuration=WS.quickConfiguration(chrome.context),items=configuration.direct.map(id=>registry.resolve(id,chrome.context)).filter(command=>command?.visible),
     more=configuration.more.map(id=>registry.resolve(id,chrome.context)).filter(command=>command?.visible),signature=JSON.stringify({page:chrome.context.tab,direct:items.map(item=>[item.id,item.label,item.enabled]),more:more.map(item=>[item.id,item.enabled])});
-  if(quick.dataset.signature===signature){WS.statusCenter?.render?.();WS.attentionShelf?.render?.();WS.refreshSidebar();return;}quick.dataset.signature=signature;quick.replaceChildren();
+  if(quick.dataset.signature===signature){WS.statusCenter?.render?.();WS.attentionShelf?.render?.();WS.refreshSidebar(chrome);return;}quick.dataset.signature=signature;quick.replaceChildren();
   for(const item of items.slice(0,2)){const button=UI.button(item.shortLabel,()=>WS.invoke(item.id),item.level==="primary"?"primary":"");button.disabled=!item.enabled;button.title=item.enabled?item.label:item.disabledReason;button.dataset.command=item.id;quick.append(button);}
   if(more.length){const button=UI.button("更多",()=>WS.openQuickMore(button),"workspace-more-button");button.setAttribute("aria-haspopup","menu");button.setAttribute("aria-expanded","false");quick.append(button);}
-  WS.statusCenter?.render?.();WS.attentionShelf?.render?.();WS.refreshSidebar();
+  WS.statusCenter?.render?.();WS.attentionShelf?.render?.();WS.refreshSidebar(chrome);
 };
 WS.init = () => {
   if(WS.ready)return;WS.ready=true;WS.loadPreferences();WS.registerCommands();const bar=document.getElementById("workspace-menubar");

@@ -342,9 +342,9 @@ def _read_input(path):
 @verification_scope
 def deliver_plan_file(
     plan_path, db_path, output_dir, *, overwrite=False, roles=None, energy_intent=None,
-    _session=None,
+    _session=None, candidate_session=None,
 ):
-    """Fresh file-only service. Keep all render work outside the DB read session."""
+    """Fresh calculation. Optional trusted context is only supplied by a bound caller. Keep all render work outside the DB read session."""
     from genshin_app.calculation_delivery_files import (
         prepare_delivery_directory,
         publish_calculation_delivery,
@@ -366,12 +366,13 @@ def deliver_plan_file(
         phase = "fresh_calculation"
         started = perf_counter()
         calculated = timed_call("calculate", run_plan_calc, copy.deepcopy(plan), database,
-                                capture_display=True, _session=_session)
+                                capture_display=True, _session=_session,
+                                **({"candidate_session": candidate_session} if candidate_session is not None else {}))
         fresh_seconds = perf_counter() - started
         phase = "build"
         built = timed_call("serialize_delivery", build_calculation_delivery,
             calculated, input_file_sha=source_sha, roles=selected, energy_intent=energy_intent,
-            _session=_session,
+            candidate_session=candidate_session, _session=_session,
         )
         built["timings"]["fresh_calc"] = fresh_seconds
         phase = "publish"

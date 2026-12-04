@@ -7,7 +7,7 @@ ED.defaultFilters = () => ({name:"",rarity:0,type:"",scope:"codex",setId:null});
 ED.unit = (value, unit) => value == null ? "未知（源缺值）" : ["percent","ratio"].includes(unit)
   ? `${Number((value * 100).toFixed(4))}%` : String(Number(Number(value).toFixed(5)));
 ED.name = item => DS.prose(item.name || "", `资料 ${item.id ?? item.affix_id}（中文名待补）`) || `资料 ${item.id ?? item.affix_id}（中文名待补）`;
-ED.sameVersion = value => !ED.dataVersion || JSON.stringify(value) === JSON.stringify(ED.dataVersion);
+ED.sameVersion = value => !ED.dataVersion || UI.sameDataVersion(value, ED.dataVersion);
 ED.record = record => { const n = UI.el("article", null, "eq-card");
   n.append(UI.el("h4", DS.prose(record.name || "效果原文","效果中文名待补")));
   n.append(DV.richText(DS.prose(record.desc_template || DV.DESC_STATUS[record.desc_status] || "当前没有原文")));
@@ -81,7 +81,7 @@ ED.open = async (id, previous) => { const req=++ED.detailRequest, category=ED.ca
   if(!ED.sameVersion(r.data.data_version)){ED.detail=null;ED.dataVersion=r.data.data_version;
     setStatus("资料版本已变化，请重新选择配置");PL.sourceChanged();ED.refresh();return;}
   ED.selectedId=id;ED.detail=r.data;ED.dataVersion=r.data.data_version;
-  const restore=previous?.id===id&&previous.picked&&JSON.stringify(previous.version)===JSON.stringify(r.data.data_version);
+  const restore=previous?.id===id&&previous.picked&&UI.sameDataVersion(previous.version,r.data.data_version);
   ED.picked=restore?previous.picked:{level:category==="weapon"?1:0,ascension:0,refinements:[],main_prop_id:null};
   if(category==="weapon"&&!restore) ED.picked.refinements=(r.data.effects||[]).map(g=>({source_index:g.source_index,
     affix_group_id:g.affix_group_id,refinement:g.refinements[0]?.refinement}));

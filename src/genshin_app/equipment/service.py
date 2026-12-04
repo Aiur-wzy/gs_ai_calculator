@@ -500,6 +500,10 @@ def run_plan_calc(
     if override_receipt is not None:
         result["calculation_override_receipt"] = copy.deepcopy(override_receipt)
     from genshin_app.default_assistance import safe_default_assistance
+    from .reviewed_effects import executed_branch_report
+    branch_report = executed_branch_report(report, result)
+    if branch_report:
+        report["equipment_branch_execution"] = branch_report
     report["default_assistance"] = safe_default_assistance(plan, db_path, result=result, report=report)
     # Factual read-only scope is sealed with the result and survives direct
     # exports. It neither adds missing inputs nor supplies execution authority.

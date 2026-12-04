@@ -75,6 +75,7 @@ class ActiveContactPacket:
         self.receipts = None
         self.immediate = defaultdict(list)
         self.after_members = []
+        self.fixed_samples = {}
 
     def prepare(self, runtime):
         self.prepared = True
@@ -84,6 +85,15 @@ class ActiveContactPacket:
             action_id = member["data"]["action_id"]
             ability = runtime.data["abilities"][runtime.data["actions"][action_id]["ability_id"]]
             hit = member["data"].get("hit")
+            if hit and runtime.fixed_sources:
+                # World may commit all targets when the first packet member is delivered.
+                # Freeze each target observation before that commit, retaining its own event ID.
+                from genshin_engine.target_state import GENERAL_TARGET_PROFILE, general_target_sample
+                target_id = application["target_id"]
+                self.fixed_samples[member["run_id"]] = {GENERAL_TARGET_PROFILE: general_target_sample(
+                    runtime.target_scene.targets[target_id], event_id=member["id"], run_id=member["run_id"],
+                    cycle=member["origin"], time=runtime.time, order=member["order"], target_id=target_id,
+                    status_runtime=runtime.target_status_runtime)}
             event = {"action_id": action_id, "character": ability["character"],
                      "element": hit["element"] if hit is not None else None}
             arguments.append(runtime._contact_arguments(member, event, application))

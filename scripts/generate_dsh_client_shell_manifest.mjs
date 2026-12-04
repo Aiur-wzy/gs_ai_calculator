@@ -42,7 +42,10 @@ export async function generateCandidateManifest(args) {
   if ([runtime, assets, node, output].some(value => typeof value !== 'string' || value.length === 0)) {
     throw new Error('usage: pinned-node generate_dsh_client_shell_manifest.mjs runtimeRoot assetsRoot nodeExe candidateOutput')
   }
-  const options = { runtimeRoot: resolve(runtime), assetsRoot: resolve(assets), nodeExecutable: resolve(node) }
+  const source = await readFile(new URL('../src/genshin_app/version.py', import.meta.url), 'utf8')
+  const appVersion = /^APP_VERSION\s*=\s*["'](\d+\.\d+\.\d+)["']/m.exec(source)?.[1]
+  if (!appVersion) throw new Error('Missing product APP_VERSION')
+  const options = { appVersion, runtimeRoot: resolve(runtime), assetsRoot: resolve(assets), nodeExecutable: resolve(node) }
   // Do this before scanning the 35k-file payload or creating a candidate.
   await assertInstalledPnpmLock(options.runtimeRoot)
   const manifest = await buildDshClientShellManifest(options)

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sqlite3
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from genshin_db.equipment import (
     equipment_datasets,
     validate_equipment,
 )
-from genshin_db.locking import database_lock
+from genshin_db.locking import LockBusyError, database_lock
 from genshin_db.validation import positive_int, text_field
 from genshin_db.validation import version_line as validate_line
 
@@ -42,6 +43,30 @@ __all__ = [
 ]
 
 _SESSION = ContextVar("equipment_read_session", default=None)
+_IMMUTABLE_DATABASE = ContextVar("immutable_equipment_database", default=None)
+
+
+@contextmanager
+def immutable_database_scope(db_path):
+    """Trusted component host selected a verified, immutable generation.
+
+    Standalone App databases and shared mutable databases must keep their
+    normal writer lock. The scope applies only to this path and this thread.
+    """
+    path = Path(db_path).resolve(strict=True)
+    if not path.is_file() or any(os.path.lexists(str(path) + suffix) for suffix in ("-journal", "-wal", "-shm")):
+        raise EquipmentError("此数据库存在活动日志，不能作为不可变组件使用。",
+                             "database_generation_not_immutable", 409)
+    token = _IMMUTABLE_DATABASE.set(path)
+    try:
+        yield
+    finally:
+        _IMMUTABLE_DATABASE.reset(token)
+
+
+def readonly_database_uri(path):
+    path = Path(path).resolve()
+    return path.as_uri() + ("?mode=ro&immutable=1" if _IMMUTABLE_DATABASE.get() == path else "?mode=ro")
 
 
 class _BorrowedConnection:
@@ -132,8 +157,14 @@ def equipment_read_session(db_path):
     if active is not None and active["path"] == path:
         yield
         return
-    with database_lock(path):
-        conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    with ExitStack() as locks:
+        try:
+            if _IMMUTABLE_DATABASE.get() != path:
+                locks.enter_context(database_lock(path))
+        except LockBusyError as exc:
+            raise EquipmentError("同一数据库正被其他操作占用。请等当前操作完成，再顺序重试原请求。",
+                                 "database_access_busy", 503, {"retryable": True}) from exc
+        conn = sqlite3.connect(readonly_database_uri(path), uri=True)
         conn.row_factory = sqlite3.Row
         conn.execute("BEGIN")
         token = _SESSION.set({"path": path, "conn": conn, "versions": {}})
@@ -449,11 +480,21 @@ def _pool(db_path, table, depot_id, version_line, prop_type, page, page_size):
             args.append(prop_type)
         rows, total = _listing(conn, table, where, args, page, size)
         items = []
+        growth_props = set()
+        if table == "artifact_main_prop":
+            levels = conn.execute("SELECT DISTINCT add_props_json FROM artifact_level WHERE version_line=? "
+                "AND source_rank IN (SELECT DISTINCT rarity FROM artifact WHERE main_prop_depot_id=? AND version_line=?)",
+                (version_line, depot_id, version_line))
+            for (payload,) in levels:
+                growth_props.update(part.get("propType") for part in json.loads(payload or "[]")
+                    if type(part.get("value")) in (int, float) and math.isfinite(part["value"]))
         for row in rows:
             stat = _value(row["prop_type"], row.get("value"), row["source_refs"])
             if table == "artifact_main_prop":
                 item = {k: row[k] for k in ("id", "depot_id", "prop_type", "affix_name", "source_refs")}
                 item.update(prop_name=stat["prop_name"], unit=stat["unit"])
+                item.update(growth_status="available" if row["prop_type"] in growth_props else "source_missing",
+                            drop_eligibility="unverified_by_pool_membership")
             else:
                 item = {"id": row["id"], "depot_id": depot_id, "source_group_id": row["source_group_id"], **stat}
             items.append(item)
@@ -479,8 +520,9 @@ def get_artifact_main_stats(db_path, artifact_id, level, main_prop_id, version_l
         source = _row(conn.execute("SELECT * FROM artifact_level WHERE source_rank=? AND source_level=? AND version_line=?", (artifact["rarity"], level + 1, version_line)).fetchone())
         if source is None:
             raise EquipmentError("圣遗物成长等级行缺失")
-        values = [p.get("value", 0) for p in source["add_props"] if p.get("propType") == prop["prop_type"]]
-        stat = _value(prop["prop_type"], sum(values) if values else None, artifact["source_refs"] + prop["source_refs"] + source["source_refs"])
+        values = [p.get("value") for p in source["add_props"] if p.get("propType") == prop["prop_type"]]
+        complete = values and all(type(v) in (int, float) and math.isfinite(v) for v in values)
+        stat = _value(prop["prop_type"], math.fsum(values) if complete else None, artifact["source_refs"] + prop["source_refs"] + source["source_refs"])
         return {"artifact_id": artifact_id, "version_line": version_line, "level": level, "source_level": level + 1,
                 "rarity": artifact["rarity"], "main_prop_id": main_prop_id, "depot_id": prop["depot_id"], "stat": stat,
                 "warnings": _value_warnings(stat, "artifact", artifact_id), "data_version": version}

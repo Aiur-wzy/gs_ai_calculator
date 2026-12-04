@@ -119,10 +119,10 @@ def test_legacy_models_keep_their_supported_callbacks(kind, expected_count):
 
 
 @pytest.mark.parametrize("event,phase,has_model,message", [
-    ("elemental_reaction", "pre", True, "自动反应触发需要元素模拟，且只支持反应后置相位。"),
-    ("elemental_reaction", "post", False, "自动反应触发需要元素模拟，且只支持反应后置相位。"),
+    ("elemental_reaction", "pre", True, "请提供对应的元素模型并使用 post。普通超载等来源需要 v4 的 ordinary_reactions 和真实元素接触。"),
+    ("elemental_reaction", "post", False, "请提供对应的元素模型并使用 post。普通超载等来源需要 v4 的 ordinary_reactions 和真实元素接触。"),
     ("reaction_damage", "pre", True, "反应伤害触发仅支持post相位。"),
-    ("reaction_damage", "post", False, "reaction_damage需要普通扩散v2。"),
+    ("reaction_damage", "post", False, "所选来源尚未提供出伤。剧变反应请检查 v4 ordinary_reactions，原激化仅产生状态。"),
 ])
 def test_existing_rule_diagnostics_keep_exact_shape(event, phase, has_model, message):
     values = setup(event=event, phase=phase, has_model=has_model)

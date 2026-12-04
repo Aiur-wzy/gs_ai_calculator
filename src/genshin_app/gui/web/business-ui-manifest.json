@@ -3,13 +3,13 @@
   "assets": [
     {
       "name": "business-ui.js",
-      "bytes": 341315,
-      "sha256": "6b36502f00f52f96909dfd53fa54e1b3deeac6a06c0f6a16045341ecee4bb994"
+      "bytes": 341480,
+      "sha256": "feac2c0983d730f359ac29eceddddf188f3833108c1d8dbd8be8190074877b48"
     },
     {
       "name": "business-ui.js.map",
-      "bytes": 809862,
-      "sha256": "e33d76bb15dec1b8d812747fd7767adb9908fa7b16a035e5de84544e70a41ffe"
+      "bytes": 810188,
+      "sha256": "21bc554aeadcc06045b9d935bf82f78ecb2b93adefff9016d311f175f22a1dd8"
     }
   ]
 }

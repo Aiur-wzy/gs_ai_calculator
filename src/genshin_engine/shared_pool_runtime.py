@@ -62,7 +62,7 @@ def validate_bindings(model, *, characters=None):
     for operation in config["operations"]:
         selector = operation["trigger"]
         path = "shared_pools.operations." + operation["id"] + ".trigger"
-        if not reaction_event_available(model, selector["event"]):
+        if not reaction_event_available(model, selector["event"], selector.get("reaction_types", ())):
             problems.append(issue("pool_reaction_event_unavailable",
                 "资源反应监听缺少能产生该事件的元素模型；手填反应倍率不能代替实际反应。", path))
         if not reaction_listener_phase_supported(selector):

@@ -50,6 +50,9 @@ const rebuildRows = () => {
   // 同刻记录保留 TD 给出的执行顺序，ID 只是标识，不能当作时序。
   for(const row of TV.rows)row.events.sort((a:any,b:any)=>a.start-b.start);
   TV.packKey=null;
+  // Keep the accessible table in the same scope as the chart, before display
+  // rows aggregate hits or expand shared effects into several lanes.
+  TV.onFilteredEvents?.(TV.mode,filtered);
   TV.renderControls(view);
 };
 

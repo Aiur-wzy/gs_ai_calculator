@@ -25,6 +25,34 @@ class OutputPolicy:
 
 
 _scope: ContextVar[OutputPolicy | None] = ContextVar("ordinary_output_policy", default=None)
+_worker_database: ContextVar[Path | None] = ContextVar("worker_output_database", default=None)
+
+
+@contextlib.contextmanager
+def worker_output_scope(database_path):
+    """The standalone DSH worker has a selected live database and no App installation."""
+    database = Path(database_path).resolve(strict=True)
+    if not database.is_file():
+        raise ValueError("Worker output requires an existing database file")
+    token = _worker_database.set(database)
+    try:
+        with ordinary_output_scope(database_path=database, data_dir=database.parent):
+            yield
+    finally:
+        _worker_database.reset(token)
+
+
+@contextlib.contextmanager
+def history_reader_output_scope(root):
+    """A database-free worker must not look for an installed App to export a report."""
+    root = Path(root).resolve(strict=True)
+    reserved = root / "no-live-database"
+    token = _worker_database.set(reserved)
+    try:
+        with ordinary_output_scope(database_path=reserved, data_dir=root):
+            yield
+    finally:
+        _worker_database.reset(token)
 
 
 def _key(path):
@@ -174,7 +202,10 @@ def validate_output_paths(outputs, *, input_paths=(), cas_paths=(),
     from genshin_app.paths import bundled_db_path, default_data_dir, is_frozen
 
     policy = _scope.get() or OutputPolicy()
-    files = policy.protected_files + database_files(bundled_db_path()) + database_files(default_data_dir() / "genshin.db")
+    selected_database = _worker_database.get()
+    if selected_database is None:
+        selected_database = default_data_dir() / "genshin.db"
+    files = policy.protected_files + database_files(bundled_db_path()) + database_files(selected_database)
     roots = policy.protected_roots
     if is_frozen():
         # _MEIPASS is usually the _internal child, while the sealed manifest

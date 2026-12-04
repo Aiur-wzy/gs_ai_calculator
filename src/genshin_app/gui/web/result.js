@@ -4,6 +4,7 @@
 window.RS = { state: { result: null, snapshot: null, request: 0, pending: false } };
 
 RS.reportOrigin=null;
+RS.lastSavedReport=null;
 RS.boardSnapshots=new WeakMap();
 RS.exportFeedback=new WeakMap();
 RS.renderExportFeedback=(node,record)=>{
@@ -16,6 +17,11 @@ RS.renderExportFeedback=(node,record)=>{
 };
 RS.enterReport = previous => {
   if(RS.nextReportOrigin){RS.reportOrigin=RS.nextReportOrigin;RS.nextReportOrigin=null;return;}
+  // Opening a historical report leaves both editable documents untouched.
+  // A visit to their empty pages must not displace the user's only report.
+  if(RS.lastSavedReport && !window.WB?.state.board && !window.PL?.state.plan && !RS.state.result && !window.RT?.state?.template?.hits?.length){
+    RS.reportOrigin=RS.lastSavedReport;return;
+  }
   if(previous==="whiteboard")RS.reportOrigin={kind:"whiteboard"};
   if(previous==="rotation")RS.reportOrigin={kind:"editor"};
 };
@@ -37,6 +43,7 @@ RS.openSavedReport=async(path,{expectedFileSha,isCurrent=()=>true,onError=respon
   }
   const value=response.data, plan=value.plan;
   RS.reportOrigin={kind:"saved",result:value.result,snapshot:RS.packageSnapshot(value,plan?.manual_template?.meta?.name||"计算结果",value.path||path)};
+  RS.lastSavedReport=RS.reportOrigin;
   if(window.WS?.tab()==="result")RS.renderAll();else RS.nextReportOrigin=RS.reportOrigin;
   return true;
 };
@@ -477,6 +484,12 @@ RS.renderAll = () => {
   body._current=current;body._pending=RS.state.pending;
   body._exportFeedbackNode=null;
   body.innerHTML = "";
+  if(RS.lastSavedReport&&report.kind!=="saved"){
+    const last=RS.lastSavedReport;
+    body.appendChild(UI.button("查看已保存报告 · "+last.snapshot.name,()=>{
+      RS.reportOrigin=last;RS.renderAll();window.WS?.refresh?.();
+    }));
+  }
   if (!res) {
     if(report.kind==="editor")window.XD?.render(body);
     const message=report.pending?"正在计算当前方案…":report.kind==="whiteboard"?"当前白板没有可用计算结果。完成计算并同步后，回到这里查看。":report.kind==="editor"?"当前计算模型尚未计算。点击「计算」查看结果。":"先从白板、计算模型或已保存结果打开一份报告。";

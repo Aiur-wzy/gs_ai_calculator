@@ -15,7 +15,11 @@ py -3.12 -m genshin_app capabilities
 
 已知问题范围时优先定向发现：`capabilities --command "equipment edit"`读取一条命令，`--section runtime_request_contract --pointer /actions/fragment`读取一个action。section和command不混用，pointer相对选中范围；返回的local_references补齐本地schema引用，不能忽略未解析／外部引用。它只是能力说明，不代表当前原生会话已经取得工具或写权限。
 
-### 三种入口的资源根
+### 按运行环境选择查询和计算入口
+
+**在官方 DSH 插件里**，先在当前工具目录中找 `gs_query_data`。传 `{"view":"capabilities"}` 可查角色、装备和附录的资料请求格式。用 `gs_read_skill` 阅读同一份项目资料。下面表中的 App 与 CLI 指令供各自入口使用。
+
+要做方案时，先用 `gs_candidate` 读当前草稿与修订，按工具要求提交原生输入并预检。用 `gs_calculate` 取得运行编号，随后用 `gs_run` 查进度、`gs_review_result` 查看命中和汇总。工具回执中计算已接纳、且用户需要审核方案时，用 `gs_review_handoff` 交到工作台，告诉用户打开「原神拉表」的「待审核方案」核对。正式写入和另存文件都有各自的回执。
 
 | 当前操作 | 查询注册表和作者字段 |
 |---|---|

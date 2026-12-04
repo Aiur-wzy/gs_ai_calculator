@@ -140,3 +140,8 @@ calc后按相关事件查看 `elemental_trace` 或结果的 `elemental.trace`：
 ## App与Excel同源
 
 仍用正常 `equipment compose/calc/workbook` 入口。当前可用 `equipment calc --plan plan.json --output result.json --summary` 保留完整结果到文件并仅回显短摘要；根据异常事件ID定向读取元素流水，避免整份trace反复进入上下文。Excel是本次状态机执行后固定事件结构的数值表；回执中 `elemental_profiles_initial_aura_icd_reactions=regenerate_required`。自动扩散伤害及来源序列同属本次固定结构。更改动作、命中、初态、档案、ICD、源资料或反应关系后，回原生方案重跑并重新导出。不要仅编辑旧表的反应因子或展开模板，便声称已模拟新的元素状态。
+### 普通剧变、激化与草核
+
+在 v4 元素输入中，`ordinary_reactions.contract=isolated-origin-v1` 可让已支持的普通接触产生超载、超导、感电、燃烧和激化的相应事件。按问题选择监听“反应发生”或“反应出伤”，并分别看父接触、触发者和实际受击者。超／蔓激化增加该次合格命中的基础伤害。混合元素穿透、持续反应扩散到额外目标等边界以本次能力及诊断为准，缺失后继可以在有依据的显式场景里补充。
+
+超／烈绽放用 `bloom_core_contact` 绑定实际接触的核、触发者及受击目标。自然爆炸能在附着输入中用 `core_rupture_target_ids` 指定实际受击者。妮露的特殊草核需要水草队与舞步来源。核一经转化或消耗，随后的普通爆炸不再发伤害。用同一个核编号检查生成、归属、去向和伤害。

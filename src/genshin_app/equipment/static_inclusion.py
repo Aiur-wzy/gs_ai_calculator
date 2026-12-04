@@ -147,7 +147,8 @@ def _snapshot(snap, profile):
 def _registered():
     """Validate fixed registrations; neither callers nor capability copies enroll one."""
     _need(fingerprint(PROFILE) == PROFILE_FINGERPRINT
-          and dict(PROP_MAP) == PROFILE["property_mapping"], "profile_changed", "profile")
+          and all(PROP_MAP.get(prop) == mapping for prop, mapping in PROFILE["property_mapping"].items()),
+          "profile_changed", "profile")
     _need(type(_REGISTERED_PROFILES) is tuple and 1 <= len(_REGISTERED_PROFILES) <= 16,
           "profile_registry", "profiles")
     found, scopes, legacy = set(), set(), 0
@@ -296,7 +297,7 @@ def _raw_affix(raw):
             continue
         _keys(p, ("propType", "value"), code="raw_properties", path=f"addProps/{index}")
         prop, value = p["propType"], p["value"]
-        _need(type(prop) is str and prop in PROP_MAP and prop not in seen, "raw_properties", f"addProps/{index}")
+        _need(type(prop) is str and prop in PROFILE["property_mapping"] and prop not in seen, "raw_properties", f"addProps/{index}")
         _need(type(value) in (int, float) and value > 0 and math.isfinite(value), "raw_properties", f"addProps/{index}/value")
         seen.add(prop)
         stat, mode = PROP_MAP[prop]

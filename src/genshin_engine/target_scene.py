@@ -61,9 +61,18 @@ def validate_scene(model):
             if not element_path.startswith("elemental_model.target"):
                 continue
             issues.append({**issue, "path": target_path+"."+element_path.removeprefix("elemental_model.")})
-    for key in ("fixed_effect_sources", "target_status_events", "target_status_rules",
+    from genshin_engine.target_state import GENERAL_TARGET_PROFILE
+    for source in model.get("fixed_effect_sources", ()):
+        if source["target_state_profile"] != GENERAL_TARGET_PROFILE:
+            issues.append(rotation_issue("target_scene_unsupported",
+                "静态多目标按实际目标读取 target-state-observation-v2。请改用该目标档案。",
+                "mechanics_model.fixed_effect_sources."+source["id"], severity="pending"))
+    for key in ("target_status_events", "target_status_rules",
                 "elemental_state_events", "special_damage_echoes"):
         if model.get(key):
+            if key == "elemental_state_events" and all(row["kind"] in ("bloom_core_contact", "bloom_core_bounty_open")
+                                                       for row in model[key]):
+                continue
             issues.append(rotation_issue(
                 "target_scene_unsupported", "静态多目标尚未接入该类目标状态操作，请核对公开能力范围。",
                 "mechanics_model." + key, severity="pending"))

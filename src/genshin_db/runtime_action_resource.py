@@ -42,14 +42,29 @@ def action_resource_capabilities():
                       "不解释命座、减CD、额外次数、退款、动作派发或能量门槛与消耗是否相等"]}
 
 
-@lru_cache(maxsize=1)
-def _cast_sequence_recipes():
+@lru_cache(maxsize=8)
+def _cast_sequence_recipes(commit=None):
     """Load small, reviewed semantic overlays; raw upstream remains the evidence source."""
     value = json.loads(resources.files("genshin_runtime").joinpath(
         "resources/cast_sequence_profiles.json").read_text("utf8"))
     if (not isinstance(value, dict) or value.get("schema_version") != 1
             or value.get("profile_version") != 2 or not isinstance(value.get("profiles"), list)):
         raise RuntimeError("cast sequence profile bundle is invalid")
+    for variant in value.get("snapshot_variants", ()):
+        base = next(p for p in value["profiles"] if p["id"] == variant["profile_id"])
+        adapted = copy.deepcopy(base)
+        adapted.update(upstream_commit=variant["commit"], normalization_profile_id=variant["normalization_profile_id"])
+        adapted["skill_source"]["source_sha256"] = variant["skill_source_sha256"]
+        adapted["ability_source"].update(source_sha256=variant["ability_source_sha256"], duration_field=variant["duration_field"])
+        for stage in adapted["stages"]:
+            field = "continuation_modifier_pointer" if "continuation_modifier_pointer" in stage else "terminal_modifier_pointer"
+            parent, _, name = stage[field].rsplit("/", 2)
+            stage[field] = f"{parent}/{variant['modifier_member']}/{name}"
+        value["profiles"].append(adapted)
+    from genshin_runtime.equipment_effect_snapshots import character_recipes
+    extra = character_recipes(commit).get("cast_sequence")
+    if extra and extra["upstream_commit"] == commit and not any(p["upstream_commit"]==commit and p["id"]==extra["id"] for p in value["profiles"]):
+        value["profiles"].append(extra)
     for profile in value["profiles"]:
         required = {"id", "version_line", "upstream_commit", "normalization_profile_id", "character_id",
                     "skill_depot_id", "group", "cooldown_start", "cooldown_charges",
@@ -85,7 +100,7 @@ def _cast_sequence_projection(nodes, state, entry):
     current validated snapshot before the row is exposed.
     """
     selection = entry["selection"]
-    matches = [profile for profile in _cast_sequence_recipes()["profiles"]
+    matches = [profile for profile in _cast_sequence_recipes(state["upstream_commit"])["profiles"]
                if profile["version_line"] == state["version_line"]
                and profile["upstream_commit"] == state["upstream_commit"]
                and profile["normalization_profile_id"] == state["normalization"]["profile_id"]

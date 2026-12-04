@@ -21,6 +21,10 @@ from genshin_engine.elemental_resolver_swirl import resolve_anemo
 def apply_multi_contact(contact: MultiAuraContact):
     contact.validate()
     state, element = contact.state, contact.element
+    if contact.runtime.model.get("ordinary_reactions"):
+        from .ordinary_reactions import resolve
+        if resolve(contact):
+            return
     freeze_child, non_freeze_auras = contact.freeze_child, contact.non_freeze_auras
     if (state.freezable and freeze_child and element in ("hydro", "cryo")
             and not non_freeze_auras):

@@ -1,0 +1,38 @@
+{
+  "snapshot_id": "19122e387327dc06e1fd6392f27a5a767e9bae884d23ff08ead3240cb07fe829",
+  "normalization": {
+    "mapping_fingerprint": "cb52e3904c2c67dddc9f9d0a48301b760e44f032d530a2e82b39cc35c899a648",
+    "normalization_version": 2,
+    "profile_id": "upstream-f11cf545-reviewed-schema-v1",
+    "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232"
+  },
+  "variants": {
+    "0": {
+      "name": "tap",
+      "attack_path": "/LALLGDIJKDE/0/AGIBCAHMOEA/0",
+      "graph": "c3c890648f2f5871e4a534577af4dd192f43f48de00bae0c7cf1f9f005176e16"
+    },
+    "1": {
+      "name": "hold",
+      "attack_path": "/LALLGDIJKDE/8/LCOCHKLDAPI",
+      "graph": "78915a33e07965cc2b372522991233948e3c7970b4484eb449bdf556f7232be6"
+    }
+  },
+  "levels": {
+    "1": "c57ee402b3da0fa75af7c80152750e3a2872eb8fbe0c5e78675fa98398416ef1",
+    "2": "1df3b99770bc7f42897216a4ba87b2bd4509401a566ef8d410756ea4ca14a377",
+    "3": "09d99514d275403123af6f4d153c4f15fea6aa984693cf582736c892238e1a09",
+    "4": "49747faf1eea1e4a9f8738888bfcca35521624d9106f2d846589a717a00a67c5",
+    "5": "973a8174250fddb21599dae98bd8f049b147620ee4750b095bdeb5f884bad262",
+    "6": "7bdbf351542710fe5083c35f1ac567671bedfc9c6395df013d89558afc9023b7",
+    "7": "37fd6938868e861dfadb6e787854834ec836662f82a292ed9f6b0fd868712c8d",
+    "8": "f160ec3fd5f3a7edc1d868409c1a22749a5d0243603cf96ee37ff8a367bccaf3",
+    "9": "79b7392dcea6d1cbc6ae9241c56aec731400bd1105644c38097638280a4314db",
+    "10": "b20df03c92c93d270e8435fa1f10503b3b732560299bbf36663f1842e36aae21",
+    "11": "d200e827c048c8aebac7081ca7a6b404e2b451b37034b7d32e132826ec27bf4a",
+    "12": "86277f60cb315d86869ac0a83b18e40cd978422a66761671adfa90c0e20edb7b",
+    "13": "909d8aed2f0983cf3b018df5f6620c7af6762f0ade82e6ceb08cff833e6b2221",
+    "14": "ed3f62b404f8d145a663f17bceebea597c093172a9dc91c06dea534612d4d07c",
+    "15": "6da3419eb5efd332651a35fc9e6afdb6bbaf14a006cafdfc8ade2a94417c35b3"
+  }
+}

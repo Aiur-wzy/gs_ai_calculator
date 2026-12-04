@@ -3,7 +3,6 @@
 Historical identities are frozen. A new snapshot requires a separately reviewed
 record and evidence, not replacement of a legacy commit label.
 """
-from genshin_app.equipment.panel_calculation import PROP_MAP
 
 PROFILE = {
     "id": "equipment-static-included-v1", "version": 1,
@@ -15,7 +14,6 @@ PROFILE = {
     "raw_parent_metadata": ["bagSortValue", "dungeonGroup", "disableFilter"],
     "duplicate_prop_type": "rejected_within_one_affix",
     "scope": "artifact_set_given_panel_only",
-    "property_mapping": dict(PROP_MAP),
 }
 # Fixed independently of the mutable data object; preserve the v1 identity.
 PROFILE_FINGERPRINT = "6dc628f5a73a244ad3bfe9d987fc08f91ecba2590abfa430eb3158fe64f5f39e"
@@ -65,6 +63,9 @@ PROFILE_V2 = {'id': 'equipment-static-included-v2',
                                       'profile_id': 'upstream-34208429-reviewed-schema-v1',
                                       'upstream_commit': '342084292ba4c3c6ec2bc34c045de4de72ae8d53'}}}
 PROFILE_V2_FINGERPRINT = 'e07844a863e6eea9a973e9213811446b0337f22bf5ed0800f6e1b683acbf7d49'
+# Both reviewed profiles used this exact property vocabulary. Adding a panel
+# attribute must not change an already distributed profile or its fingerprint.
+PROFILE["property_mapping"] = dict(PROFILE_V2["property_mapping"])
 
 # Reviewed current snapshot; source review never grants per-plan admission.
 PROFILE_V3 = {'id': 'equipment-static-included-v3',

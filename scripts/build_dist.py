@@ -917,7 +917,7 @@ def main() -> int:
         "--accepted-predecessor-pair-manifest",
         default=None,
         help=(
-            "最近已接受便携候选的release-pair-manifest.json；完整构建必填，"
+            "最近已接纳前代的release-pair-manifest.json（1.0.5 使用已签安装版配对 12）；完整构建必填，"
             "用于拒绝同序号分叉并驱动冻结CLI真实前代换代冒烟"
         ),
     )

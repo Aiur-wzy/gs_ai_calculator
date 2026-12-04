@@ -1,0 +1,733 @@
+{
+  "kind": "genshin-plan",
+  "plan_version": 3,
+  "plan_id": "d7c9e1fa-67d9-55c2-a783-b4d9c6db7a62",
+  "revision": 0,
+  "manual_template": {
+    "version": 2,
+    "form": "resolved",
+    "id_registry_version": 1,
+    "type_definitions": {
+      "damage_types": []
+    },
+    "enemy": {
+      "level": 90,
+      "resistance": {
+        "default": 0.1
+      }
+    },
+    "characters": [
+      {
+        "id": "a",
+        "level": 90,
+        "stats": {
+          "atk": 2000,
+          "base_atk": 1000,
+          "em": 0,
+          "crit_rate": 0,
+          "crit_dmg": 0.5,
+          "energy_recharge": 1
+        },
+        "name": "神里绫华（工程校验面板）"
+      },
+      {
+        "id": "b",
+        "level": 90,
+        "stats": {
+          "atk": 2000,
+          "base_atk": 1000,
+          "em": 0,
+          "crit_rate": 0,
+          "crit_dmg": 0.5,
+          "energy_recharge": 1
+        },
+        "name": "凯亚"
+      }
+    ],
+    "hits": [
+      {
+        "id": "h0",
+        "t": 0.2,
+        "character": "a",
+        "skill": "工程单次命中（非完整技能模拟）",
+        "hit_name": "释放前战技伤害",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic",
+        "element": "cryo",
+        "multiplier": 1
+      },
+      {
+        "id": "h1",
+        "t": 1.2,
+        "character": "a",
+        "skill": "工程单次命中（非完整技能模拟）",
+        "hit_name": "宗室生效内爆发伤害",
+        "damage_type_ids": [
+          "damage.elemental_burst"
+        ],
+        "damage_system": "classic",
+        "element": "cryo",
+        "multiplier": 1
+      },
+      {
+        "id": "h2",
+        "t": 13.0,
+        "character": "a",
+        "skill": "工程单次命中（非完整技能模拟）",
+        "hit_name": "宗室到期边界爆发伤害",
+        "damage_type_ids": [
+          "damage.elemental_burst"
+        ],
+        "damage_system": "classic",
+        "element": "cryo",
+        "multiplier": 1
+      },
+      {
+        "id": "probe0",
+        "t": 3.2,
+        "character": "b",
+        "skill": "工程单次命中（非完整技能模拟）",
+        "hit_name": "固定倍率读数",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic",
+        "element": "cryo",
+        "multiplier": 1
+      },
+      {
+        "id": "probe1",
+        "t": 14,
+        "character": "b",
+        "skill": "工程单次命中（非完整技能模拟）",
+        "hit_name": "固定倍率读数",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic",
+        "element": "cryo",
+        "multiplier": 1
+      },
+      {
+        "id": "probe2",
+        "t": 15,
+        "character": "b",
+        "skill": "工程单次命中（非完整技能模拟）",
+        "hit_name": "固定倍率读数",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic",
+        "element": "cryo",
+        "multiplier": 1
+      }
+    ],
+    "buffs": [],
+    "switches": [],
+    "loop_duration": 16,
+    "meta": {
+      "name": "上游宗室2+4联动工程校验（14秒）"
+    }
+  },
+  "equipment_inputs": {
+    "a": {
+      "mode": "panel",
+      "panel_policy": "static_included",
+      "panel_basis_mode": "manual",
+      "character_ref": {
+        "db_character_id": 10000002,
+        "version_line": "release"
+      },
+      "weapon": null,
+      "artifact_sets": [
+        {
+          "set_id": 15007,
+          "count": 4
+        }
+      ],
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "固定对照面板已含静态属性，效果来源以当版词缀为准。"
+        }
+      ],
+      "data_version": {
+        "version_line": "release",
+        "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+        "equipment_schema_version": 1,
+        "built_at": "2026-11-26T09:26:42-03:00"
+      }
+    },
+    "b": {
+      "mode": "panel",
+      "panel_policy": "static_included",
+      "panel_basis_mode": "manual",
+      "character_ref": {
+        "db_character_id": 10000015,
+        "version_line": "release"
+      },
+      "weapon": null,
+      "artifact_sets": [
+        {
+          "set_id": 15007,
+          "count": 4
+        }
+      ],
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "固定对照面板已含静态属性，效果来源以当版词缀为准。"
+        }
+      ],
+      "data_version": {
+        "version_line": "release",
+        "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+        "equipment_schema_version": 1,
+        "built_at": "2026-11-26T09:26:42-03:00"
+      }
+    }
+  },
+  "effect_bindings": [
+    {
+      "binding_id": "binding.47d83b656fa9ec10ebd8cd47",
+      "provider_character_id": "a",
+      "owner": {
+        "kind": "artifact_set",
+        "set_id": 15007,
+        "required_count": 2,
+        "affix_id": 2150070
+      },
+      "source_refs": [
+        {
+          "table": "EquipAffixExcelConfigData",
+          "key": {
+            "affixId": 2150070
+          },
+          "field": null,
+          "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232"
+        }
+      ],
+      "source_fingerprint": "883d32058eb78bd1bc11766c5f7f7288d8e530aea8826a35dd1eaf8f071089f5",
+      "coverage": {
+        "state": "complete",
+        "reviewed_by": "engine-effect-audit",
+        "source_fingerprint": "883d32058eb78bd1bc11766c5f7f7288d8e530aea8826a35dd1eaf8f071089f5",
+        "note": "书面核对来源及适用条件。"
+      },
+      "parts": [
+        {
+          "part_id": "burst_bonus",
+          "label": "爆发伤害+20%",
+          "state": "resolved",
+          "rule": {
+            "kind": "constant",
+            "value": 0.2
+          },
+          "delivery": {
+            "kind": "buff",
+            "start": 0,
+            "end": 14,
+            "scope": "team",
+            "target": "a",
+            "effect": {
+              "id": "burst_bonus",
+              "benefit_type_id": "benefit.dmg_bonus.all",
+              "zone": "dmg_bonus",
+              "stat": "all",
+              "applies_to": {
+                "mode": "types",
+                "damage_type_ids": [
+                  "damage.elemental_burst"
+                ]
+              }
+            }
+          },
+          "conditions": [],
+          "reason": null,
+          "dependencies": {
+            "mode": "source_only",
+            "context_fingerprint": null,
+            "note": "当版词缀"
+          }
+        }
+      ]
+    },
+    {
+      "binding_id": "binding.db5ce90ba28a43ef18579d1a",
+      "provider_character_id": "a",
+      "owner": {
+        "kind": "artifact_set",
+        "set_id": 15007,
+        "required_count": 4,
+        "affix_id": 2150071
+      },
+      "source_refs": [
+        {
+          "table": "EquipAffixExcelConfigData",
+          "key": {
+            "affixId": 2150071
+          },
+          "field": null,
+          "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232"
+        }
+      ],
+      "source_fingerprint": "b5ef6b7326230c87b25591872d36b6f02dcbd5cc9dfd6c8bd404b0bf18a9606c",
+      "coverage": {
+        "state": "complete",
+        "reviewed_by": "engine-effect-audit",
+        "source_fingerprint": "b5ef6b7326230c87b25591872d36b6f02dcbd5cc9dfd6c8bd404b0bf18a9606c",
+        "note": "书面核对来源及适用条件。"
+      },
+      "parts": [
+        {
+          "part_id": "team_attack",
+          "label": "成功释放爆发后全队攻%+20",
+          "state": "resolved",
+          "rule": {
+            "kind": "mechanics",
+            "rule_id": "noblesse-cast"
+          },
+          "delivery": {
+            "kind": "mechanics"
+          },
+          "reason": null,
+          "conditions": [],
+          "dependencies": {
+            "mode": "source_only",
+            "context_fingerprint": null,
+            "note": "当版词缀"
+          }
+        }
+      ]
+    },
+    {
+      "binding_id": "binding.f0787e79248e234ae3ba3d9b",
+      "provider_character_id": "b",
+      "owner": {
+        "kind": "artifact_set",
+        "set_id": 15007,
+        "required_count": 2,
+        "affix_id": 2150070
+      },
+      "source_refs": [
+        {
+          "table": "EquipAffixExcelConfigData",
+          "key": {
+            "affixId": 2150070
+          },
+          "field": null,
+          "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232"
+        }
+      ],
+      "source_fingerprint": "883d32058eb78bd1bc11766c5f7f7288d8e530aea8826a35dd1eaf8f071089f5",
+      "coverage": {
+        "state": "complete",
+        "reviewed_by": "engine-effect-audit",
+        "source_fingerprint": "883d32058eb78bd1bc11766c5f7f7288d8e530aea8826a35dd1eaf8f071089f5",
+        "note": "书面核对来源及适用条件。"
+      },
+      "parts": [
+        {
+          "part_id": "burst_bonus",
+          "label": "爆发伤害+20%",
+          "state": "resolved",
+          "rule": {
+            "kind": "constant",
+            "value": 0.2
+          },
+          "delivery": {
+            "kind": "buff",
+            "start": 0,
+            "end": 14,
+            "scope": "team",
+            "target": "b",
+            "effect": {
+              "id": "burst_bonus",
+              "benefit_type_id": "benefit.dmg_bonus.all",
+              "zone": "dmg_bonus",
+              "stat": "all",
+              "applies_to": {
+                "mode": "types",
+                "damage_type_ids": [
+                  "damage.elemental_burst"
+                ]
+              }
+            }
+          },
+          "conditions": [],
+          "reason": null,
+          "dependencies": {
+            "mode": "source_only",
+            "context_fingerprint": null,
+            "note": "当版词缀"
+          }
+        }
+      ]
+    },
+    {
+      "binding_id": "binding.0c7b6787ba6e38185e6b306f",
+      "provider_character_id": "b",
+      "owner": {
+        "kind": "artifact_set",
+        "set_id": 15007,
+        "required_count": 4,
+        "affix_id": 2150071
+      },
+      "source_refs": [
+        {
+          "table": "EquipAffixExcelConfigData",
+          "key": {
+            "affixId": 2150071
+          },
+          "field": null,
+          "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232"
+        }
+      ],
+      "source_fingerprint": "b5ef6b7326230c87b25591872d36b6f02dcbd5cc9dfd6c8bd404b0bf18a9606c",
+      "coverage": {
+        "state": "complete",
+        "reviewed_by": "engine-effect-audit",
+        "source_fingerprint": "b5ef6b7326230c87b25591872d36b6f02dcbd5cc9dfd6c8bd404b0bf18a9606c",
+        "note": "书面核对来源及适用条件。"
+      },
+      "parts": [
+        {
+          "part_id": "team_attack",
+          "label": "成功释放爆发后全队攻%+20",
+          "state": "resolved",
+          "rule": {
+            "kind": "mechanics",
+            "rule_id": "b-noblesse"
+          },
+          "delivery": {
+            "kind": "mechanics"
+          },
+          "reason": null,
+          "conditions": [],
+          "dependencies": {
+            "mode": "source_only",
+            "context_fingerprint": null,
+            "note": "当版词缀"
+          }
+        }
+      ]
+    }
+  ],
+  "manual_effect_dependencies": [],
+  "rotation_tuning": {
+    "buff_hit_matches": []
+  },
+  "resolution": {
+    "state": "pending"
+  },
+  "resolved_template": null,
+  "rotation_model": {
+    "schema_version": 1,
+    "period": 16,
+    "max_cycles": 3,
+    "initial_frontline": "a",
+    "characters": [
+      {
+        "id": "a",
+        "element": "cryo",
+        "energy_recharge": 1,
+        "energy_capacity": 80,
+        "initial_energy": 80,
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      },
+      {
+        "id": "b",
+        "element": "cryo",
+        "energy_recharge": 1,
+        "energy_capacity": 60,
+        "initial_energy": 60,
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      }
+    ],
+    "abilities": [
+      {
+        "id": "e",
+        "character": "a",
+        "action_type_id": "action.elemental_skill",
+        "cooldown": null,
+        "energy": null,
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      },
+      {
+        "id": "q",
+        "character": "a",
+        "action_type_id": "action.elemental_burst",
+        "cooldown": {
+          "group": "ayaka-burst",
+          "duration": 20,
+          "charges": 1,
+          "start": "action_start",
+          "recovery": "sequential"
+        },
+        "energy": {
+          "required": 80,
+          "amount": 80
+        },
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      },
+      {
+        "id": "swap",
+        "character": "a",
+        "action_type_id": "action.switch",
+        "cooldown": null,
+        "energy": null,
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      },
+      {
+        "id": "bq",
+        "character": "b",
+        "action_type_id": "action.elemental_burst",
+        "cooldown": null,
+        "energy": {
+          "required": 60,
+          "amount": 60
+        },
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      }
+    ],
+    "actions": [
+      {
+        "id": "cast",
+        "ability_id": "e",
+        "start": 0,
+        "occupation_end": 0.1,
+        "order": 0,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      },
+      {
+        "id": "burst-cast",
+        "ability_id": "q",
+        "start": 1,
+        "occupation_end": 1.1,
+        "order": 0,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      },
+      {
+        "id": "to-b",
+        "ability_id": "swap",
+        "start": 2,
+        "occupation_end": 2.1,
+        "order": 0,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "虚构确定性工程情景",
+        "switch_to": "b"
+      },
+      {
+        "id": "b-cast",
+        "ability_id": "bq",
+        "start": 3,
+        "occupation_end": 3.1,
+        "order": 0,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "虚构确定性工程情景"
+      }
+    ],
+    "events": [
+      {
+        "id": "burst-energy",
+        "type": "energy_spend",
+        "t": 1,
+        "order": 1,
+        "action_id": "burst-cast",
+        "character": "a",
+        "required": 80,
+        "amount": 80,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "数据库基础爆发耗能80，工程初态满能量"
+      },
+      {
+        "id": "b-cost",
+        "type": "energy_spend",
+        "t": 3,
+        "order": 1,
+        "action_id": "b-cast",
+        "character": "b",
+        "required": 60,
+        "amount": 60,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "数据库基础爆发耗能80，工程初态满能量"
+      }
+    ],
+    "initial_cooldowns": [
+      {
+        "character": "a",
+        "group": "ayaka-burst",
+        "ready_in": []
+      }
+    ]
+  },
+  "mechanics_model": {
+    "schema_version": 1,
+    "rules": [
+      {
+        "id": "noblesse-cast",
+        "name_zh": "宗室4件",
+        "owner": "a",
+        "source_id": "binding.db5ce90ba28a43ef18579d1a:team_attack",
+        "trigger": {
+          "event": "action_start",
+          "phase": "post",
+          "characters": [
+            "a"
+          ],
+          "action_type_ids": [
+            "action.elemental_burst"
+          ],
+          "action_ids": [
+            "burst-cast"
+          ]
+        },
+        "beneficiaries": {
+          "mode": "team",
+          "scope": "locked"
+        },
+        "timing": {
+          "delay": 0,
+          "duration": 12,
+          "cooldown": 0,
+          "cooldown_anchor": "success"
+        },
+        "stacking": {
+          "max": 1,
+          "add": 1,
+          "policy": "refresh"
+        },
+        "effects": [
+          {
+            "id": "atk",
+            "benefit_type_id": "benefit.stat_pct.atk",
+            "value": 0.2,
+            "domain": "self"
+          }
+        ],
+        "status": "assumed",
+        "source": "固定工程对照条件"
+      },
+      {
+        "id": "b-noblesse",
+        "name_zh": "宗室4件",
+        "owner": "b",
+        "source_id": "binding.0c7b6787ba6e38185e6b306f:team_attack",
+        "trigger": {
+          "event": "action_start",
+          "phase": "post",
+          "characters": [
+            "b"
+          ],
+          "action_type_ids": [
+            "action.elemental_burst"
+          ],
+          "action_ids": [
+            "b-cast"
+          ]
+        },
+        "beneficiaries": {
+          "mode": "team",
+          "scope": "locked"
+        },
+        "timing": {
+          "delay": 0,
+          "duration": 12,
+          "cooldown": 0,
+          "cooldown_anchor": "success"
+        },
+        "stacking": {
+          "max": 1,
+          "add": 1,
+          "policy": "refresh"
+        },
+        "effects": [
+          {
+            "id": "atk",
+            "benefit_type_id": "benefit.stat_pct.atk",
+            "value": 0.2,
+            "domain": "self"
+          }
+        ],
+        "status": "assumed",
+        "source": "固定工程对照条件"
+      }
+    ],
+    "hit_events": [
+      {
+        "hit_id": "h0",
+        "action_id": "cast",
+        "order": 10
+      },
+      {
+        "hit_id": "h1",
+        "action_id": "burst-cast",
+        "order": 11
+      },
+      {
+        "hit_id": "h2",
+        "action_id": "burst-cast",
+        "order": 12
+      },
+      {
+        "hit_id": "probe0",
+        "action_id": "b-cast",
+        "order": 20
+      },
+      {
+        "hit_id": "probe1",
+        "action_id": "b-cast",
+        "order": 21
+      },
+      {
+        "hit_id": "probe2",
+        "action_id": "b-cast",
+        "order": 22
+      }
+    ],
+    "hit_patterns": [],
+    "condition_events": [],
+    "initial_state": {
+      "rules": [
+        {
+          "rule_id": "noblesse-cast",
+          "cooldown_remaining": 0,
+          "instances": []
+        },
+        {
+          "rule_id": "b-noblesse",
+          "cooldown_remaining": 0,
+          "instances": []
+        }
+      ]
+    }
+  }
+}

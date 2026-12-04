@@ -75,11 +75,16 @@ def _make_cohort(tmp_path):
         pytest.skip("Pinned Node fixture unavailable")
     script = """
 import {buildDshClientShellManifest} from './agent-runtime/src/dsh-client-shell-runtime-contract.mjs';
-const value=await buildDshClientShellManifest({runtimeRoot:process.argv[1],assetsRoot:process.argv[2],nodeExecutable:process.argv[3]});
+const value=await buildDshClientShellManifest({
+  runtimeRoot:process.argv[1], assetsRoot:process.argv[2],
+  nodeExecutable:process.argv[3], appVersion:process.argv[4],
+});
 console.log(JSON.stringify(value));
 """
     result = subprocess.run([str(node), "--input-type=module", "-e", script, str(value.runtime),
-                             str(value.assets), str(value.node)], cwd=ROOT, check=True, capture_output=True, text=True)
+                             str(value.assets), str(value.node), value.manifest["app_version"]],
+                            cwd=ROOT, check=True, capture_output=True, text=True)
+    assert json.loads(result.stdout)["app_version"] == value.manifest["app_version"]
     value.manifest = json.loads(result.stdout)
     return value
 

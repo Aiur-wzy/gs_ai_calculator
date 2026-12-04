@@ -745,9 +745,9 @@
         "@deepseek-ai/dsh-client-ui-conversation/client"
       ],
       "immediately": false,
-      "executableSha256": "afe9ad8aa073e9448079d25f461f2afab7e7b905985d2b0a905952509a5feb94",
+      "executableSha256": "61e0045c513ecfb75b1490b70c78096e1a9482e988ce01f474beee9deea5eeba",
       "executableBytes": 278933
     }
   ],
-  "semanticSha256": "33ad4a3f049f4f123c8dbe6c5f5a16fde7310db0dc2cfdcfe5a5613e35cc640e"
+  "semanticSha256": "bcc4a03932fd239ca8b63ea91b55d8a580123b295e71f69389ba04e75a237196"
 }

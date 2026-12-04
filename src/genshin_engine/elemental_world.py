@@ -243,7 +243,7 @@ _CRYSTALLIZE_WORLD_INSTANCE_FIELDS = frozenset({
     "active_shield", "overflow_since", "revision",
 })
 _BLOOM_CORE_INSTANCE_FIELDS = frozenset({
-    "lifetime_ticks", "field_limit", "time", "cores", "replacement_cores", "conversions", "revision",
+    "lifetime_ticks", "field_limit", "time", "cores", "replacement_cores", "conversions", "bounty", "revision",
 })
 _CRYSTALLIZE_WORLD_METHOD_NAMES = frozenset(
     name for name, value in vars(CrystallizeWorldState).items()
@@ -359,6 +359,7 @@ def _domain_structure_violations(kind: str, state: Any) -> list[str]:
         }
     elif kind == "multi_state":
         predicates = {
+            "ordinary_clocks": keyed_dict_rows,
             "auras": keyed_dict_rows,
             "freezable": lambda value: exact(value, bool),
             "unfreezable_resolution": (
@@ -401,6 +402,7 @@ def _domain_structure_violations(kind: str, state: Any) -> list[str]:
             "time": lambda value: exact(value, int),
             "cores": dict_rows,
             "replacement_cores": dict_rows,
+            "bounty": optional_dict,
             "conversions": lambda value: exact(value, dict),
             "revision": lambda value: exact(value, int),
         }

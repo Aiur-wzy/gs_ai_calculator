@@ -26,14 +26,16 @@ class LimitedHitBenefitContext:
 def limited_hit_benefit_capabilities():
     return {"projection_version": 1, "graph_scope": "limited_hit_benefit_source_v1", "limits": dict(LIMITS),
         "selection": "character_id与param_index；slot或skill_id二选一；param_index为父伤害参数",
-        "scope": "C0/有效10级/完整精确父形状；数值来自Proud并重建唯一Talent写者",
+        "scope": "当前 7.2.54 申鹤零命点按与长按支持有效等级1～15，其他已审核快照取各自配方。未覆盖的收益可显式填写。",
         "whole_source_status": "partial", "execution_support": "not_evaluated",
         "reference_contract": reference_contract(), "source_ready_is_execution_ready": False}
 
 
 def _limit(kind):
-    raise RuntimeConfigError("有限次数收益完整来源超限；未截断", "response_too_large", 413,
-                             {"limit_kind": kind, "limits": dict(LIMITS)})
+    raise RuntimeConfigError("选中范围含有过多来源。请定位角色、技能和父伤害参数，或按同一技能的原文与参数填写有限次数收益。",
+                             "response_too_large", 413, {"limit_kind": kind, "limits": dict(LIMITS),
+                             "selection_fields": ["character_id","skill_id","skill_depot_id","param_index"],
+                             "recovery": "select_one_parent_or_materialize_explicit_quota"})
 
 
 class _Reader:
@@ -147,7 +149,7 @@ def get_limited_hit_benefit_context(db_path, *, character_id, param_index, slot=
         if key in cache:
             return copy.deepcopy(cache[key])
         if len(cache) >= 32:
-            _limit("cached_selections")
+            cache.pop(next(iter(cache)))
         reader = _Reader(conn, state)
         issues, ids = [], {"modifiers": []}
         def issue(code, message=None):
@@ -188,10 +190,30 @@ def get_limited_hit_benefit_context(db_path, *, character_id, param_index, slot=
         selection = {"character_id": character_id, "skill_depot_id": skill_depot_id, "skill_id": skill_id,
             "slot": slot, "matching_slots": [k for k, v in slots.items() if v == skill_id], "constellation": constellation,
             "active_constellation_ids": _ids(depot, "talents")[:constellation]}
-        if constellation != 0 or effective != 10 or "skill" not in selection["matching_slots"]:
-            issue("limited_hit_benefit_parent_scope_unsupported")
+        from genshin_runtime.limited_hit_benefit_snapshot import reviewed, selection_boundaries
+        current_variant = reviewed(state["upstream_commit"]).get("variants", {}).get(str(param_index))
+        current_quill = bool(current_variant) and skill_id == 10632
+        if constellation != 0 or (effective != 10 and not current_quill) or "skill" not in selection["matching_slots"]:
+            issue("limited_hit_benefit_parent_scope_unsupported",
+                  "该技能和分支尚无自动次数配方。可按所选技能查等级参数，以显式来源填写提供者、倍率、持续时间、次数和合格命中。")
         group = skill.get("proudSkillGroupId")
-        if effective is not None and type(group) is int and group > 0:
+        selected_parameters = None
+        # A runtime-only database has the source objects but no extracted talent
+        # table. Optional guidance must not obscure the existing pending reason.
+        # If the table exists, still surface malformed schema/data normally.
+        if (issues and effective is not None and type(group) is int and group > 0
+                and conn.execute("SELECT 1 FROM sqlite_master WHERE name='skill_param' "
+                                 "AND type IN ('table','view')").fetchone()):
+            raw = conn.execute("SELECT param_list, param_desc FROM skill_param WHERE "
+                               "version_line=? AND proud_skill_group_id=? AND level=?",
+                               (reader.line, group, effective)).fetchone()
+            if raw:
+                values = json.loads(raw["param_list"])
+                selected_parameters = {"proud_skill_group_id": group, "effective_level": effective,
+                    "values": values, "descriptions": json.loads(raw["param_desc"] or "[]"),
+                    "param_index": param_index, "selected_value": values[param_index] if param_index < len(values) else None,
+                    "snapshot_id": state["snapshot_id"], "binding_state": "explicit_rule_required"}
+        if not issues and effective is not None and type(group) is int and group > 0:
             root = reader.nodes.source("ExcelBinOutput/ProudSkillExcelConfigData.json")[1]
             if not isinstance(root, list):
                 raise RuntimeConfigError("ProudSkill来源根不是数组", "dataset_invalid", 500)
@@ -227,13 +249,27 @@ def get_limited_hit_benefit_context(db_path, *, character_id, param_index, slot=
                         ids["modifiers"] = [e["definition"]["definition_id"] for e in children]
                         for entry in [target, *children]:
                             reader.references(entry)
+                        if current_quill and param_index == 0:
+                            # Tap damage is on the bullet; Quill timing and capacity are on the dash ability.
+                            names = {op.get("abilityName") for op in view if op.get("paramSpecial") == "ElementalArt_L_Buff_Count"}
+                            rows = (reader.lookup("ability", names.pop(), path=target["source_path"], candidate=True)
+                                    if len(names) == 1 else [])
+                            if len(rows) == 1:
+                                buff = reader.entry(rows[0])
+                                record("benefit_ability", buff)
+                                mods = reader.children(buff)
+                                ids["benefit_modifiers"] = [e["definition"]["definition_id"] for e in mods]
+                                for entry in [buff, *mods]:
+                                    reader.references(entry)
+                            else:
+                                issue("limited_hit_benefit_unique_benefit_writer_required")
                     else:
                         issue("limited_hit_benefit_unique_parent_writer_required")
                 else:
                     issue("limited_hit_benefit_exact_talent_required")
             else:
                 issue("limited_hit_benefit_exact_proud_required")
-        else:
+        elif not issues:
             issue("limited_hit_benefit_exact_proud_required")
         records = {name: {**{k: copy.deepcopy(reader.entries[ident][k]) for k in
             ("definition", "source_path", "source_sha256", "json_pointer")},
@@ -249,8 +285,9 @@ def get_limited_hit_benefit_context(db_path, *, character_id, param_index, slot=
             "whole_source_status": "partial", "execution_support": "not_evaluated",
             "parent_bridge": {"status": "pending", "variant": None}, "benefit_candidates": [], "projection": {},
             "source_bundle": {"entries": list(reader.entries.values()), "entry_ids": ids,
-                "references": list(reader.refs.values()), "boundaries": copy.deepcopy(recipe()["boundaries"])},
-            "descriptions": descriptions, "reference_contract": reference_contract(), "issues": issues, "limits": dict(LIMITS)}
+                "references": list(reader.refs.values()), "boundaries": selection_boundaries(current_variant["name"])
+                if current_quill else copy.deepcopy(recipe()["boundaries"])},
+            "descriptions": descriptions, "reference_contract": reference_contract(state["upstream_commit"]), "issues": issues, "limits": dict(LIMITS)}
         if not issues:
             try:
                 rebuilt = rebuild_projection(result)
@@ -258,6 +295,8 @@ def get_limited_hit_benefit_context(db_path, *, character_id, param_index, slot=
                     benefit_candidates=[rebuilt["candidate"]], status="ready", source_status="ready", projection_status="ready")
             except (ValueError, KeyError, TypeError, IndexError, StopIteration, OverflowError) as exc:
                 issue("limited_hit_benefit_source_unreviewed", str(exc))
+        if selected_parameters is not None:
+            result["selected_parameters"] = selected_parameters
         result["semantic_dependency"] = limited_hit_benefit_source_payload(result)
         result["source_fingerprint"] = fingerprint(result["semantic_dependency"])
         result["content_fingerprint"] = fingerprint(result)

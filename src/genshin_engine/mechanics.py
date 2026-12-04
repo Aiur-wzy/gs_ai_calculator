@@ -70,6 +70,7 @@ from genshin_engine.mechanics_reaction_execution import (
     project_direct_lunar_damage,
     project_direct_stellar_damage,
     project_ordinary_bloom_damage,
+    project_ordinary_reaction_damage,
     project_special_damage,
     project_swirl_damage,
 )
@@ -185,10 +186,23 @@ class _Mechanics:
     def __init__(self, template, rotation, model, data, matches):
         self.template, self.rotation, self.model, self.data = template, rotation, model, data
         self.rules = {r["id"]: r for r in model["rules"]}
+        self.shared_buff_rules = {}
+        self.stack_clear_selectors = {}
+        self.damage_trigger_actors = set()
+        for rule in self.rules.values():
+            if "positive_damage" in rule["trigger"]:
+                self.damage_trigger_actors.update(rule["trigger"].get("characters", (c["id"] for c in template["characters"])))
+            if clear := rule["stacking"].get("clear_on_hit"):
+                self.stack_clear_selectors[rule["id"]] = {"event": "hit", "phase": "post", **clear}
+            if key := rule["stacking"].get("shared_key"):
+                self.shared_buff_rules.setdefault(key, []).append(rule["id"])
         self.component_quota_rules = tuple(
             rule for rule in self.rules.values()
             if (rule.get("quota") or {}).get("unit") == "damage_component_target")
         self.committed_component_ids = set()
+        from .vortex_mode import VortexModes
+        self.vortex_modes = VortexModes(model["vortex_mode_sources"]) if model.get("vortex_mode_sources") else None
+        self.action_pool_samples = {}
         self.has_beneficiary_eligibility = any("eligibility" in r["beneficiaries"] for r in self.rules.values())
         self.threshold_classic_rule_ids = _threshold_classic_rule_ids(model)
         self.fixed_sources = {s["id"]: s for s in model.get("fixed_effect_sources", [])}
@@ -204,6 +218,8 @@ class _Mechanics:
         self.snapshot_ids = {d["self_snapshot_event"] for d in [*model["hit_events"], *model["hit_patterns"]] if "self_snapshot_event" in d}
         self.snapshot_ids.update(e["value"]["event_id"] for r in model["rules"] for e in r["effects"]
                                  if isinstance(e["value"], dict) and e["value"].get("sample") == "event")
+        self.snapshot_ids.update(expr["event_id"] for row in model.get("health_model", {}).get("events", ())
+                                 if isinstance(expr := row.get("healing_multiplier"), dict) and expr.get("sample") == "event")
         self.captures = {c["id"]: c for c in model.get("snapshot_captures", [])}
         self.captures_by_action = {c["action_id"]: c for c in self.captures.values()}
         self.pending_captures, self.capture_receipts = {}, {}
@@ -238,10 +254,13 @@ class _Mechanics:
                                      if model.get('special_damage_echoes') else None)
         self.special_damage_weighting = []
         self.ordinary_bloom_damage_windows = {}
+        self.ordinary_owner_samples = {}
         self.generated_event_router = RuntimeEventRouter({
             "special_reaction_damage_request": self._project_special_damage,
             "special_reaction_application_request": self._enqueue_special_application,
             "ordinary_bloom_damage_request": self._project_ordinary_bloom_damage,
+            "bountiful_bloom_core_created": self._record_ordinary_bloom_core_created,
+            "ordinary_reaction_damage": lambda request, cycle, parent: project_ordinary_reaction_damage(self, request, cycle, parent),
             "ordinary_bloom_core_created": self._record_ordinary_bloom_core_created,
             "bloom_replacement_core_created": self._record_ordinary_bloom_core_created,
             "bloom_replacement_core_expired": self._record_ordinary_bloom_core_created,
@@ -256,6 +275,7 @@ class _Mechanics:
             dispatch_generated=self.generated_event_router.dispatch,
             observe_resource=self._observe_resource_change,
             has_world=self.target_scene is not None,
+            ordinary_clock=bool(model.get("elemental_model", {}).get("ordinary_reactions")),
         ))
         self.shared_pools = (pool_runtime.SharedPoolRuntime(model, list(data["chars"]),
             reserve_events=self._reserve_resource_events) if "shared_pools" in model else None)
@@ -266,6 +286,7 @@ class _Mechanics:
         self.attribute_runtime = None
         from genshin_engine.health_runtime import HealthRuntime
         self.health_runtime = HealthRuntime(model['health_model'], template) if 'health_model' in model else None
+        self.health_state_rules = [rule for rule in model["rules"] if rule["trigger"].get("event") == "health_state"]
         self.attribute_scaling_receipts = {}
         self.attribute_layer_serial = 0
         for initial in model["initial_state"]["rules"]:
@@ -281,6 +302,9 @@ class _Mechanics:
                     state["instances"][-1]["attribute_layers"] = self._new_attribute_layers(len(inst["remaining"]))
         if "attribute_model" in model:
             self.attribute_runtime = AttributeRuntime(self)
+        if self.health_state_rules:
+            from genshin_engine.health_mechanics import update_health_conditions
+            update_health_conditions(self, {"id": "initial", "run_id": "initial", "origin": 0})
         self.attribute_callbacks = callback_runtime.AttributeCallbackRuntime(self) if "attribute_callbacks" in model else None
 
     @property
@@ -529,7 +553,8 @@ class _Mechanics:
         from genshin_engine.runtime_event_match import register_runtime_matches
         register_runtime_matches(self, event, payload)
         if self.fixed_sources:
-            observe_target_profiles(self.elemental, self.fixed_sources.values(), event,
+            observed_target = self.target_scene.targets.get(event.get("target_id")) if self.target_scene else self.elemental
+            observe_target_profiles(observed_target, self.fixed_sources.values(), event,
                                     time=self.time, order=event.get("order", 0), hit=payload["hit"],
                                     status_runtime=self.target_status_runtime)
         return execute_hit(self, event, payload)
@@ -587,6 +612,8 @@ class _Mechanics:
                                       "matching_rule_ids": rules, "matching_operation_ids": operations})
 
     def _observe_resource_change(self, row, cycle, parent):
+        if self.vortex_modes:
+            self.vortex_modes.observe(row)
         enqueue_resource_changes(self, row, cycle, parent)
 
     def _drain_special_events(self, cycle=0, parent=None, events=None):
@@ -922,7 +949,7 @@ class _Mechanics:
                 frozen = None
                 if any(isinstance(e["value"], dict) and e["value"]["sample"] == "trigger" for e in self.rules[rid]["effects"]):
                     frozen = [sample.get("stats") if sample else None for sample in inst["layer_snapshots"]]
-                instances.append({"beneficiaries": inst["beneficiaries"], "expires_in": [e-time for e in inst["expires"]],
+                instances.append({"beneficiaries": inst["beneficiaries"], "expires_in": [None if e is None else e-time for e in inst["expires"]],
                                   "quota": dict(inst["quota"]), "frozen_stats": frozen})
                 if self.health_runtime:
                     from genshin_engine.health_runtime import health_signature
@@ -985,7 +1012,7 @@ class _Mechanics:
                    if any(r.get('resource_damage') for r in self.rules.values()) else {}),
                 **({'resource_trigger_counts': dict(self.resource_trigger_counts)} if self.resource_trigger_counts else {}),
                 **({'expected_effect_counts': dict(self.expected_effect_counts)} if self.expected_effect_counts else {}),
-                **({'health': self.health_runtime.boundary()} if self.health_runtime else {}),
+                **({'health': self.health_runtime.boundary(self.time)} if self.health_runtime else {}),
                 **({"shared_pools": self.shared_pools.boundary(time)} if self.shared_pools else {}),
                 **({"state_runtime": self.state_runtime.boundary(time)} if self.state_runtime else {}),
                 **({"ordinary_bloom_damage_windows": bloom_windows} if bloom_windows else {}),

@@ -51,6 +51,18 @@ class AttributeStatGraphLedger(AttributeGraphLedger):
         evaluated = super()._node_value(node, query)
         if 'issue' in evaluated or node['application']['kind'] == 'flat':
             return evaluated
+        if node['application']['kind'] == 'base_increase':
+            if node['stat'] != 'atk':
+                return {'issue': _issue('attribute_unit_scope', '仅支持基础攻击变化', node['id'])}
+            raw = evaluated['value']
+            if query['basis'] == 'base':
+                return evaluated
+            if 'static_percent' not in node['application']:
+                return {'issue': _issue('base_attack_composition_missing',
+                    '请填写已计入成品攻击的 static_atk_percent。', node['id'], status='pending')}
+            value = raw * (1 + node['application']['static_percent'])
+            return {'value': value, 'metadata': {**evaluated['metadata'],
+                    'raw_evaluated_value': raw, 'evaluated_value': value}}
         ref = self._application_base(node, query)
         self._stack[-1]['contribution_id'] = node['id']
         try:

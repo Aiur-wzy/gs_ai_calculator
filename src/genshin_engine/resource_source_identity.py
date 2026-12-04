@@ -43,6 +43,9 @@ def causal_envelope(rule, resource, event, parent):
 
 
 def benefit_keys(cause, resource):
-    recipients = sorted(resource['amounts']) if resource['kind'] == 'energy_direct' else ['particle_group']
+    if resource['kind'] == 'cooldown_restore':
+        recipients = [(resource['character'], resource['group'])]
+    else:
+        recipients = sorted(resource['amounts']) if resource['kind'] == 'energy_direct' else ['particle_group']
     return {(cause['run_id'], cause['phase'], cause['owner'], cause['source_id'], cause['source_part'],
              resource['kind'], receiver) for receiver in recipients}

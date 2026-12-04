@@ -65,13 +65,28 @@ def call_three(tmp_path, capsys, session, request):
     return [one, rows[1]["result"], session.call_tool("gs_query_runtime", {"request": request})]
 
 
-def test_actual_code_only_semantic_error_survives_all_public_boundaries(tmp_path, capsys, public_paths):
+@pytest.mark.parametrize("legacy_code_only", [False, True], ids=["current", "legacy-code-only"])
+def test_actual_code_only_semantic_error_survives_all_public_boundaries(
+        tmp_path, capsys, public_paths, monkeypatch, legacy_code_only):
+    # The current domain exception also exposes reason to GUI and plugin
+    # callers. Keep the original compatibility case through the same real
+    # query and adapters, removing only the new alias in that case.
+    if legacy_code_only:
+        create = admission.ActionAdmissionError.__init__
+
+        def legacy(self, *args, **kwargs):
+            create(self, *args, **kwargs)
+            del self.reason
+
+        monkeypatch.setattr(admission.ActionAdmissionError, "__init__", legacy)
     request = catalog_request(line="beta")
     with pytest.raises(admission.ActionAdmissionError) as caught:
         query_runtime(tmp_path / "genshin.db", request)
-    # Deliberately bypasses the preceding schema-error adapter; real code-only type.
     assert caught.value.code == "action_admission_catalog_query"
-    assert not hasattr(caught.value, "reason")
+    if legacy_code_only:
+        assert not hasattr(caught.value, "reason")
+    else:
+        assert caught.value.reason == caught.value.code
     rows = call_three(tmp_path, capsys, public_paths, request)
     for row in rows:
         assert row["code"] == 1 and row["reason"] == "action_admission_catalog_query"

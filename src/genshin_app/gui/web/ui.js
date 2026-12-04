@@ -1,6 +1,22 @@
 "use strict";
 // Small DOM controls shared by the native plan and equipment views. No raw source HTML.
+// Imported plans may have sorted keys while live queries preserve database
+// column order. Compare JSON values without rewriting a signed file. Keep
+// every field (including future fields), value type and array position.
+function sameVersionValue(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+      a.every((item, index) => sameVersionValue(item, b[index]));
+  }
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key =>
+    Object.prototype.hasOwnProperty.call(b, key) && sameVersionValue(a[key], b[key]));
+}
+
 window.UI = {
+  sameDataVersion: sameVersionValue,
   el(tag, text, cls) { const n = document.createElement(tag); if (text != null) n.textContent = text;
     if (cls) n.className = cls; return n; },
   button(text, fn, cls = "") { const n = UI.el("button", text, cls);

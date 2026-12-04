@@ -188,22 +188,39 @@ def test_archive_guard_checks_app_paths_after_engine_closure(monkeypatch, tmp_pa
     assert missing in failure.value.details["modules"]
 
 
+def test_worker_inventory_requires_reachable_modules_only(tmp_path):
+    from scripts.app_runtime_release import verify_worker_inventory, worker_entry_modules
+
+    package = tmp_path / "genshin_app" / "dsh_plugin_worker"
+    package.mkdir(parents=True)
+    (package.parent / "__init__.py").touch()
+    (package / "__init__.py").touch()
+    (package / "__main__.py").write_text("from .service import main\n")
+    (package / "service.py").write_text("def main(): pass\n")
+    (package / "unowned.py").touch()
+    modules = worker_entry_modules(tmp_path)
+    assert "genshin_app.dsh_plugin_worker.unowned" not in modules
+    required = "genshin_app.dsh_plugin_worker.service"
+    assert required in modules
+    verify_worker_inventory(tmp_path, modules)
+    with pytest.raises(ValueError, match="worker_archive_modules_missing"):
+        verify_worker_inventory(tmp_path, modules - {required})
+
+
 def _current_predecessor_path():
-    return ROOT / "release-inputs/accepted-1.0.4/release-pair-manifest.json"
+    return ROOT / "release-inputs/accepted-1.0.4-r2/release-pair-manifest.json"
 
 
-def test_r2_reuses_the_accepted_1_0_4_database():
+def test_same_database_after_signed_r2():
     raw = _current_predecessor_path().read_bytes()
     prior = json.loads(raw)
     assert hashlib.sha256(raw).hexdigest() == version.ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256
-    assert (prior["pair_sequence"], version.RELEASE_PAIR_SEQUENCE) == version.APP_ONLY_BRIDGE_FROM_TO == (10, 12)
+    assert (prior["pair_sequence"], version.RELEASE_PAIR_SEQUENCE) == (12, 13)
     assert prior["database"]["database_release_id"] == version.DATABASE_RELEASE_ID == "db-7.2.54-r1"
     assert version.DATABASE_RELEASE_SEQUENCE == 10
-    assert version.APP_VERSION == "1.0.4"
-    assert version.APP_RELEASE_ID == "app-1.0.4-r2"
-    assert version.RELEASE_PAIR_ID == "pair-1.0.4-r2-db-7.2.54-r1"
-    index_path = ROOT / "release-inputs/accepted-1.0.3/stable-latest.json"
-    assert hashlib.sha256(index_path.read_bytes()).hexdigest() == version.ACCEPTED_LEGACY_UPDATE_INDEX_SHA256
+    assert version.APP_VERSION == "1.0.5"
+    assert version.APP_RELEASE_ID == "app-1.0.5"
+    assert version.RELEASE_PAIR_ID == "pair-1.0.5-db-7.2.54-r1"
     assert version.NATIVE_AGENT_PACKAGE_MANAGER == "pnpm@11.25.0"
     for relative in ("agent-runtime/package.json", "frontend/package.json"):
         assert json.loads((ROOT / relative).read_text(encoding="utf-8"))["packageManager"] == version.NATIVE_AGENT_PACKAGE_MANAGER
@@ -223,7 +240,7 @@ def test_historical_r17_identity_reused_database_and_pinned_accepted_r16_predece
     assert historical_r17["database"] == prior["database"]
 
 
-def test_real_build_predecessor_admission_accepts_exact_r2_upgrade():
+def test_real_build_predecessor_admission_accepts_signed_r2_predecessor():
     directory = _current_predecessor_path().parents[1] / "1.0.4-r2"
     database = load_database_release_manifest(directory / "database-release-manifest.json")
     # Only a prospective in-memory App artifact contract; no final package
@@ -234,14 +251,11 @@ def test_real_build_predecessor_admission_accepts_exact_r2_upgrade():
         app_artifact_manifest_sha256="a" * 64, released_at="2026-11-14T00:00:00+00:00")
     predecessor = _current_predecessor_path()
     prior = build_dist._load_accepted_predecessor_pair(predecessor,
-        workspace_root=ROOT, build_root=ROOT / "build", dist_root=ROOT / "dist/release-1.0.4",
+        workspace_root=ROOT, build_root=ROOT / "build", dist_root=ROOT / "dist/release-1.0.5",
         pair_manifest=pair, database_manifest=database,
-        expected_sha256=version.ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256, allow_database_upgrade=True,
-        app_only_bridge_from_to=version.APP_ONLY_BRIDGE_FROM_TO,
-        legacy_update_index_path=ROOT / "release-inputs/accepted-1.0.3/stable-latest.json",
-        expected_legacy_update_index_sha256=version.ACCEPTED_LEGACY_UPDATE_INDEX_SHA256)
-    assert prior["pair_sequence"] == 10
-    assert pair["pair_sequence"] == 12
+        expected_sha256=version.ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256, allow_database_upgrade=True)
+    assert prior["pair_sequence"] == 12
+    assert pair["pair_sequence"] == 13
     assert pair["database"]["database_release_id"] == database["database_release_id"]
     assert prior["database"]["database_release_id"] == version.DATABASE_RELEASE_ID
     assert pair["database"]["database_release_id"] == version.DATABASE_RELEASE_ID

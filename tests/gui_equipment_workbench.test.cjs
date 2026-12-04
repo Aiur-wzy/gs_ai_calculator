@@ -223,3 +223,32 @@ test('unbound custom characters stay manual and automatic mode cannot pretend to
   assert.equal(e.editor.draft().panel_basis_mode,'manual');assert.equal(e.editor.draft().panel.base_atk,777);assert.equal(e.calls.length,0);
   e.select('基础值来源','database');assert.equal(e.editor.draft().panel.base_atk,null);assert.match(e.root.textContent,/请绑定数据库角色/);assert.equal(e.editor.draft().panel.atk,2000);
 });
+
+test('database identity ignores object key order only, including future fields',()=>{
+  const {world:{UI}}=setup();
+  const source={version_line:'release',extra:{epoch:1,paths:['a','b']}};
+  const reordered={extra:{paths:['a','b'],epoch:1},version_line:'release'};
+  assert.ok(UI.sameDataVersion(source,reordered));
+  for(const different of [null,{}, {...source,another:null}, {...source,version_line:'test'},
+    {...source,extra:{epoch:'1',paths:['a','b']}}, {...source,extra:{epoch:1,paths:['b','a']}},
+    {...source,extra:{epoch:1,paths:{0:'a',1:'b'}}}]){
+    assert.equal(UI.sameDataVersion(source,different),false);
+    assert.equal(UI.sameDataVersion(different,source),false);
+  }
+});
+
+test('sorted file metadata permits equipment selection, a different commit still blocks it',async()=>{
+  for(const commit of ['one','other']){
+    const e=setup({dataVersion:{upstream_commit:commit,version_line:'release'},weaponShape:'native'});
+    const before=e.editor.draft().weapon;
+    await e.press('选择或更换武器');
+    await e.press('装备甲 · 5星');
+    if(commit==='one'){
+      assert.equal(e.editor.draft().weapon.weapon_id,42);
+      assert.doesNotMatch(e.root.textContent,/资料版本不同/);
+    }else{
+      assert.deepEqual(e.editor.draft().weapon,before);
+      assert.match(e.root.textContent,/资料版本不同/);
+    }
+  }
+});

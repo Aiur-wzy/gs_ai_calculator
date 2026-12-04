@@ -54,7 +54,7 @@ def limited_hit_benefit_contract():
         "default_source": copy.deepcopy(DEFAULT_SOURCE), "limits": dict(LIMITS),
         "confirmable_issue_codes": ["limited_hit_benefit_confirmation_required"],
         "whole_source_status": "partial", "gameplay_interpretation": "reference_adapted_not_decoded",
-        "supported_variants": ["hold"],
+        "supported_variants": ["tap", "hold"],
         "supported": ["单个C0、有效10级提供者的受审长按战技冰翎", "每人独立次数、重施刷新、提供者当前攻击力取样"],
         "unsupported": ["同轴混合点按与长按", "命座或多个提供者", "多目标、真实距离、死亡和卡肉",
                         "取消中的延迟激活", "受命中筛选/次数约束的攻击面板或递归属性转换"]}

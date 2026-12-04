@@ -84,6 +84,8 @@ class ActionAdmissionError(ValueError):
     def __init__(self, code, message, details=None):
         super().__init__(message)
         self.code = code
+        # The public GUI and plugin report domain failures via reason.
+        self.reason = code
         self.details = details
 
 
@@ -992,7 +994,7 @@ def read_action_admission_profile(
     result["model_record"] = model
     _require(
         same(state, claim["snapshot"]),
-        "动作接纳模型快照已变化",
+        "该动作资料依据的是另一版数据库。请重新查当前库的动作资料，或手工声明动作条件后核算。",
         "action_admission_stale",
     )
     _require(

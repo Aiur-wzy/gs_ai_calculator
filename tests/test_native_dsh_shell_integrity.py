@@ -39,7 +39,9 @@ def shell_identity(tmp_path_factory):
                     str(ROOT / "agent-runtime"), str(ROOT / "frontend"), str(node), str(candidate)],
                    check=False, capture_output=True, text=True, cwd=ROOT)
     assert generated.returncode == 0, generated.stdout + generated.stderr
+    from genshin_app.version import APP_VERSION
     manifest = json.loads(candidate.read_text())
+    assert manifest["app_version"] == APP_VERSION
     runtime = scratch / "runtime"
     assets = scratch / "assets"
 

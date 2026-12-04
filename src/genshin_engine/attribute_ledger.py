@@ -394,7 +394,9 @@ class AttributeLedger:
         if seed is None or basis not in seed:
             yield fail("attribute_basis_missing", "缺少该属性的显式基底，不能用total替代", f"initials.{actor}.{stat}.{basis}")
             return
-        nodes = self._active.get((frame["id"], actor, stat), []) if basis != "base" else []
+        nodes = self._active.get((frame["id"], actor, stat), [])
+        if basis == "base":
+            nodes = [n for n in nodes if n.get("application", {}).get("kind") == "base_increase"]
         included = seed["included_components"] if basis != "base" else []
         if not self._charge_query(len(nodes) + len(included)):
             yield fail("attribute_work_limit", "属性查询累计工作量超过限制", "query")

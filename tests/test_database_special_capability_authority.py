@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
+import shutil
 import sqlite3
+import sys
 from argparse import Namespace
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -21,7 +24,12 @@ from genshin_app.equipment.files import fingerprint
 from genshin_app.equipment.schema import PlanError
 from genshin_db.equipment_queries import equipment_read_session
 from genshin_db.release_integrity import build_release_core
-from genshin_db.release_profile import write_database_release_manifest
+from genshin_db.release_profile import (
+    create_release_pair_manifest,
+    load_database_release_manifest,
+    write_database_release_manifest,
+    write_release_pair_manifest,
+)
 from genshin_engine import special_reaction_capabilities as capability
 from tests.test_database_startup_gate import _identity, _manifest
 from tests.test_runtime_action_resource import (  # noqa: F401
@@ -167,6 +175,49 @@ def database_catalog(tmp_path):
     return db, data, manifest
 
 
+def _frozen_portable(db, manifest, monkeypatch):
+    from genshin_app import database_bootstrap as bootstrap
+    from genshin_app import version
+    from genshin_app.paths import default_data_dir
+    from genshin_app.portable_layout import PORTABLE_MARKER, PORTABLE_MARKER_BYTES
+
+    root = db.parent / "portable"
+    app = root / "app"
+    database = root / "data" / "genshin.db"
+    database.parent.mkdir(parents=True)
+    shutil.copyfile(db, database)
+    resource_dir = app / "_internal"
+    bundle = resource_dir / "bundled"
+    manifest = {**manifest, "channel": "stable"}
+    database_manifest = write_database_release_manifest(bundle / "database-release-manifest.json", manifest)
+    executable = app / "GenshinCalc.exe"
+    executable.write_bytes(b"portable app fixture")
+    marker = app / PORTABLE_MARKER
+    marker.write_bytes(PORTABLE_MARKER_BYTES)
+    members = sorted((path.relative_to(app).as_posix(), hashlib.sha256(path.read_bytes()).hexdigest())
+                     for path in (database_manifest, executable, marker))
+    inventory = "".join(f"{digest}  {name}\n" for name, digest in members).encode()
+    (app / "PACKAGE-FILES.sha256").write_bytes(inventory)
+    pair = create_release_pair_manifest(
+        manifest, release_pair_id=bootstrap.RELEASE_PAIR_ID, pair_sequence=1,
+        pair_policy="exact", app_release_id=bootstrap.APP_RELEASE_ID, app_version=bootstrap.APP_VERSION,
+        app_artifact_manifest_sha256=hashlib.sha256(inventory).hexdigest(),
+    )
+    write_release_pair_manifest(bundle / "release-pair-manifest.json", pair)
+    write_database_release_manifest(database.parent / bootstrap.LIVE_MANIFEST_FILENAME, manifest)
+    write_release_pair_manifest(database.parent / bootstrap.LIVE_PAIR_MANIFEST_FILENAME, pair)
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "_MEIPASS", str(resource_dir), raising=False)
+    monkeypatch.setattr(sys, "executable", str(executable))
+    monkeypatch.setattr(bootstrap, "DATABASE_PAIR_POLICY", "exact")
+    monkeypatch.setattr(bootstrap, "DATABASE_RELEASE_CHANNEL", "stable")
+    monkeypatch.setattr(bootstrap, "DATABASE_RELEASE_ID", manifest["database_release_id"])
+    monkeypatch.setattr(version, "DATABASE_RELEASE_ID", manifest["database_release_id"])
+    monkeypatch.setattr(bootstrap, "_VERIFIED_BUNDLED_CATALOG_SOURCE", None)
+    assert default_data_dir() == database.parent
+    return database, manifest, pair, bundle
+
+
 def test_loads_database_owned_authority_without_packaged_commit(database_catalog):
     db, data, _ = database_catalog
     with equipment_read_session(db):
@@ -263,6 +314,83 @@ def test_saved_catalog_can_be_bound_offline_but_tampered_witness_cannot(database
         authority.bind_saved_capability_catalog(changed, rehashed, session)
 
 
+def test_portable_startup_proves_catalog_once_and_rejects_changed_authority(database_catalog, monkeypatch):
+    from genshin_app import database_bootstrap as bootstrap
+    from genshin_db.release_profile import create_database_live_receipt
+
+    db, data, path = database_catalog
+    db, manifest, pair, bundle = _frozen_portable(db, load_database_release_manifest(path), monkeypatch)
+    identity = {**manifest["database"], "mutable_layer_fingerprint": "e" * 64}
+    receipt = create_database_live_receipt(manifest, identity, installed_at=manifest["released_at"])
+    (db.parent / bootstrap.LIVE_RECEIPT_FILENAME).write_text(json.dumps(receipt), encoding="utf-8")
+    monkeypatch.setattr(bootstrap, "inspect_database_profile", lambda *_args, **_kwargs: {
+        "state": "current_pair_ready", "can_continue_current": True, "live": identity,
+    })
+    assert bootstrap.prepare_database_startup(db.parent)["can_start"] is True
+    monkeypatch.setattr(bootstrap, "verify_package_artifact",
+                        lambda *_args: pytest.fail("A calculation rescanned the already admitted App"))
+
+    with equipment_read_session(db):
+        catalog, proof = authority.load_database_capability_catalog(db)
+    assert catalog == data
+    assert proof["signed_pair"] is None
+
+    live_pair = db.parent / bootstrap.LIVE_PAIR_MANIFEST_FILENAME
+    changed = {**pair, "pair_sequence": pair["pair_sequence"] + 1}
+    write_release_pair_manifest(live_pair, changed)
+    with equipment_read_session(db), pytest.raises(PlanError, match="星月资格目录"):
+        authority.load_database_capability_catalog(db)
+
+    # Updating local sidecars and the detached bundle pair together does not
+    # replace the source anchor already established by startup in memory.
+    write_release_pair_manifest(bundle / "release-pair-manifest.json", changed)
+    with equipment_read_session(db), pytest.raises(PlanError) as failure:
+        authority.load_database_capability_catalog(db)
+    assert failure.value.details["source_error"] == "database_bundled_catalog_source_changed"
+
+
+def test_portable_catalog_rejects_bad_signed_proof_and_modified_bundled_manifest(database_catalog, monkeypatch):
+    from genshin_app import database_bootstrap as bootstrap
+    from genshin_app.product_release_index import LIVE_PAIR_PROOF_FILENAME
+
+    db, _, path = database_catalog
+    db, manifest, pair, bundle = _frozen_portable(db, load_database_release_manifest(path), monkeypatch)
+    product = db.parent / LIVE_PAIR_PROOF_FILENAME
+    product.write_bytes(b"{}")
+    with equipment_read_session(db), pytest.raises(PlanError):
+        authority.load_database_capability_catalog(db)
+    product.unlink()
+
+    # The local controls and detached pair can agree on a replacement
+    # manifest. The inventory of the running App must also authenticate it.
+    forged = copy.deepcopy(manifest)
+    forged["database"]["sha256"] = "2" * 64
+    detached = create_release_pair_manifest(
+        forged, release_pair_id=pair["release_pair_id"], pair_sequence=pair["pair_sequence"], pair_policy="exact",
+        app_release_id=pair["app"]["app_release_id"], app_version=pair["app"]["app_version"],
+        app_artifact_manifest_sha256=pair["app"]["artifact_manifest"]["sha256"],
+    )
+    for manifest_path, pair_path in (
+        (bundle / "database-release-manifest.json", bundle / "release-pair-manifest.json"),
+        (db.parent / bootstrap.LIVE_MANIFEST_FILENAME, db.parent / bootstrap.LIVE_PAIR_MANIFEST_FILENAME),
+    ):
+        write_database_release_manifest(manifest_path, forged)
+        write_release_pair_manifest(pair_path, detached)
+    with equipment_read_session(db), pytest.raises(PlanError) as failure:
+        authority.load_database_capability_catalog(db)
+    assert failure.value.details["source_error"] == "supply_chain_package_manifest_hash_mismatch"
+
+
+def test_frozen_catalog_requires_signed_or_verified_bundled_authority(database_catalog, monkeypatch):
+    db, _, path = database_catalog
+    db, _, _, bundle = _frozen_portable(db, load_database_release_manifest(path), monkeypatch)
+    (bundle / "database-release-manifest.json").unlink()
+    (bundle / "release-pair-manifest.json").unlink()
+    with equipment_read_session(db), pytest.raises(PlanError) as failure:
+        authority.load_database_capability_catalog(db)
+    assert failure.value.details["source_error"] == "database_capability_source_untrusted"
+
+
 def test_frozen_loader_and_offline_replay_require_matching_signed_pair(database_catalog, monkeypatch):
     from genshin_app import release_pair_trust, release_pair_update
     from genshin_app.equipment.execution_verification import (
@@ -307,6 +435,30 @@ def test_frozen_loader_and_offline_replay_require_matching_signed_pair(database_
         loaded, proof = authority.load_database_capability_catalog(db)
     assert loaded == data
     assert proof["signed_pair"]["proof"] == product_proof
+    # A plugin may supply a matching external proof for a portable report
+    # without an embedded signature. The exception is local to this read.
+    from genshin_app import database_bootstrap
+    monkeypatch.setattr(database_bootstrap, "matches_verified_bundled_catalog_source", lambda *a, **k: False)
+    portable = {**proof, "signed_pair": None}
+    with authority.replay_release_scope(db):
+        assert authority._catalog_from_proof(portable) == data
+        assert not authority._has_detached_release({**manifest, "channel": "different"})
+        with pytest.raises(database_bootstrap.DatabaseStartupError):
+            authority._catalog_from_proof(portable, live_pair=pair)
+        damaged = copy.deepcopy(proof)
+        damaged["signed_pair"]["proof"]["signature"]["value"] = "0" * 64
+        with pytest.raises(ValueError):
+            authority._catalog_from_proof(damaged)
+        signature = db.parent / release_pair_update.LIVE_PAIR_PROOF_FILENAME
+        original = signature.read_bytes()
+        try:
+            signature.write_text("{}", encoding="utf-8")
+            with pytest.raises(database_bootstrap.DatabaseStartupError):
+                authority._catalog_from_proof(portable)
+        finally:
+            signature.write_bytes(original)
+    with pytest.raises(database_bootstrap.DatabaseStartupError):
+        authority._catalog_from_proof(portable)
     monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: pytest.fail("Offline authority reopened the database"))
     for valid in (True, False):
         current = copy.deepcopy(proof)
@@ -323,7 +475,8 @@ def test_frozen_loader_and_offline_replay_require_matching_signed_pair(database_
                     authority.bind_saved_capability_catalog(result, receipt, session)
 
 
-def test_future_database_calculation_package_reopens_offline(resource_db, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("mode", ["source", "frozen_portable"])
+def test_future_database_calculation_package_reopens_offline(resource_db, monkeypatch, mode):  # noqa: F811
     from genshin_app.equipment.data_version import equipment_data_version
     from genshin_app.equipment.delivery import validate_delivery_calculated
     from genshin_app.equipment.service import run_plan_calc
@@ -352,6 +505,10 @@ def test_future_database_calculation_package_reopens_offline(resource_db, monkey
         data_contract_version=DATABASE_DATA_CONTRACT_VERSION, require_release_ready=False,
     )
     write_database_release_manifest(db.parent / "database-live-manifest.json", manifest)
+    if mode == "frozen_portable":
+        from genshin_app import database_bootstrap as bootstrap
+
+        db, _, _, _ = _frozen_portable(db, manifest, monkeypatch)
 
     template, rotation, model = _application_fixture("anemo", initial=[aura("cryo", .8, "b")])
     from test_mechanics_execution import second_character
@@ -375,4 +532,15 @@ def test_future_database_calculation_package_reopens_offline(resource_db, monkey
     assert any(h["damage_system"] == "stellar" for h in calc["result"]["hits"])
     saved = json.loads(json.dumps(calc))
     monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: pytest.fail("Offline calculation read queried SQLite"))
+    if mode == "frozen_portable":
+        db.unlink()
+        monkeypatch.setattr(bootstrap, "_VERIFIED_BUNDLED_CATALOG_SOURCE", None)
     validate_delivery_calculated(saved)
+    if mode == "frozen_portable":
+        forged = saved["result"][authority.FIELD]
+        forged["manifest"]["database"]["sha256"] = "2" * 64
+        receipt = saved["result_receipt"]
+        receipt[authority.FIELD] = fingerprint(forged)
+        receipt["result_fingerprint"] = fingerprint(saved["result"])
+        with pytest.raises(ValueError, match="保存结果的星月资格来源"):
+            validate_delivery_calculated(saved)

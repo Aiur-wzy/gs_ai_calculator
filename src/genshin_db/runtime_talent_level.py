@@ -9,6 +9,7 @@ from importlib import resources
 
 from genshin_db.runtime_catalog import RuntimeConfigError, dumps, fingerprint
 from genshin_db.validation import QueryValidationError
+from genshin_runtime.equipment_effect_snapshots import character_recipes
 
 LIMITS = {'max_bytes':262144, 'max_operations':128, 'max_issues':128}
 
@@ -23,17 +24,37 @@ def _finite_number(value):
 
 
 @lru_cache(maxsize=1)
+def _aliases():
+    return json.loads(resources.files('genshin_runtime').joinpath('resources/talent_level_aliases.json').read_text('utf8'))
+
+
+@lru_cache(maxsize=1)
 def _recipe():
     value=json.loads(resources.files('genshin_runtime').joinpath('resources/talent_level_profiles.json').read_text('utf8'))
     value['recipe_fingerprint']=fingerprint(value)
     return value
 
 
+def _recipe_for_snapshot(commit):
+    base = _recipe()
+    if base['commit'] == commit:
+        return base
+    alias = _aliases().get(commit) or character_recipes(commit).get("talent_level")
+    if not alias:
+        return base
+    value = {k:v for k,v in base.items() if k != 'recipe_fingerprint'}
+    value.update(alias, commit=commit)
+    value['recipe_fingerprint'] = fingerprint(value)
+    return value
+
+
 def talent_level_capabilities():
     p=_recipe()
+    from genshin_runtime.equipment_effect_snapshots import reviewed_character_commits
     return {'contract':p['recipe_id'],'recipe_version':p['recipe_version'],'recipe_fingerprint':p['recipe_fingerprint'],
             'limits':dict(LIMITS),'base_level':{'default':10,'minimum':1,'maximum':10},
-            'scope':p['scope'],'selection':'slot与skill_id二选一；只取明确所选技能组前N命座，按实际操作目标加级，不按C3/C5猜测。',
+            'scope':p['scope'],'supported_snapshots':list(dict.fromkeys((p['commit'], *_aliases(), *reviewed_character_commits("talent_level")))),
+            'selection':'slot与skill_id二选一；只取明确所选技能组前N命座，按实际操作目标加级，不按C3/C5猜测。',
             'execution_support':'static_level_only','legacy_action_facts':'unchanged'}
 
 
@@ -52,7 +73,6 @@ def get_runtime_talent_level(db_path, *, character_id, slot=None, skill_id=None,
     if slot is not None and (not isinstance(slot,str) or slot not in ('normal','skill','burst')):raise QueryValidationError('slot不支持')
     for value,name in [(skill_id,'skill_id'),(skill_depot_id,'skill_depot_id')]:
         if value is not None:_integer(value,name)
-    p=_recipe()
     with _read(db_path,version_line,snapshot_id) as (conn,state):
         nodes=_Nodes(conn,version_line); issues=[]; records={}; contributions=[]; other=[]; count=0
 
@@ -77,7 +97,12 @@ def get_runtime_talent_level(db_path, *, character_id, slot=None, skill_id=None,
                 issue('invalid_id_list',path=path);return []
             return value
 
-        if state['upstream_commit']!=p['commit']:issue('talent_level_recipe_unverified',commit=state['upstream_commit'])
+        commit = state['upstream_commit']
+        p = _recipe_for_snapshot(commit)
+        if commit != p['commit']:
+            issue('talent_level_recipe_unverified', commit=commit)
+        fields = p['fields']
+        types = p['types']
         avatar=exact('Avatar',{'id':character_id},required=True); records['avatar']=avatar
         av=avatar['record']; candidates=ids(av.get('candSkillDepotIds',[]),'avatar.candSkillDepotIds')
         primary=av.get('skillDepotId')
@@ -135,7 +160,7 @@ def get_runtime_talent_level(db_path, *, character_id, slot=None, skill_id=None,
                 ptr=definition['json_pointer']+'/'+str(index)
                 if not isinstance(op,dict):issue('invalid_talent_operation',path=ptr);continue
                 if not isinstance(op.get('$type'),str):issue('invalid_talent_operation_type',path=ptr);continue
-                value={p['fields'].get(k,k):p['types'].get(v,v) if k=='$type' else v for k,v in op.items()}
+                value={fields.get(k,k):types.get(v,v) if k=='$type' else v for k,v in op.items()}
                 if len(value)!=len(op):issue('talent_field_collision',path=ptr);continue
                 kind=value.get('$type'); keyset=set(value)
                 op_origin={**origin,'json_pointer':ptr,'node_sha256':fingerprint(raw[index])}

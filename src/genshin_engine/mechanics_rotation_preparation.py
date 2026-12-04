@@ -65,6 +65,10 @@ def prepare_rotation_semantics(run: MechanicsExecutionContext, services: Mechani
     run.rotation_context.assumptions.extend(f"捕获 {c['id']}：{c['source']}" for c in run.captures if c["status"] == "assumed")
     if "elemental_model" in run.request.mechanics_model:
         elemental = run.request.mechanics_model["elemental_model"]
+        if elemental.get("ordinary_reactions", {}).get("status") == "assumed":
+            run.rotation_context.assumptions.append("普通反应场景：" + elemental["ordinary_reactions"]["source"])
+        run.rotation_context.assumptions.extend("流荡风旋转换窗口：" + source["source"]
+            for source in run.request.mechanics_model.get("vortex_mode_sources", ()) if source["status"] == "assumed")
         run.rotation_context.assumptions.extend(f"附着 {p.get('id', '目标初态')}：{p['source']}" for p in [elemental["target"], *elemental["profiles"]] if p["status"] == "assumed")
         if elemental.get("swirl_damage", {}).get("status") == "assumed":
             run.rotation_context.assumptions.append("普通扩散伤害：" + elemental["swirl_damage"]["source"])
@@ -165,6 +169,9 @@ def admit_event_references_and_matches(run: MechanicsExecutionContext, services:
                      *([(rule['quota']['consume'], source_path+'.quota.consume')] if rule.get('quota') else []),
                      *[(e['filter'], f'{source_path}.effects[{index}].filter') for index, e in enumerate(rule['effects']) if 'filter' in e]]
         for selector, selector_path in selectors:
+            if 'health_outcome' in selector and (selector['event'], selector['phase']) != ('health_change', 'post'):
+                run.output['issues'].append(services.issue('health_outcome_phase',
+                    '实际生命变化只能在生命结算后的 health_change/post 读取。', selector_path+'.health_outcome'))
             from genshin_engine.runtime_event_match import validate_reference
             if 'event_refs' in selector:
                 refs = selector['event_refs']

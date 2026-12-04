@@ -11503,7 +11503,7 @@
       "issues": [
         {
           "code": "unsupported",
-          "message": "自动反应触发需要元素模拟，且只支持反应后置相位。",
+          "message": "请提供对应的元素模型并使用 post。普通超载等来源需要 v4 的 ordinary_reactions 和真实元素接触。",
           "path": "mechanics_model.rules.benefit",
           "severity": "error"
         },
@@ -11853,7 +11853,7 @@
       "issues": [
         {
           "code": "unsupported",
-          "message": "自动反应触发需要元素模拟，且只支持反应后置相位。",
+          "message": "请提供对应的元素模型并使用 post。普通超载等来源需要 v4 的 ordinary_reactions 和真实元素接触。",
           "path": "mechanics_model.rules.benefit",
           "severity": "error"
         }
@@ -12099,7 +12099,7 @@
       "issues": [
         {
           "code": "unsupported",
-          "message": "reaction_damage需要普通扩散v2。",
+          "message": "所选来源尚未提供出伤。剧变反应请检查 v4 ordinary_reactions，原激化仅产生状态。",
           "path": "mechanics_model.rules.benefit",
           "severity": "error"
         },

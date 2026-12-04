@@ -1,7 +1,22 @@
 "use strict";
 // Human-facing labels never replace stable identifiers in a calculation template.
 window.DS = {catalogs:new Map(), requests:new Map(), labels:{}};
-DS.configure = display => { DS.labels = display?.labels || {}; };
+// The dictionary changes only on configuration. Do not cache users' free text.
+DS.terms = [];
+DS.configure = display => {
+  DS.labels = display?.labels || {};
+  const replacements = new Map(), ambiguous = new Set();
+  Object.values(DS.labels).forEach(group => Object.entries(group).forEach(([key, label]) => {
+    if (key.length <= 1 || !/[A-Za-z]/.test(key) || typeof label !== "string" || ambiguous.has(key)) return;
+    if (replacements.has(key) && replacements.get(key) !== label) {
+      replacements.delete(key); ambiguous.add(key);
+    } else replacements.set(key, label);
+  }));
+  DS.terms = [...replacements].sort((a,b) => b[0].length - a[0].length).map(([key, label]) => {
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return {key, pattern:new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, "g"), label};
+  });
+};
 DS.hasChinese = value => /[\u3400-\u9fff]/u.test(String(value ?? ""));
 DS.label = (group, value, fallback = "中文名称待补") => {
   if (value == null || value === "") return "—";
@@ -52,18 +67,12 @@ DS.prose = (value, fallback = "中文说明待补（可展开查看原文）") =
   let text = String(value ?? "").replace(/\\n/g, "\n")
     .replace(/(?<![A-Za-z0-9_])rotation\.md(?![A-Za-z0-9_])/g, "排轴手册");
   if (!text) return "";
-  const replacements = new Map(), ambiguous = new Set();
-  Object.values(DS.labels).forEach(group => Object.entries(group).forEach(([key, label]) => {
-    if (key.length <= 1 || !/[A-Za-z]/.test(key) || typeof label !== "string" || ambiguous.has(key)) return;
-    if (replacements.has(key) && replacements.get(key) !== label) {
-      replacements.delete(key); ambiguous.add(key);
-    } else replacements.set(key, label);
-  }));
-  // Only translate registered complete terms; never infer the meaning of custom IDs.
-  [...replacements].sort((a,b) => b[0].length - a[0].length).forEach(([key, label]) => {
-    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    text = text.replace(new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, "g"), label);
-  });
+  if (/[A-Za-z]/.test(text)) {
+    // Keep the original replacement order, including labels containing another term.
+    for (const {key, pattern, label} of DS.terms) {
+      if (text.includes(key)) text = text.replace(pattern, label);
+    }
+  }
   text = text.replace(/\bBuffs?\b/gi, "增益").replace(/\bDPS\b/g, "每秒伤害")
     .replace(/\bHP\b/g, "生命值").replace(/\bLv\.?\s*(\d+)/g, "$1 级");
   const undecorated = text.replace(/\b[BRNC]\d+\b/g, "").replace(/\{[^}]+\}/g, "")

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -203,7 +204,8 @@ def test_managed_runtime_default_does_not_fall_back_to_c_drive(managed, monkeypa
     assert paths.default_data_dir() == setup.layout.data
 
 
-def test_reinstall_downloads_database_and_retains_personal_files(managed):
+@pytest.mark.parametrize("app_only", [False, True])
+def test_reinstall_downloads_only_selected_artifacts_and_retains_personal_files(managed, app_only):
     setup, _, _ = managed
     install(setup)
     (setup.layout.data / "plans").mkdir()
@@ -212,10 +214,13 @@ def test_reinstall_downloads_database_and_retains_personal_files(managed):
     choice = setup.uninstall_preview()
     setup.uninstall(choice["confirmation_digest"], user_confirmed=True)
     assert not (setup.layout.data / "genshin.db").exists()
-    preview = setup.preview()
-    assert preview["download_bytes"]["database"] > 0
-    setup.install(user_confirmed=True, confirmation_digest=preview["confirmation_digest"])
-    assert personal.read_text() == "keep" and (setup.layout.data / "genshin.db").exists()
+    preview = setup.preview(app_only=app_only)
+    assert (preview["download_bytes"]["database"] == 0) is app_only
+    setup.install(user_confirmed=True, confirmation_digest=preview["confirmation_digest"], app_only=app_only)
+    journal = json.loads((setup.layout.maintenance / "operations/publish.json").read_bytes())
+    assert set(journal["directories"]) == {"app"}
+    assert personal.read_text() == "keep"
+    assert (setup.layout.data / "genshin.db").exists() is not app_only
 
 
 def test_interrupted_uninstall_recovers_after_database_removed(managed, monkeypatch):
@@ -321,7 +326,7 @@ def test_publish_interruption_recovers_from_durable_manifest(managed, monkeypatc
     original = Path.rename
     failed = []
     def rename(path, target):
-        if Path(target) == setup.layout.data / "genshin.db" and not failed:
+        if Path(target) in {setup.layout.data, setup.layout.data / "genshin.db"} and not failed:
             failed.append(True)
             raise OSError("simulated interruption")
         return original(path, target)
@@ -333,6 +338,71 @@ def test_publish_interruption_recovers_from_durable_manifest(managed, monkeypatc
     recovery = setup.maintenance_preview()
     result = setup.recover_installation(recovery["confirmation_digest"], user_confirmed=True)
     assert result["registration_state"] == "installed" and (setup.layout.data / "genshin.db").exists()
+
+
+def test_reinstall_recovers_data_merge_without_replacing_retained_files(managed, monkeypatch):
+    setup, _, _ = managed
+    install(setup)
+    personal = setup.layout.data / "plans/important.json"
+    personal.parent.mkdir()
+    personal.write_bytes(b"keep")
+    uninstall = setup.uninstall_preview()
+    setup.uninstall(uninstall["confirmation_digest"], user_confirmed=True)
+    rename = Path.rename
+
+    def interrupt_database(source, target):
+        if target == setup.layout.data / "genshin.db":
+            raise OSError("interrupted after App published")
+        return rename(source, target)
+
+    with monkeypatch.context() as fault:
+        fault.setattr(Path, "rename", interrupt_database)
+        preview = setup.preview()
+        with pytest.raises(FirstInstallError):
+            setup.install(user_confirmed=True, confirmation_digest=preview["confirmation_digest"])
+    assert (setup.layout.app / "app.bin").is_file() and personal.read_bytes() == b"keep"
+    choice = setup.maintenance_preview()
+    report = setup.recover_installation(choice["confirmation_digest"], user_confirmed=True)
+    assert report["registration_state"] == "installed" and personal.read_bytes() == b"keep"
+    assert (setup.layout.data / "genshin.db").is_file()
+
+
+def test_fresh_publish_falls_back_before_moving_any_directories(managed, monkeypatch):
+    setup, _, _ = managed
+    rename = Path.rename
+    denied = []
+
+    def disallow_app_directory(source, target):
+        if Path(target) == setup.layout.app:
+            denied.append(source)
+            raise PermissionError("directory rename denied")
+        return rename(source, target)
+
+    monkeypatch.setattr(Path, "rename", disallow_app_directory)
+    install(setup, app_only=True)
+    journal = json.loads((setup.layout.maintenance / "operations/publish.json").read_bytes())
+    assert denied and "directories" not in journal and "app/app.bin" in journal["members"]
+    assert (setup.layout.app / "app.bin").is_file()
+
+
+def test_recovery_rehashes_app_even_for_same_size_and_mtime(managed, monkeypatch):
+    setup, _, _ = managed
+    original = setup._finish_publication
+    monkeypatch.setattr(setup, "_finish_publication", lambda _: (_ for _ in ()).throw(OSError("interrupted")))
+    preview = setup.preview(app_only=True)
+    with pytest.raises(FirstInstallError):
+        setup.install(user_confirmed=True, confirmation_digest=preview["confirmation_digest"], app_only=True)
+    journal = setup.layout.maintenance / "operations/publish.json"
+    operation = json.loads(journal.read_bytes())
+    app = Path(operation["staged"]) / "app/app.bin"
+    info = app.stat()
+    app.write_bytes(bytes(value ^ 1 for value in app.read_bytes()))
+    os.utime(app, ns=(info.st_atime_ns, info.st_mtime_ns))
+    monkeypatch.setattr(setup, "_finish_publication", original)
+    recovery = setup.maintenance_preview()
+    with pytest.raises(RuntimeError, match="manifest_hash_mismatch|recovery_content_changed"):
+        setup.recover_installation(recovery["confirmation_digest"], user_confirmed=True)
+    assert read_registration(setup.layout.root)["installation_state"] == "publishing"
 
 
 def test_recovery_database_must_match_signed_release_not_mutable_journal(managed, monkeypatch):

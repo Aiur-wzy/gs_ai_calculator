@@ -81,7 +81,7 @@ async function dependencyCohort(root) {
   return cohort
 }
 
-export async function auditDshClientShell({ runtimeRoot = RUNTIME_ROOT, assetsRoot, nodeExecutable = process.execPath } = {}) {
+export async function auditDshClientShell({ appVersion, runtimeRoot = RUNTIME_ROOT, assetsRoot, nodeExecutable = process.execPath } = {}) {
   if (typeof assetsRoot !== 'string' || !isAbsolute(assetsRoot)) fail('dsh_shell_asset_root')
   const root = resolve(runtimeRoot)
   const assets = resolve(assetsRoot)
@@ -115,7 +115,7 @@ export async function auditDshClientShell({ runtimeRoot = RUNTIME_ROOT, assetsRo
   const node = await auditNodeExecutable(nodeExecutable)
   return {
     contract: DSH_CLIENT_SHELL_MANIFEST, phase: DSH_CLIENT_SHELL_PHASE,
-    app_version: '1.0.4', runtime_generation: DSH_CLIENT_SHELL_PHASE,
+    app_version: appVersion, runtime_generation: DSH_CLIENT_SHELL_PHASE,
     entry: DSH_CLIENT_SHELL_ENTRY, node_version: PINNED_NODE_VERSION, dsh_release: DSH_CLIENT_SHELL_RELEASE,
     runtime_files: closure.files, runtime_closure_hash: closure.runtimeClosureHash,
     dependency_lock_hash: closure.dependencyLockHash, node_binary_sha256: node.nodeBinarySha256,
@@ -128,6 +128,7 @@ export async function auditDshClientShell({ runtimeRoot = RUNTIME_ROOT, assetsRo
 
 export async function buildDshClientShellManifest(options) {
   assertPinnedNodeVersion()
+  if (!options?.appVersion) fail('dsh_shell_app_version')
   const body = await auditDshClientShell(options)
   return { ...body, manifest_hash: identity(body) }
 }
@@ -137,7 +138,7 @@ export async function verifyDshClientShellManifest(manifest, options) {
       || Object.keys(manifest).sort().join('\0') !== [...FIELDS].sort().join('\0')) fail('dsh_shell_manifest_shape')
   const { manifest_hash: expectedHash, ...body } = manifest
   if (identity(body) !== expectedHash) fail('dsh_shell_manifest_hash')
-  const actual = await auditDshClientShell(options)
+  const actual = await auditDshClientShell({ appVersion: manifest.app_version, ...options })
   if (canonical(actual) !== canonical(body)) fail('dsh_shell_manifest_evidence_mismatch')
   return { contract: DSH_CLIENT_SHELL_MANIFEST, valid: true,
     runtime_closure_hash: actual.runtime_closure_hash, asset_closure_hash: actual.asset_closure_hash }

@@ -200,7 +200,7 @@ window.JSONTransport = (() => {
     read(value, null, null);
     return wrap(value);
   }
-  function encode(value) {
+  function encodeValue(value, omitRoot) {
     const chunks = [], active = new WeakSet(), notices = new Set();
     let bytes = 0, buffer = "";
     const emit = text => {
@@ -238,6 +238,7 @@ window.JSONTransport = (() => {
       let first = true;
       for (let index = 0; index < length; index++) {
         const name = array ? String(index) : keys[index];
+        if (!array && depth === 0 && omitRoot?.has(name)) continue;
         const descriptor = Object.getOwnPropertyDescriptor(target, name);
         if (descriptor && !("value" in descriptor)) fail("不支持文档访问器属性。");
         if (!array && descriptor.value === undefined) continue;
@@ -251,7 +252,11 @@ window.JSONTransport = (() => {
     if (buffer) chunks.push(buffer);
     return {text: chunks.join(""), warnings: [...notices]};
   }
+  const encode = value => encodeValue(value, null);
   const stringify = value => encode(value).text;
+  // Read-only comparisons must keep the original numeric tokens (including
+  // those on the root object). Never clone the discarded calculated results.
+  const stringifyWithoutRootKeys = (value, keys) => encodeValue(value, new Set(keys)).text;
   function clone(value) {
     if (typeof value === "number") {
       if (!Number.isFinite(value)) fail("不支持非有限数值。");
@@ -261,5 +266,5 @@ window.JSONTransport = (() => {
     if (container(copied) && encoded.warnings.length) inheritedWarnings.set(raw(copied), encoded.warnings);
     return copied;
   }
-  return Object.freeze({parse, stringify, encode, clone, methods, usesMethod: method => methodSet.has(method), MAX_BYTES, MAX_DEPTH});
+  return Object.freeze({parse, stringify, stringifyWithoutRootKeys, encode, clone, methods, usesMethod: method => methodSet.has(method), MAX_BYTES, MAX_DEPTH});
 })();

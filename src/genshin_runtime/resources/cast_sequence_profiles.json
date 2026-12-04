@@ -1,6 +1,17 @@
 {
   "schema_version": 1,
   "profile_version": 2,
+  "snapshot_variants": [
+    {
+      "profile_id": "cast-sequence.diluc-searing-onslaught.v1",
+      "commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+      "normalization_profile_id": "upstream-f11cf545-reviewed-schema-v1",
+      "skill_source_sha256": "f102b5fe5fecaa2db023a8cfc05906619cddfe90f12741a7686d7741d8d6a676",
+      "ability_source_sha256": "5b211780897fe2cc7ca93cdba6c2f17cb9bb56edf16daf359c9bf5f8ad68e963",
+      "modifier_member": "PGMKHCKJIKM",
+      "duration_field": "GPJONLFBEGF"
+    }
+  ],
   "profiles": [
     {
       "id": "cast-sequence.diluc-searing-onslaught.v1",

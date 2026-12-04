@@ -76,6 +76,9 @@ def resolve_hydro_electro(contact: MultiAuraContact, electro_opposite):
                trigger_gu_before=float(gu), trigger_gu_after=float(gu))
     reaction.update(coexisting_aura_update=update,
                     initial_gauge_semantics="retain_hydro_electro_dual_aura")
+    if contact.runtime.model.get("ordinary_reactions") and reaction["type"] == "electro_charged":
+        from .ordinary_reactions import committed
+        committed(contact, reaction)
     contact.publish([reaction])
 
 
@@ -103,6 +106,9 @@ def resolve_cryo_electro(contact: MultiAuraContact, superconduct_opposite):
     actual = state.consume(superconduct_opposite, consumed)
     if abs(actual-consumed) > contact.epsilon:
         raise RuntimeError("超导提案与元素底提交不一致。")
+    if contact.runtime.model.get("ordinary_reactions") and reaction["type"] == "superconduct":
+        from .ordinary_reactions import committed
+        committed(contact, reaction)
     contact.route_step(0, status="reacted", skip_reason=None,
                consumed_gu=consumed,
                aura_gu_before=aura_before,

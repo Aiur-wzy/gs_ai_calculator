@@ -274,6 +274,8 @@ def validate_template(t: dict, *, allow_empty_hits: bool = False) -> None:
             if zone not in BUFF_ZONES:
                 errors.append(f"{path}.zone: 未知 zone {zone!r}")
             _string(effect.get("stat"), f"{path}.stat", errors)
+            if zone == "base_stat_add" and (t.get("version") != 2 or effect.get("stat") != "atk"):
+                errors.append(f"{where}: 基础面板变化只支持 v2 的 atk。")
             if zone in ("stat_add", "stat_pct") and effect.get("stat") not in ("atk", "hp", "def"):
                 errors.append(f"{path}.stat: {zone} 仅支持 atk/hp/def")
             _number(effect.get("value"), f"{path}.value", errors,

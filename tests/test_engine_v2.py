@@ -148,10 +148,13 @@ def test_enemy_debuff_ignores_target_but_obeys_element_and_effect_scope():
 def test_receipt_contains_only_formula_consumed_operations(system, reaction, reaction_base, wanted):
     t = template()
     t["hits"][0].update(damage_system=system, reaction=reaction, reaction_base=reaction_base)
+    t["characters"][0]["stats"]["static_atk_percent"] = 0
     zones = [z for z in BUFF_ZONES if z != "stat_pct"]
-    add_buff(t, [effect(z, z, "atk" if z == "stat_add" else "all",
+    add_buff(t, [effect(z, z, "atk" if z in ("stat_add", "base_stat_add") else "all",
                         1.1 if z.endswith("mult") else 0.1) for z in zones])
     row = calculate(t)["hits"][0]
+    if "stat_add" in wanted:
+        wanted = wanted | {"base_stat_add"}
     assert set(refs(row)) == wanted
     assert row["buffs"] == ["bf"]
 
@@ -307,7 +310,8 @@ def test_all_four_formulas_keep_numeric_results_after_conversion():
         h.update(damage_system=system, reaction=reaction, reaction_base=reaction_base)
         t["hits"].append(h)
     add_buff(t, [{"zone": z, "stat": "atk" if z in ("stat_add", "stat_pct") else "all",
-                  "value": 1.1 if z.endswith("mult") else 0.1} for z in BUFF_ZONES])
+                  "value": 1.1 if z.endswith("mult") else 0.1} for z in BUFF_ZONES
+                 if z != "base_stat_add"])  # This fixture compares v1 conversion. Base ATK changes require v2.
     before = calculate(t)
     after = calculate(convert_v1_to_v2(t, hit_damage_types=[["damage.other"] for _ in t["hits"]]))
     assert after["summary"] == before["summary"]

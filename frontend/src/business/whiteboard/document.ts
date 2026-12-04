@@ -65,7 +65,7 @@ const replace =(data:any,saved=true,render=true)=>{
   WB.state.savedJson=saved?WB.json():null;WB.state.pending=data.pending||[];WB.state.result=null;WB.state.appliedResultFile=null;WB.state.resultProjection=null;WB.state.resultPath=null;WB.state.staleResultPath=null;
   WB.invalidateAgentPayload(true,true);
   WB.state.equipmentDrafts={};WB.state.reusableResult=null;WB.state.equipmentReport=null;
-  WB.state.selectedActor=data.board.team[0]?.id||null;WB.state.selectedAction=null;WB.state.selectedDerived=null;
+  WB.state.selectedActor=data.board?.team[0]?.id||null;WB.state.selectedAction=null;WB.state.selectedDerived=null;
   WB.state.axisScrollTop={};WB.state.expandedRows=new Set();WB.state.axisPacked=null;
   WB.state.mode="actions";WB.state.effectFilter="all";WB.state.damageFocus="events";WB.state.cursor=0;WB.state.scale=1;WB.state.scroll=0;WB.state.page=0;WB.state.addOpen=false;WB.state.derivedBack=null;if(render)WB.render();
 };

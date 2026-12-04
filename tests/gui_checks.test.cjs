@@ -37,6 +37,31 @@ test('valid ability without optional rules is editable',()=>{
   assert.equal(model.abilities[0].id,'e');assert.equal(model.abilities[0].rules,undefined);
 });
 
+test('rotation import uses a user-selected file and rejects results from a stale selection',async()=>{
+  const {world,RC,PL,model}=setup();
+  const imported=clone(model);imported.period+=1;
+  world.WB={pickUserFile:async request=>{
+    assert.equal(request.action,'open');
+    return {cancelled:false,path:'selected.json'};
+  }};
+  let reads=0;
+  world.callApi=async(name,file)=>{
+    assert.equal(name,'load_rotation_model');
+    assert.equal(file,'selected.json');
+    reads++;
+    return {code:0,data:{rotation_model:imported}};
+  };
+  await RC.importModel();
+  assert.equal(RC.model().period,imported.period);
+  let select;
+  world.WB.pickUserFile=()=>new Promise(resolve=>{select=resolve;});
+  const pending=RC.importModel();
+  PL.state.sourceEpoch++;
+  select({cancelled:false,path:'selected.json'});
+  await pending;
+  assert.equal(reads,1);
+});
+
 test('multi-stage cast sequence can be edited and is named explicitly',()=>{
   const {RC,model,dialog}=setup();RC.editAbility(0);
   toggle(dialog(),'此动作属于多段连携',true);edit(dialog(),'连携组','skill-chain');
@@ -253,4 +278,35 @@ test('failed cast sequence receipt never claims continuation-window admission',(
     base_cooldown:{group:'skill',running:true,ready_at:10}}}]},{});
   assert.match(box.textContent,/连携第 2\/3 段：续段未接纳/);
   assert.doesNotMatch(box.textContent,/通过续段窗口接纳/);
+});
+
+test('collapsed links do no per-hit work, page by original index, and edit the intended hit only',()=>{
+  const {world,RC,model}=setup();
+  const hits=Array.from({length:83},(_,i)=>({id:'hit'+i,t:i}));
+  world.RT.tpl=()=>({hits});
+  let labels=0,changed=0;
+  RC.abilityName=()=>{labels++;return '技能';};
+  world.DS.hit=(_,i)=>'命中'+i;
+  RC.touch=()=>changed++;
+  const choices=model.actions;
+  assert.ok(choices.length>0);
+  model.action_hit_links=[{hit_id:'hit0',action_id:choices[0].id}];
+  const list=RC.hitLinks(model);
+  const selects=node=>all(node).filter(n=>n.tagName==='select');
+  const next=node=>all(node).find(n=>n.tagName==='button'&&n.textContent==='下一页');
+  assert.equal(labels,0);assert.equal(selects(list).length,0);
+  list.open=true;list.emit('toggle');
+  assert.equal(selects(list).length,40);assert.equal(labels,choices.length);
+  next(list).emit('click');next(list).emit('click');
+  assert.equal(next(list).disabled,true);assert.equal(selects(list).length,3);
+  assert.match(list.textContent,/命中82/);
+  const last=selects(list).at(-1);last.value=choices[0].id;last.emit('change');
+  assert.equal(changed,1);
+  assert.deepEqual(Array.from(model.action_hit_links,l=>l.hit_id),['hit0','hit82']);
+  const refreshed=RC.hitLinks(model,list.linkState);assert.equal(refreshed.open,true);refreshed.emit('toggle');
+  assert.equal(selects(refreshed).at(-1).value,choices[0].id);
+  const another=RC.hitLinks({...model},list.linkState);
+  assert.ok(!another.open);assert.equal(another.linkState.page,0);
+  refreshed.open=false;refreshed.emit('toggle');
+  assert.equal(selects(refreshed).length,0);
 });

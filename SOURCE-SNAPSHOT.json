@@ -2,7 +2,7 @@
   "contract": "genshin-public-source-snapshot-v1",
   "repository": "main",
   "source_revision": "842a7b6ea7b7fa116a5e8f08266a3a2a9a4878d5",
-  "rules_sha256": "bd1e2fccb83f514278c2774fd9738d6f48db8c5b757f16ffbe98ff2652b54db0",
+  "rules_sha256": "9e5880ec862ae4211a52ee4ea436069123a63c9011458b937444c463570eceec",
   "files": [
     {
       "path": ".gitattributes",
@@ -11,6 +11,15 @@
       "bytes": 91,
       "origin": "untracked",
       "selection": "curated_overlay",
+      "review": []
+    },
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE/shared-plan.md",
+      "source_path": ".github/PULL_REQUEST_TEMPLATE/shared-plan.md",
+      "sha256": "a9e5e0543a9f13e47f4785b0103c63d1e7ffb9f9a292342dfb0feba381ddf99a",
+      "bytes": 579,
+      "origin": "untracked",
+      "selection": "allowlist",
       "review": []
     },
     {
@@ -25,8 +34,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "docs/publication/public-main/CHANGELOG.md",
-      "sha256": "972757ed4623cf65928f8f689e8f2b2678286365596ef479af08efe58b96acf4",
-      "bytes": 7131,
+      "sha256": "c488f79f54e3207ee48da9904ee3b5dce3847735246922cb2c07c85b9736b9af",
+      "bytes": 10246,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -34,8 +43,8 @@
     {
       "path": "CONTRIBUTING.md",
       "source_path": "docs/publication/public-main/CONTRIBUTING.md",
-      "sha256": "d1012ed65eb6c9a80198f31f6ba43a56285bb7ed9198bd7c25b3e110386b52b9",
-      "bytes": 1302,
+      "sha256": "42951332706d485c26bcd566a36c2b43bf72537e096ad7ea01798452d057b8f5",
+      "bytes": 1456,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -52,8 +61,8 @@
     {
       "path": "README.md",
       "source_path": "docs/publication/public-main/README.md",
-      "sha256": "c6cfc01f822f58e407ca77f083f72914469186d69946cc5d973bceb4c3614ba9",
-      "bytes": 3088,
+      "sha256": "14beec78be0403a346bc58e8ffe091aa457d2a70dd8403fbeefa4bba885c68c2",
+      "bytes": 4153,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -106,7 +115,7 @@
     {
       "path": "agent-runtime/dsh-client-shell-runtime-manifest.json",
       "source_path": "agent-runtime/dsh-client-shell-runtime-manifest.json",
-      "sha256": "7bf46cb68db0d6940682b92748c54bad8caf7f71b43189fb90466eba518c51c6",
+      "sha256": "70c93ed8b415de1ae8c96fc42781f389e3b0f55458891a5816b57b36704f5d77",
       "bytes": 6580990,
       "origin": "generated",
       "selection": "allowlist",
@@ -250,8 +259,8 @@
     {
       "path": "agent-runtime/src/dsh-client-shell-runtime-contract.mjs",
       "source_path": "agent-runtime/src/dsh-client-shell-runtime-contract.mjs",
-      "sha256": "42ac5f0d8b53eb65f9624c4afe275c69a3f9815059e944d76af0cb523e3a6dad",
-      "bytes": 8591,
+      "sha256": "3d37b249154aedf6cebb7bdabb56fcb83f6b4a1839dcf35906c21b0c9c844663",
+      "bytes": 8705,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -1193,37 +1202,10 @@
       "review": []
     },
     {
-      "path": "benchmarks/bm01/scripts/lookup_broker.py",
-      "source_path": "benchmarks/bm01/scripts/lookup_broker.py",
-      "sha256": "d8db102d766ed17363af19b61b58d181d65fbf774f80703c820c79ae33dd2233",
-      "bytes": 20081,
-      "origin": "tracked",
-      "selection": "curated_overlay",
-      "review": []
-    },
-    {
-      "path": "benchmarks/followup/facility-v2/controlled_tools.py",
-      "source_path": "benchmarks/followup/facility-v2/controlled_tools.py",
-      "sha256": "6a410ad0bc269fb7d2ec3a238a96c550a419d76114b9214dcd0004534ff41629",
-      "bytes": 35364,
-      "origin": "tracked",
-      "selection": "curated_overlay",
-      "review": []
-    },
-    {
-      "path": "docs/archive/skill/native-agent-python-v1.md",
-      "source_path": "docs/archive/skill/native-agent-python-v1.md",
-      "sha256": "c80af9ec6b313474ae4f5784eeba11c54b2b5f6c3ede3257fe9d78accf2292c1",
-      "bytes": 9387,
-      "origin": "tracked",
-      "selection": "curated_overlay",
-      "review": []
-    },
-    {
       "path": "docs/build.md",
       "source_path": "docs/publication/public-main/docs/build.md",
-      "sha256": "02c0ff401bdd15350e51129180402d76741f41fbe14e9dfa4265c7c1912267ec",
-      "bytes": 6096,
+      "sha256": "e4ac584c56d1a4ad43af4e966d6ba0532022eec90e925dfb4d64f80653c80656",
+      "bytes": 5902,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -1231,7 +1213,7 @@
     {
       "path": "docs/cli-workflow.md",
       "source_path": "docs/publication/public-main/docs/cli-workflow.md",
-      "sha256": "012df5615d1e44fb380462b6ee670b261717da17f28a2dd9191a4514fbc1d23c",
+      "sha256": "dc03446ac98d70559dc294fc4a005c8dffa0b0e2e76dc92f1be479fe013d7ff3",
       "bytes": 3998,
       "origin": "untracked",
       "selection": "curated_overlay",
@@ -1247,102 +1229,12 @@
       "review": []
     },
     {
-      "path": "docs/design/skill/context-architecture-v2-map.json",
-      "source_path": "docs/design/skill/context-architecture-v2-map.json",
-      "sha256": "4e815f9a23b3d36fcfef00a6b4c4c3f8f9941addc22dd606ad7609ded2f24943",
-      "bytes": 25876,
-      "origin": "tracked",
-      "selection": "curated_overlay",
-      "review": []
-    },
-    {
-      "path": "docs/design/skill/current-resource-map.md",
-      "source_path": "docs/design/skill/current-resource-map.md",
-      "sha256": "10cb70cfedf5ea846d306356bf784c150f3f0e9495a732f0dacbadcb8f9b1798",
-      "bytes": 11167,
-      "origin": "tracked",
-      "selection": "curated_overlay",
-      "review": []
-    },
-    {
-      "path": "docs/design/skill/current-resources.json",
-      "source_path": "docs/design/skill/current-resources.json",
-      "sha256": "af46bb64252d4770f51207642f862633054642a1eca76ba64c2af1917507563f",
-      "bytes": 34811,
-      "origin": "tracked",
-      "selection": "curated_overlay",
-      "review": []
-    },
-    {
       "path": "docs/install.md",
       "source_path": "docs/publication/public-main/docs/install.md",
-      "sha256": "2617f326931eba2ffd153edca78bcaef8f55e052b47a5e67c8d3b22b88cd29ae",
-      "bytes": 5439,
+      "sha256": "539b0853c5e8cc937d05e2db650db5810cee69574d00fec318db3934f0bf225d",
+      "bytes": 5365,
       "origin": "untracked",
       "selection": "curated_overlay",
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-18-anastasia-special-capability-registration.json",
-      "source_path": "docs/pm/audits/2026-11-18-anastasia-special-capability-registration.json",
-      "origin": "untracked",
-      "selection": "reviewed_release_input",
-      "sha256": "7c6f42e0060f31cfe8c38f8404b54623554da429129a7d99ea0866bbd5628317",
-      "bytes": 7870,
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-18-danica-special-capability-registration.json",
-      "source_path": "docs/pm/audits/2026-11-18-danica-special-capability-registration.json",
-      "origin": "untracked",
-      "selection": "reviewed_release_input",
-      "sha256": "ecf47bcad9d7147bf851d9daa00ebb564f906211f899a03720139efad31d0f92",
-      "bytes": 20725,
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-18-mitya-special-capability-registration.json",
-      "source_path": "docs/pm/audits/2026-11-18-mitya-special-capability-registration.json",
-      "origin": "untracked",
-      "selection": "reviewed_release_input",
-      "sha256": "04155868b4de17e307ffc46c1ff05c6b624a0484b954b4f9116558f047f0d5a3",
-      "bytes": 29076,
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-19-7.2.52-database-readme-facts.json",
-      "source_path": "docs/pm/audits/2026-11-19-7.2.52-database-readme-facts.json",
-      "origin": "untracked",
-      "selection": "reviewed_release_input",
-      "sha256": "af205b5a2c5a3fc1cecf6473ea0df0ab14f6d09c3bbfcb3f07316edcad3f637c",
-      "bytes": 14251,
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-19-7.2.52-normalization.json",
-      "source_path": "docs/pm/audits/2026-11-19-7.2.52-normalization.json",
-      "origin": "untracked",
-      "selection": "reviewed_release_input",
-      "sha256": "5314eeae3ec1ba1af979030100cd556e4824de582b4aaa03d78042383bbb8ab3",
-      "bytes": 29613,
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-19-7.2.52-static-inclusion-review.json",
-      "source_path": "docs/pm/audits/2026-11-19-7.2.52-static-inclusion-review.json",
-      "origin": "untracked",
-      "selection": "reviewed_release_input",
-      "sha256": "8b76120c27e06ec83a70aa096a9490a5ef049e71631fa499eeb0df2af9aa0171",
-      "bytes": 62004,
-      "review": []
-    },
-    {
-      "path": "docs/pm/audits/2026-11-27-7.2.54-database-readme-facts.json",
-      "source_path": "docs/pm/audits/2026-11-27-7.2.54-database-readme-facts.json",
-      "origin": "untracked",
-      "selection": "allowlist",
-      "sha256": "c05cd1a6dd9774df12e9f2991d1ec220e20e5f57e8004f71bcf0079f8ed30e43",
-      "bytes": 6402,
       "review": []
     },
     {
@@ -1409,6 +1301,285 @@
       "review": []
     },
     {
+      "path": "examples/plans/README.md",
+      "source_path": "examples/plans/README.md",
+      "sha256": "16bccb08042b950d85b812c51860b855b43e60fa558594ec450d5226dd269cb0",
+      "bytes": 19884,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c0-odette-c0-danica-tenacity-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c0-odette-c0-danica-tenacity-seven-384.plan.json",
+      "sha256": "9f7149c8e4e5a15bc950f6d9f8017178e8407353b7c143e2124ef6940b4643a3",
+      "bytes": 1087818,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c0-odette-c0-danica-tenacity-six.plan.json",
+      "source_path": "examples/plans/anastasia-c0-odette-c0-danica-tenacity-six.plan.json",
+      "sha256": "e0b0215e76aa8f9b409089d7146d7b4b52a5d94cacd992f32ab56bd3c6a77952",
+      "bytes": 921732,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c0-odette-c2-danica-tenacity-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c0-odette-c2-danica-tenacity-seven-384.plan.json",
+      "sha256": "a0e8ff816699c9a5bef58c5fe414c79a6ba819a7551552b4364ec09f1ed41883",
+      "bytes": 1231581,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c0-odette-c2-danica-tenacity-six.plan.json",
+      "source_path": "examples/plans/anastasia-c0-odette-c2-danica-tenacity-six.plan.json",
+      "sha256": "b26807b3289791380dd74cc5a2631a3000310a8141b0b8468a1050e4e1eb688b",
+      "bytes": 1046938,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c0r1-odette-c2r1-xilonen-c2-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c0r1-odette-c2r1-xilonen-c2-seven-384.plan.json",
+      "sha256": "f404c2856ed902f46c20285de9e61cf82745cebf9735223310c45aa0d983c8e8",
+      "bytes": 1488155,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c0r1-odette-c2r1-xilonen-c2-six.plan.json",
+      "source_path": "examples/plans/anastasia-c0r1-odette-c2r1-xilonen-c2-six.plan.json",
+      "sha256": "e28d4a73b55b98bb1ac54b50181ad9599449e790f633055818ddd3a8071e6b63",
+      "bytes": 1261017,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c2-danica-2atk-seven.plan.json",
+      "source_path": "examples/plans/anastasia-c2-danica-2atk-seven.plan.json",
+      "sha256": "4e053bf99d82a79f2f85be20366d08c2a64f2d869cacad3919602b3f185da66f",
+      "bytes": 1048056,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c2-danica-tenacity-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c2-danica-tenacity-seven-384.plan.json",
+      "sha256": "395c3dbdea388aa7a5c9d9e83b9f1aa4456401d91047e0dcc5e795ad51b96ccb",
+      "bytes": 1217465,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c2-danica-tenacity-six.plan.json",
+      "source_path": "examples/plans/anastasia-c2-danica-tenacity-six.plan.json",
+      "sha256": "cbe79a25d4862c6cad8c95aacd0eb91a8e013f01fc12ac97f36c95058bfd92be",
+      "bytes": 1070097,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c2-odette-c0-danica-tenacity-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c2-odette-c0-danica-tenacity-seven-384.plan.json",
+      "sha256": "d51ff29dc169727d5067cc6dab1950520f4ac572035f6c3d72dfe8127ffa4658",
+      "bytes": 1087806,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c2-odette-c0-danica-tenacity-six.plan.json",
+      "source_path": "examples/plans/anastasia-c2-odette-c0-danica-tenacity-six.plan.json",
+      "sha256": "09601e073238cad19479da03a45c8b5c6ebdad49f67db49f06e41522b275df55",
+      "bytes": 924600,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c2-sucrose-seven.plan.json",
+      "source_path": "examples/plans/anastasia-c2-sucrose-seven.plan.json",
+      "sha256": "591645f5b11bd98d64e90b11afeef1a4b2c24251aac2fe80208e0f23676a6cb5",
+      "bytes": 1365561,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c6-harp-odette-c0-twig-tenacity-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c6-harp-odette-c0-twig-tenacity-seven-384.plan.json",
+      "sha256": "ad38eafeaa4809f36df5354babde8e648584daca7d45828d2a6454604a6764f8",
+      "bytes": 963456,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c6-harp-odette-c0-twig-tenacity-six.plan.json",
+      "source_path": "examples/plans/anastasia-c6-harp-odette-c0-twig-tenacity-six.plan.json",
+      "sha256": "595b1c256ebc16beeec746a99349f23eb77f05f1c1b8da7c27665d860a5f5d88",
+      "bytes": 764723,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c6-odette-c2twig-danica-c2spring-aly-symphonist-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c6-odette-c2twig-danica-c2spring-aly-symphonist-seven-384.plan.json",
+      "sha256": "8606260b20948732714ee9b2ee3c4435614c473121ec7fa4bf17680a247c9b6b",
+      "bytes": 1327557,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c6-odette-c2twig-danica-c2spring-aly-symphonist-six.plan.json",
+      "source_path": "examples/plans/anastasia-c6-odette-c2twig-danica-c2spring-aly-symphonist-six.plan.json",
+      "sha256": "1b58863c6d6032b6e62fe24b2dae65685d83b4034bffec2ea7a64e00e7c10edd",
+      "bytes": 1046560,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c6r1-odette-c2r1-tenacity-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-c6r1-odette-c2r1-tenacity-seven-384.plan.json",
+      "sha256": "9e156e91afabcc3e73059020932645b92d1294b751b6644aa82a6137d2675ed7",
+      "bytes": 1137700,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-c6r1-odette-c2r1-tenacity-six.plan.json",
+      "source_path": "examples/plans/anastasia-c6r1-odette-c2r1-tenacity-six.plan.json",
+      "sha256": "0e64aea9f7bf2264fb3e435868ad5bb14b2d3430b1be6dadae6c735572eb4bb1",
+      "bytes": 891572,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-mitya-48gold-seven-384.plan.json",
+      "source_path": "examples/plans/anastasia-mitya-48gold-seven-384.plan.json",
+      "sha256": "03917c6e3a40c109be9d5783c839f1b02124f8495a549f4cc898ce6c886a051d",
+      "bytes": 899759,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-mitya-48gold-seven.plan.json",
+      "source_path": "examples/plans/anastasia-mitya-48gold-seven.plan.json",
+      "sha256": "fec1809c8c1a129fed51b047a8beb8d51af6314986420c8b3a652b81bff72df5",
+      "bytes": 812106,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/anastasia-mitya-48gold-six.plan.json",
+      "source_path": "examples/plans/anastasia-mitya-48gold-six.plan.json",
+      "sha256": "7f0e699aca16544aa7f0913a9694dbb9fa77b326e4fb4ac891ae700ee6a6cf2f",
+      "bytes": 769405,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/ayaka-shenhe-freeze-two.plan.json",
+      "source_path": "examples/plans/ayaka-shenhe-freeze-two.plan.json",
+      "sha256": "223ed02087ec31e29bfead5167ea2c4a5cb82edbf00010249d9f51b63b5fd5e5",
+      "bytes": 163840,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/catalog.json",
+      "source_path": "examples/plans/catalog.json",
+      "sha256": "88a70e8a33eacbf50604b31809690c6785c0185491afff9f5d8ddd3ea2dd594d",
+      "bytes": 22936,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/diluc-citlali-melt-two.plan.json",
+      "source_path": "examples/plans/diluc-citlali-melt-two.plan.json",
+      "sha256": "88dc45200efbb2a813d9025c809b5f5899a68688e7f76cd799dc5b76af1c2f61",
+      "bytes": 165050,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/flins-lunar-two.plan.json",
+      "source_path": "examples/plans/flins-lunar-two.plan.json",
+      "sha256": "212e90d3a40a52a3297ba7178276dbc4e4014b334d9576c81d602d8dc08dd844",
+      "bytes": 189815,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/nefer-bloom-120.plan.json",
+      "source_path": "examples/plans/nefer-bloom-120.plan.json",
+      "sha256": "30fa0637fd94acd95668d79a4c30eb373ee90c51baa3322832438416c65cc7db",
+      "bytes": 615136,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/nefer-bloom-two.plan.json",
+      "source_path": "examples/plans/nefer-bloom-two.plan.json",
+      "sha256": "fa3cc5fdc04c345567a06c065f59b4b2ed7e97f860fd66bd68a181918d6162ba",
+      "bytes": 351600,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/sandrone-dsh-two.plan.json",
+      "source_path": "examples/plans/sandrone-dsh-two.plan.json",
+      "sha256": "284cda88040077935e7391dee9a743ba2fe9af7efbbc62a9ee812309f84942b3",
+      "bytes": 105440,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/sandrone-sol-six.plan.json",
+      "source_path": "examples/plans/sandrone-sol-six.plan.json",
+      "sha256": "9c04ff81ed381223ed31eb06653ab696ce3c2a06f761e795f1e796b269de9067",
+      "bytes": 481650,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "examples/plans/sandrone-sol-two.plan.json",
+      "source_path": "examples/plans/sandrone-sol-two.plan.json",
+      "sha256": "ba747ac3c41617176eeeaad10202a5531db65c3c2036fd949371a1d6d23ac255",
+      "bytes": 410092,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "examples/rotation-energy-check.json",
       "source_path": "examples/rotation-energy-check.json",
       "sha256": "793650770b34fe671b82ebe6bea7df3f978ceea576c3fdf6abf95ed59600c41b",
@@ -1445,6 +1616,15 @@
       "review": []
     },
     {
+      "path": "examples/stellar-swirl-shared-quota-7.2.54.plan.json",
+      "source_path": "examples/stellar-swirl-shared-quota-7.2.54.plan.json",
+      "sha256": "4de0625bbf57dc786528602b4c23bc164b4b9f625ffb774b4fedec855c36586d",
+      "bytes": 39529,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "examples/upstream-noblesse-v3-plan.json",
       "source_path": "examples/upstream-noblesse-v3-plan.json",
       "sha256": "e9c0ea639e0f761e83b82313991352cc8403a721abfc0052d73b15f58234f383",
@@ -1465,7 +1645,7 @@
     {
       "path": "frontend/dsh-client-accepted-manifest.json",
       "source_path": "frontend/dsh-client-accepted-manifest.json",
-      "sha256": "03f7c9e336a7a2c24e403f112b9bbfac42fb12f1991f23d4b7c24fc79ca78f4e",
+      "sha256": "a7714798a8d9ec6b4dd3f63c73ef0d7626ecaa912194f7eb146d2a33d23f377c",
       "bytes": 26816,
       "origin": "generated",
       "selection": "allowlist",
@@ -1519,7 +1699,7 @@
     {
       "path": "frontend/packages/dsh-client-domain/lib/build-manifest.json",
       "source_path": "frontend/packages/dsh-client-domain/lib/build-manifest.json",
-      "sha256": "55fa87bd1ebdda8be2f4aa6311b3b75c201cc47b75654dbc04ec6470fb118eaf",
+      "sha256": "1d4bbf4ee52ba1a7b244384259e7db48b0c31d4f3f9086056af4cc0d3697ca5e",
       "bytes": 971,
       "origin": "generated",
       "selection": "allowlist",
@@ -1528,7 +1708,7 @@
     {
       "path": "frontend/packages/dsh-client-domain/lib/client.js",
       "source_path": "frontend/packages/dsh-client-domain/lib/client.js",
-      "sha256": "9536df3439b9e16e715f812e1f59fe4c8aeda43c4f9ef3263a3619ed881b487d",
+      "sha256": "0da0aac22bd7c76eaa4c065a62a31732ccd7de8639096543f483bf07716a9b01",
       "bytes": 278966,
       "origin": "generated",
       "selection": "allowlist",
@@ -1573,8 +1753,8 @@
     {
       "path": "frontend/pnpm-workspace.yaml",
       "source_path": "frontend/pnpm-workspace.yaml",
-      "sha256": "101a887af51ade276e66257c0ead06cc331cb5a1ceabbda162be30a01afa3d4e",
-      "bytes": 285,
+      "sha256": "7031e3b858abbd9eb81f9ff3a14f94b4b01dea7dbbc4c866d63a8b449e484f0a",
+      "bytes": 440,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -1612,6 +1792,15 @@
       "sha256": "a55b708323e542bb67c63ed8b2ee46314f0d61f25e1506636dd61e1963bebc5a",
       "bytes": 4644,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "frontend/scripts/build-official-dsh-plugin.mjs",
+      "source_path": "frontend/scripts/build-official-dsh-plugin.mjs",
+      "sha256": "c0435b6cf7b8d4304776e1acff2e7ddb14acf8fdfad5037e0b8e460615586910",
+      "bytes": 4483,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -1728,6 +1917,15 @@
       "source_path": "frontend/scripts/legacy-surface-portal.test.mjs",
       "sha256": "882576080a37dac12c1142518c06d54c3ab34ca8a3fb27d7dad35c4c1d7087a4",
       "bytes": 4837,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "frontend/scripts/official-editor-assets.mjs",
+      "source_path": "frontend/scripts/official-editor-assets.mjs",
+      "sha256": "88bbf929c093fa74b762e4208a0d49a2427274c7d11e266c7baf67a05a032ed3",
+      "bytes": 1942,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -2320,8 +2518,8 @@
     {
       "path": "frontend/src/business/timeline/layout.ts",
       "source_path": "frontend/src/business/timeline/layout.ts",
-      "sha256": "d2f032df74ad2c435835a1d4a0392e7fa754d42ee921c351f58ed4864c974cc8",
-      "bytes": 6855,
+      "sha256": "e9075d0357dd39e9a265d23a24c1577b0ee66c19b7325fd7cb1c52349292dc4e",
+      "bytes": 6932,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -2349,6 +2547,24 @@
       "source_path": "frontend/src/business/timeline/navigation.ts",
       "sha256": "78f82e86b6098a0f8f0cd5a421a328fda9ebc816a725086c7952e606aacfd750",
       "bytes": 1935,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "frontend/src/business/timeline/official-plugin-axis.test.ts",
+      "source_path": "frontend/src/business/timeline/official-plugin-axis.test.ts",
+      "sha256": "b7fcd98d9bbbafe853255ab83cbb2fa57d4f72f641bc2dfdb2630757f0f835b0",
+      "bytes": 5448,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "frontend/src/business/timeline/official-plugin-document.test.ts",
+      "source_path": "frontend/src/business/timeline/official-plugin-document.test.ts",
+      "sha256": "775bc745e57cce8401819de2f8f05095c4d1de815b4de9ce04fdd23bebcedf24",
+      "bytes": 870,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -2410,8 +2626,8 @@
     {
       "path": "frontend/src/business/timeline/shared.ts",
       "source_path": "frontend/src/business/timeline/shared.ts",
-      "sha256": "c6cacccaf5b6f537536df87ecc2e844717a43bf8d331d5457cb2051aac8c8f50",
-      "bytes": 3407,
+      "sha256": "1985ccda62891dece6abeb5292ef9ca17ab246ac8b3f8ba077d64826cf16fbd2",
+      "bytes": 3478,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -2500,8 +2716,8 @@
     {
       "path": "frontend/src/business/whiteboard/document.ts",
       "source_path": "frontend/src/business/whiteboard/document.ts",
-      "sha256": "2e02ea11ccc163f925c82ecdc0651953a501d4fec5fade52166bb44760425e72",
-      "bytes": 7663,
+      "sha256": "77498469b889c62888581b32c56a2e286d676bf3cc13fc5119c09f96f70092aa",
+      "bytes": 7664,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -2581,8 +2797,8 @@
     {
       "path": "frontend/src/business/whiteboard/projection.ts",
       "source_path": "frontend/src/business/whiteboard/projection.ts",
-      "sha256": "8a28e01678c7e0ce89b575a7277c4090fc5390f0576d332a2040b32782ec9f8f",
-      "bytes": 3088,
+      "sha256": "e765a02540bc21f7161fab431eea93b64518e3c1fd98140b8cd158fd07890882",
+      "bytes": 3229,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -3317,6 +3533,24 @@
       "review": []
     },
     {
+      "path": "frontend/src/dsh/official-plugin-bundle.test.tsx",
+      "source_path": "frontend/src/dsh/official-plugin-bundle.test.tsx",
+      "sha256": "dc3c0d605d942d3cc636a22ceba714bf843be6db560ef19d3a0789cb02b5f198",
+      "bytes": 5689,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "frontend/src/dsh/official-plugin-save.test.ts",
+      "source_path": "frontend/src/dsh/official-plugin-save.test.ts",
+      "sha256": "9d0bfa7c89f238bf8c9b5f3f25895ba2a53b6a20583eeccf3739d42f0a017d06",
+      "bytes": 1633,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "frontend/src/dsh/shell-carrier.test.ts",
       "source_path": "frontend/src/dsh/shell-carrier.test.ts",
       "sha256": "04875b95e52cd44044d83234ace24e780183d58c79bfff879a4915e1f5c18932",
@@ -3479,6 +3713,15 @@
       "review": []
     },
     {
+      "path": "genshin_dsh_worker.spec",
+      "source_path": "genshin_dsh_worker.spec",
+      "sha256": "645da87aa4683fa121bf160aedad202a451075f947fd34812e9dc1a0ee3b657e",
+      "bytes": 3298,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "genshin_installer.spec",
       "source_path": "genshin_installer.spec",
       "sha256": "4edabec9ab918b296e002e4eadafeae62501e78149d3c8df0cdbd3a99c45d755",
@@ -3510,6 +3753,807 @@
       "source_path": "installer_entry.py",
       "sha256": "f2187386d8d706f3c609f9e82103cbfbd7b037f76bacaef30a5126414d55ba63",
       "bytes": 32139,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/.gitignore",
+      "source_path": "plugins/dsh-genshin/.gitignore",
+      "sha256": "eb54f5d6c5e2bc16e2085b5116757eb3604df5e768c9f8435a1fb7fb69dc06fa",
+      "bytes": 19,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/LICENSE",
+      "source_path": "plugins/dsh-genshin/LICENSE",
+      "sha256": "03072ef7a02808539800347c1be8f8f768f19fc55f49995feddb9a1c08f67a4d",
+      "bytes": 1086,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/README.md",
+      "source_path": "plugins/dsh-genshin/README.md",
+      "sha256": "158827df9fdea038560fa15d7decfafc63d10434a2df964d1449e03a7bff39d2",
+      "bytes": 11986,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/Axis.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/Axis.tsx",
+      "sha256": "e536ff15688b90ec7922b7f25e735e04dcb21e0ea72decf35cfa8e45057ccefd",
+      "bytes": 3988,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/Calculation.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/Calculation.tsx",
+      "sha256": "13dc3bf9bfd1a97bc4dab29a3a4893c802a41a794a08be69ba9f6777b6c05b02",
+      "bytes": 10809,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/Conversation.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/Conversation.tsx",
+      "sha256": "afc487a77fd0ef82c70d1a692719fc630b83c22cab1907932aa2f22fa52ea363",
+      "bytes": 6046,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/Editor.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/Editor.tsx",
+      "sha256": "ab07ef6117163fc7b4d434d72d5f9583cfca4aa1fa2a13a18ac4a2f06dfaa7d9",
+      "bytes": 16531,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/RestorePoints.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/RestorePoints.tsx",
+      "sha256": "f571e9453f9e9ffcdb89742f9df4c62bdad4be7e3f324823b71d689327240faf",
+      "bytes": 4745,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/ReviewInbox.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/ReviewInbox.tsx",
+      "sha256": "bc138dfcd896bb7971ab169642880bb9ed56c7f65ca799aa47687b55cb68bc52",
+      "bytes": 17569,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/TeamPanel.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/TeamPanel.tsx",
+      "sha256": "77f4e91a4847be80ccd29f27195d7db1b3ac236c0bd5fe74cbc8ccca0f80f0fc",
+      "bytes": 3372,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/assets.d.ts",
+      "source_path": "plugins/dsh-genshin/client-src/assets.d.ts",
+      "sha256": "dc922588f95f42d04911ce2bcc289c3a83a4b4893768079ccb53efa55ef64c4e",
+      "bytes": 302,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/axis-surface.ts",
+      "source_path": "plugins/dsh-genshin/client-src/axis-surface.ts",
+      "sha256": "69cd0c2255c4ebe0ec8d890979c20ad80a5c716eb93631843a43bd9d2b3277e1",
+      "bytes": 5872,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/editor-drain.mjs",
+      "source_path": "plugins/dsh-genshin/client-src/editor-drain.mjs",
+      "sha256": "ea026a7d6ca0f13b947d023176fce81773eac32dba335f1d6cda92c1d1e5286f",
+      "bytes": 2513,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/editor-frame.css",
+      "source_path": "plugins/dsh-genshin/client-src/editor-frame.css",
+      "sha256": "e5f193fafb8747e0c64c402e9c3991ff331c6b69abefe78107dadc76e2fa4b92",
+      "bytes": 1662,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/editor-frame.js",
+      "source_path": "plugins/dsh-genshin/client-src/editor-frame.js",
+      "sha256": "4795a38dc7d3c0597b855dde95aa8577bcde2508bed9617fd154b1cf72a0458a",
+      "bytes": 14829,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/editor-wire.mjs",
+      "source_path": "plugins/dsh-genshin/client-src/editor-wire.mjs",
+      "sha256": "c259a180d18e7630d6cecbb5ccd8fe7ac2c130f33a58a5a99181687f20ef6701",
+      "bytes": 4063,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/host-compat.mjs",
+      "source_path": "plugins/dsh-genshin/client-src/host-compat.mjs",
+      "sha256": "7224f2687d518726c10fab572f4b32173d7669363ee3be9f72f786e42a838b05",
+      "bytes": 2501,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/interactions.mjs",
+      "source_path": "plugins/dsh-genshin/client-src/interactions.mjs",
+      "sha256": "d3c061f2dcf99e772a35176eae031cdf0ee8b68245d3a2929e93c2892e7e8eee",
+      "bytes": 2818,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/plan.ts",
+      "source_path": "plugins/dsh-genshin/client-src/plan.ts",
+      "sha256": "12e78f18e9a643a6760199b222df448045db6bfafbe490f68ba742f2d5c0388c",
+      "bytes": 3811,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/remote.mjs",
+      "source_path": "plugins/dsh-genshin/client-src/remote.mjs",
+      "sha256": "7ea0f0d610608461a9de8b49076f058fcbcba9330acf31016ab2a93db625fe88",
+      "bytes": 7567,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/review-file.ts",
+      "source_path": "plugins/dsh-genshin/client-src/review-file.ts",
+      "sha256": "94812251bae2fabfbf97cd1904ceedd7f8e47b99b425d10f5482d433261d9984",
+      "bytes": 4288,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/sample/example.ts",
+      "source_path": "plugins/dsh-genshin/client-src/sample/example.ts",
+      "sha256": "1dd20ac79d212038abe7bc6802359414588aa8388ef92bcb61424811bbfe8b57",
+      "bytes": 665,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/sample/two-noblesse.calculated.json.gz",
+      "source_path": "plugins/dsh-genshin/client-src/sample/two-noblesse.calculated.json.gz",
+      "sha256": "76e0799c070b7f6c50184f452d42096fe83e1620b79e2e2f29155f03fc333844",
+      "bytes": 44419,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/sample/two-noblesse.plan.json",
+      "source_path": "plugins/dsh-genshin/client-src/sample/two-noblesse.plan.json",
+      "sha256": "dd2b705463db2b7b6b27a454532581fd9d32161f22d21aa47140bac918f198d4",
+      "bytes": 19263,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/workbench.css",
+      "source_path": "plugins/dsh-genshin/client-src/workbench.css",
+      "sha256": "575a152f730b97b3f12faacdd3948a30f0cd1e8755fa53226f888c0247b0881c",
+      "bytes": 10296,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/client-src/workbench.tsx",
+      "source_path": "plugins/dsh-genshin/client-src/workbench.tsx",
+      "sha256": "341cc16ac12fc952447530a017a2109efb0766100b29b0b92d2837392b19751e",
+      "bytes": 37719,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/cordis.patch.yml",
+      "source_path": "plugins/dsh-genshin/cordis.patch.yml",
+      "sha256": "c8adba72127404ac00fe0a29f8421475221e05c6e56143c336521079200ac28d",
+      "bytes": 79,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host.mjs",
+      "source_path": "plugins/dsh-genshin/host.mjs",
+      "sha256": "19d925021a7818bcfe103669fb9c42ef162ef0dbac8c0a40e648f36f14b7c55e",
+      "bytes": 12819,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/calculation.mjs",
+      "source_path": "plugins/dsh-genshin/host/calculation.mjs",
+      "sha256": "d28159eb6eee41b82a04194256e9804e6b3b44a39d2755b745944d6036f1b1a8",
+      "bytes": 4924,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/editor.mjs",
+      "source_path": "plugins/dsh-genshin/host/editor.mjs",
+      "sha256": "8d152d4b65f1f78d2058dba510066fa588b4db761ab93e6271a0f451724e46d7",
+      "bytes": 1418,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/inbox.mjs",
+      "source_path": "plugins/dsh-genshin/host/inbox.mjs",
+      "sha256": "aa2cb3697d120866ca9e143b09b3b27187ded399ee879aafea1c6fd99d7f00c6",
+      "bytes": 14528,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/interactions.mjs",
+      "source_path": "plugins/dsh-genshin/host/interactions.mjs",
+      "sha256": "0ac9021713f2fe440781fcb34f8ee998be72b1eb3dd0cd59cbdfad98f47acf85",
+      "bytes": 2982,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/observed-plans.mjs",
+      "source_path": "plugins/dsh-genshin/host/observed-plans.mjs",
+      "sha256": "3fcf20ea1446fd1ce20f83fedde90a42778277813512167d1362af28f6bff730",
+      "bytes": 2648,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/plan-file.mjs",
+      "source_path": "plugins/dsh-genshin/host/plan-file.mjs",
+      "sha256": "a70392df36d9723e6f2a5aa13ae1628f0ab9f51017e724b08583d076d03eb164",
+      "bytes": 1857,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/reply-pages.mjs",
+      "source_path": "plugins/dsh-genshin/host/reply-pages.mjs",
+      "sha256": "a9bf3604cf3d3a188fec5ecc9ab13c8af4d3d3df1aa7e3377e5af6581ae351b4",
+      "bytes": 6980,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/review-pages.mjs",
+      "source_path": "plugins/dsh-genshin/host/review-pages.mjs",
+      "sha256": "947614f3d50a0610043ad08c0e5e82b1e173f6f20478d8898422bf107aac9d12",
+      "bytes": 2674,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/save-copy.mjs",
+      "source_path": "plugins/dsh-genshin/host/save-copy.mjs",
+      "sha256": "3bd1bf02ee96493fca306a957e43d6ad2ec350f1679b5a0d5ed04aca382e482b",
+      "bytes": 1185,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/shortcuts.mjs",
+      "source_path": "plugins/dsh-genshin/host/shortcuts.mjs",
+      "sha256": "88ecc7144cc6b7afcf2549ee12f92af8285afc18bc516ad10220e5936de14069",
+      "bytes": 4106,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/skill.mjs",
+      "source_path": "plugins/dsh-genshin/host/skill.mjs",
+      "sha256": "0da0691d2907d84dc26cc4f881b8a6d8a4f04c952237fa493ff66370f6e267f5",
+      "bytes": 7175,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/tools.mjs",
+      "source_path": "plugins/dsh-genshin/host/tools.mjs",
+      "sha256": "b632690b049a7c54cf5cc888d2dd30e91627948da6ac9e59cc794af33a89c202",
+      "bytes": 14726,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/view.mjs",
+      "source_path": "plugins/dsh-genshin/host/view.mjs",
+      "sha256": "831eeeb2429c4b2f95ef19043a78cf7021df23343ff0e694be798e5743d96535",
+      "bytes": 13950,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/windows-dialog.mjs",
+      "source_path": "plugins/dsh-genshin/host/windows-dialog.mjs",
+      "sha256": "fe38150857435f7ec322ae905d9430f38f02b2d872a0bf581d64ba3fd2d1032f",
+      "bytes": 1748,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/host/worker.mjs",
+      "source_path": "plugins/dsh-genshin/host/worker.mjs",
+      "sha256": "169c09ccc9ff8489e8519f16612c5a3ae48d0ed6ba585e01397e3df42ab62e48",
+      "bytes": 4605,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/native/Dialog.cs",
+      "source_path": "plugins/dsh-genshin/native/Dialog.cs",
+      "sha256": "b61b889bfca69913b8f7af7d3922fe18e8c79e918e8d536c0f9c9eb1f20115f0",
+      "bytes": 4719,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/native/Shortcuts.cs",
+      "source_path": "plugins/dsh-genshin/native/Shortcuts.cs",
+      "sha256": "bb9fe0b7e0dd257a61ced198fd01c512408d887402dfc27e291aa56aaa0b042e",
+      "bytes": 7521,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/native/dialog.manifest",
+      "source_path": "plugins/dsh-genshin/native/dialog.manifest",
+      "sha256": "09662755f9157bef84641c9f3e5f92f70eb1843eadbf51bb5752eb200e853f0e",
+      "bytes": 613,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/package.json",
+      "source_path": "plugins/dsh-genshin/package.json",
+      "sha256": "2491e82e36b514eabbea3ebf8aef5c29397c6b9ade2fc1431b7253ee4b52db75",
+      "bytes": 1097,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/build-dialog.mjs",
+      "source_path": "plugins/dsh-genshin/scripts/build-dialog.mjs",
+      "sha256": "5ac00cfccfddaaba787f5c3a6e33a62e68bb1c42d4f10dc24d919a0bc6d20296",
+      "bytes": 893,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/build_offline_kit.py",
+      "source_path": "plugins/dsh-genshin/scripts/build_offline_kit.py",
+      "sha256": "f9ed4912c62fbc13d79f19720316f2f22dec301203bc005d91c89f4a75f6e302",
+      "bytes": 7402,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/measure-parity.py",
+      "source_path": "plugins/dsh-genshin/scripts/measure-parity.py",
+      "sha256": "1b279ec53c3ea8b0b19a9337d0eaae74eee4bcf18e56d821e0f947b18d417614",
+      "bytes": 5518,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/package_channel.py",
+      "source_path": "plugins/dsh-genshin/scripts/package_channel.py",
+      "sha256": "4f050705794c88a3e808f190a74b231e7e1e93e99e9e0567a0eb2a5c62953c4d",
+      "bytes": 5778,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/prepare-skill.mjs",
+      "source_path": "plugins/dsh-genshin/scripts/prepare-skill.mjs",
+      "sha256": "8b06d1ccc17e2f1840e7d7282d5b46e489a5297fc2aeebdf2a936a2a3d2f18aa",
+      "bytes": 2206,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/qualify-handoff.mjs",
+      "source_path": "plugins/dsh-genshin/scripts/qualify-handoff.mjs",
+      "sha256": "038f7ac2bc8fbd4c85af9b6b0262a583f7445d51f933639d37bc14663bfee986",
+      "bytes": 4557,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/qualify-official.py",
+      "source_path": "plugins/dsh-genshin/scripts/qualify-official.py",
+      "sha256": "145343f7ca1fc01dd3a1c126a0e8d9bd975a4dca2b0e277fa6e272670110a367",
+      "bytes": 6030,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/remove-components.mjs",
+      "source_path": "plugins/dsh-genshin/scripts/remove-components.mjs",
+      "sha256": "bbecad4e3cf12da8fe62d646c0f53317fe57a8405b4161b65ef4a6c7ac891802",
+      "bytes": 3880,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/upgrade-desktop.py",
+      "source_path": "plugins/dsh-genshin/scripts/upgrade-desktop.py",
+      "sha256": "7fc2986615f740c3b8f9f80c40b9a3e900c70ab6e9c762a13fc2d1b5d1f9ab6b",
+      "bytes": 4887,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/scripts/verify-feed.mjs",
+      "source_path": "plugins/dsh-genshin/scripts/verify-feed.mjs",
+      "sha256": "156ccff4b753966348935d925b5fb90c81f89c6a9fe82480a5ea55ecd3e29464",
+      "bytes": 5013,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/browser-client.mjs",
+      "source_path": "plugins/dsh-genshin/tests/browser-client.mjs",
+      "sha256": "d4f071e56ae29e6dd5465dd08e2121b2c71d9b3c4d942e49706cc34f7bba761f",
+      "bytes": 36077,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/calculation.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/calculation.test.mjs",
+      "sha256": "baf97ffe0ba81369be23c5fc51997ecaffd253288a6739b432a5855b6798f581",
+      "bytes": 4780,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/editor-browser.mjs",
+      "source_path": "plugins/dsh-genshin/tests/editor-browser.mjs",
+      "sha256": "c97abaa370c39ff267d02f1b4a689e94cd39584cf12f71dfc379fdb4cb58c09e",
+      "bytes": 23076,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/editor-closeout.mjs",
+      "source_path": "plugins/dsh-genshin/tests/editor-closeout.mjs",
+      "sha256": "0b3f803974867c739c279d924fe84b19627691b2f60e46a7d03ab6e36cca959d",
+      "bytes": 4535,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/editor-details.mjs",
+      "source_path": "plugins/dsh-genshin/tests/editor-details.mjs",
+      "sha256": "87312c62a6b504735c91ec7ed6307b44529e19f0d0c31912a8edc0ed0840384e",
+      "bytes": 5988,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/editor-drain.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/editor-drain.test.mjs",
+      "sha256": "4433204fe1d368e95a0450dde74093ab4120a895a3cd017d1bc65092979580ba",
+      "bytes": 1699,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/editor-menu.mjs",
+      "source_path": "plugins/dsh-genshin/tests/editor-menu.mjs",
+      "sha256": "c16846833d67e6aefc51ed81b79ba11b3bd936d7c5cfe970c75f62d39e6ec15a",
+      "bytes": 8848,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/host-compat.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/host-compat.test.mjs",
+      "sha256": "78d79449c756f814d38a2df5f51d6a58b76e3c6fcbb77e830dd36522ea2a2ed6",
+      "bytes": 2147,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/host.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/host.test.mjs",
+      "sha256": "689a2556627d767b00d242bab0878bf35e06709b5f7797dba6bc572aa33def96",
+      "bytes": 8644,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/inbox.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/inbox.test.mjs",
+      "sha256": "629fd06477a20406af79d6e5033a6e6fc560280b45b0c78508de5b2e7e65b872",
+      "bytes": 7467,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/interactions.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/interactions.test.mjs",
+      "sha256": "98419dd9390dc6d5033a45357857b13fd874bbdea4176639412f1bdae8a4e904",
+      "bytes": 3675,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/long-cancellation.mjs",
+      "source_path": "plugins/dsh-genshin/tests/long-cancellation.mjs",
+      "sha256": "a7774c60c7c50f0a63aea8c14f978da28ed2410cb1fa240b4175775d943af65b",
+      "bytes": 3751,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/official-probe.mjs",
+      "source_path": "plugins/dsh-genshin/tests/official-probe.mjs",
+      "sha256": "d031ea6cdfe71ced4b7f9fd1a8554416eda2d285b3e825bca81607580a6331f2",
+      "bytes": 20873,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/qualify_web_client.py",
+      "source_path": "plugins/dsh-genshin/tests/qualify_web_client.py",
+      "sha256": "bdde4173c286e105f3ed26a177c04b3d63b425db603dd65fb103876ad7177864",
+      "bytes": 13141,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/reply-pages.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/reply-pages.test.mjs",
+      "sha256": "04f1cfa67f75eed1d872889bb89f42d8f869acb3eed8e7a92cd85db780a8c9b0",
+      "bytes": 4106,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/review-pages.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/review-pages.test.mjs",
+      "sha256": "275edca7d953a5c605d6ddcbbbcb165c76092d85f080bd06962b044b6725d7b6",
+      "bytes": 1713,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/save-copy.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/save-copy.test.mjs",
+      "sha256": "c36bbd84ff2c36d9ef7de0708c3fa60766bfc187d796338a21aace9058f07c2f",
+      "bytes": 1557,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/shortcuts.test.mjs",
+      "source_path": "plugins/dsh-genshin/tests/shortcuts.test.mjs",
+      "sha256": "87d2934577e8296e8d9a881d0c436f1fd42f354c4c5a08acbdcde93ccc37654c",
+      "bytes": 3415,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/sign-browser-qa-feed.mjs",
+      "source_path": "plugins/dsh-genshin/tests/sign-browser-qa-feed.mjs",
+      "sha256": "9feb0a558421affda57be59d58a87a18518faf6051d2f0f964159f48881ccc5c",
+      "bytes": 2029,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/test_offline_kit.py",
+      "source_path": "plugins/dsh-genshin/tests/test_offline_kit.py",
+      "sha256": "56ecf3565e2c91120a0783bff009544209742b9cfa52ff2e984ef2372d895bdd",
+      "bytes": 2215,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/test_package_channel.py",
+      "source_path": "plugins/dsh-genshin/tests/test_package_channel.py",
+      "sha256": "294bb5991d98607634ba3c42fec4ad44f426497e4164d91650c4f0d11ba0c321",
+      "bytes": 3113,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/tests/test_upgrade_desktop.py",
+      "source_path": "plugins/dsh-genshin/tests/test_upgrade_desktop.py",
+      "sha256": "9dd2ef24882687a985d7a89ae549aeee2ae8b92aa507808acb059c9fb0c6a3a8",
+      "bytes": 929,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/README.md",
+      "source_path": "plugins/dsh-genshin/updates/README.md",
+      "sha256": "8399ffea9a58596be3b3f7b2330e8847f8dc429b15c8257692129ee935dee0a7",
+      "bytes": 9472,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/bulletin.mjs",
+      "source_path": "plugins/dsh-genshin/updates/bulletin.mjs",
+      "sha256": "644af03a4b333a8bf5d40846747e6f9ae2d041e3d964013293d6469b2419a25b",
+      "bytes": 3014,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/index.mjs",
+      "source_path": "plugins/dsh-genshin/updates/index.mjs",
+      "sha256": "f2d58300c52dff58db8eded661aeb8c05d4e7317fe0623efa4165d884e1c7a41",
+      "bytes": 27663,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/prepare_feed.py",
+      "source_path": "plugins/dsh-genshin/updates/prepare_feed.py",
+      "sha256": "2cf93454c6b8faa4e6313355862795a0aa1f87b9d4e61c9f031b955b05ebaa39",
+      "bytes": 14615,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/release.mjs",
+      "source_path": "plugins/dsh-genshin/updates/release.mjs",
+      "sha256": "be75e822f3b0dcf4883266833e9049f6e312913acb464327253fc55e93ec0480",
+      "bytes": 13608,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/storage.mjs",
+      "source_path": "plugins/dsh-genshin/updates/storage.mjs",
+      "sha256": "690670526b4b0e89e768ab446f8ebfd338ca24e8f74f469a619568c6f14782e0",
+      "bytes": 17667,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/tests/control.test.mjs",
+      "source_path": "plugins/dsh-genshin/updates/tests/control.test.mjs",
+      "sha256": "7a6671e8a4173d6c9ca2e9244e64de4dfecb9b5902dd6d4ee8462d368e43a55b",
+      "bytes": 32780,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/tests/frozen-install.mjs",
+      "source_path": "plugins/dsh-genshin/updates/tests/frozen-install.mjs",
+      "sha256": "2477e7bcf4bcb6895342babfb35692db830302b1102364e019d14ec0ff9a7f5a",
+      "bytes": 13240,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/tests/https.test.mjs",
+      "source_path": "plugins/dsh-genshin/updates/tests/https.test.mjs",
+      "sha256": "5c7948cd4b349711e98da381f6e9db82dbd8c28708a1cb8466e63c639e7e24e7",
+      "bytes": 5999,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "plugins/dsh-genshin/updates/tests/publish.test.mjs",
+      "source_path": "plugins/dsh-genshin/updates/tests/publish.test.mjs",
+      "sha256": "47f7983e3a1bd6dd2264fc6935f3c2075e511f19435b41a6c11c66d52fbd8ce5",
+      "bytes": 2594,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -3645,9 +4689,9 @@
       "source_path": "release-inputs/1.0.4-r2/database-release-manifest.json",
       "origin": "untracked",
       "selection": "allowlist",
-      "sha256": "cbdf1005598edeb4a952729b65c77052e3d29e1391eda228e5eca2c2b25ca12b",
+      "review": [],
       "bytes": 19223,
-      "review": []
+      "sha256": "cbdf1005598edeb4a952729b65c77052e3d29e1391eda228e5eca2c2b25ca12b"
     },
     {
       "path": "release-inputs/1.0.4/database-release-manifest.json",
@@ -3661,8 +4705,8 @@
     {
       "path": "release-inputs/README.md",
       "source_path": "docs/publication/public-main/release-inputs/README.md",
-      "sha256": "bc28233ed828374b1315d736052cb8ba0c0a2deae5684478e2f61798fc431e05",
-      "bytes": 2113,
+      "sha256": "3d232c2fe1c58f5e38804e15b1c2d88dacf7686c2dddaae74f86c10dcd249894",
+      "bytes": 2359,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -3675,6 +4719,15 @@
       "sha256": "e29d7b4557e5a92634681a8b2f384ed005eb605004ae54b8735f007b141a1943",
       "bytes": 111694,
       "review": []
+    },
+    {
+      "path": "release-inputs/accepted-1.0.4-r2/release-pair-manifest.json",
+      "source_path": "release-inputs/accepted-1.0.4-r2/release-pair-manifest.json",
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": [],
+      "bytes": 1006,
+      "sha256": "47148c9bffe23c9ac18b8e0b56f4c3252027d5318a445ad771b3e8df0c73ea42"
     },
     {
       "path": "release-inputs/accepted-1.0.4/release-pair-manifest.json",
@@ -3724,8 +4777,8 @@
     {
       "path": "scripts/app_runtime_release.py",
       "source_path": "scripts/app_runtime_release.py",
-      "sha256": "59a3bd08c6c2990b7201d541c85ac85400886eac29f0be3ca512c28abf21c9c4",
-      "bytes": 2916,
+      "sha256": "37af237d99ed1fffa2814ce26495db223ebdb115debe9a9cea81cfb2aaa0a538",
+      "bytes": 3599,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -3751,8 +4804,8 @@
     {
       "path": "scripts/build_dist.py",
       "source_path": "scripts/build_dist.py",
-      "sha256": "fbaa23411de3f82f082a22fe038564d2ade3e12bb9cafa5786d7d73a53b16b31",
-      "bytes": 68751,
+      "sha256": "5d709085b24c6e5f0347ef19cd4cb70a96c1765a1f2d3606f31d64b06e58fd72",
+      "bytes": 68787,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -3760,17 +4813,35 @@
     {
       "path": "scripts/build_release_pair_feed.py",
       "source_path": "scripts/build_release_pair_feed.py",
-      "sha256": "08484dd19af03f04e05abb9a0fe341a1aaef4b383b622f25f6d4f0be7d1a8802",
-      "bytes": 34624,
+      "sha256": "b4172ac02a8949ada0b8447f40bbc8c413d89c0035447bff234eaac9d8c575a5",
+      "bytes": 34898,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/check_dsh_frozen_worker.py",
+      "source_path": "scripts/check_dsh_frozen_worker.py",
+      "sha256": "83d071303920fc94dc88fb26d6bd755e791fae7f30b41ce98b5da7f8250e0d3f",
+      "bytes": 8517,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/dsh_worker_entry.py",
+      "source_path": "scripts/dsh_worker_entry.py",
+      "sha256": "61e061d28a8b1608fee2dd455ba9662bdde00a4a2a2fc1d0f257d4c2d9ebf199",
+      "bytes": 182,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
     {
       "path": "scripts/engine_runtime_release.py",
       "source_path": "scripts/engine_runtime_release.py",
-      "sha256": "ab093318db16b069667d2b103d29fd62f3c2c70e8d904a1a33232766e4f431b9",
-      "bytes": 9271,
+      "sha256": "8fe7f447428b43a8a3c4701c2dba9e70506a490e28ccd8a7d87b0a7822f2705e",
+      "bytes": 9336,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -3796,8 +4867,8 @@
     {
       "path": "scripts/generate_dsh_client_shell_manifest.mjs",
       "source_path": "scripts/generate_dsh_client_shell_manifest.mjs",
-      "sha256": "8c51b1415ceb2e2e0e455249e177549ab2be3211d0d8fcc1ad8ca00baacf3a94",
-      "bytes": 3339,
+      "sha256": "99dddad4859ba2d23487eab7d6f465b4a8245fdffeef1de293a72fa9010f8dc3",
+      "bytes": 3601,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -3911,10 +4982,55 @@
       "review": []
     },
     {
+      "path": "scripts/prepare_dsh_long_fixture.py",
+      "source_path": "scripts/prepare_dsh_long_fixture.py",
+      "sha256": "97f4e003110875c15b46f5f1fab546c4594bf7d773d28a04c13cd5afbd4dee59",
+      "bytes": 2165,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/prepare_dsh_worker_qa_database.py",
+      "source_path": "scripts/prepare_dsh_worker_qa_database.py",
+      "sha256": "f68d1465c957275e69426bc296dcb3dc45f37c0440c36af81dbfdcfc854a0735",
+      "bytes": 2279,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "scripts/product_site_publication.py",
       "source_path": "scripts/product_site_publication.py",
       "sha256": "c7a79a6c76b92da4bcd1a435d733159528704567c2977fff073a2a57474cb3d0",
       "bytes": 3207,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/refresh_character_effect_profiles.py",
+      "source_path": "scripts/refresh_character_effect_profiles.py",
+      "sha256": "1089cbf6435c2a3696d5a5877a75e907187d64115c492a45dcd55ffeb0db3c76",
+      "bytes": 15775,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/refresh_equipment_effect_profiles.py",
+      "source_path": "scripts/refresh_equipment_effect_profiles.py",
+      "sha256": "ded424b796f972579cb4e787229548ef4a9442b8bfbb1cd12084a3b905d4f6fd",
+      "bytes": 8478,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/refresh_reviewed_effect_sources.py",
+      "source_path": "scripts/refresh_reviewed_effect_sources.py",
+      "sha256": "7475bb487f65d0d7d8bf88a3d6e366535337c7809597b1c81b3ccd7dd2c62cdd",
+      "bytes": 3521,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -3960,6 +5076,15 @@
       "source_path": "scripts/run_installation_qa.ps1",
       "sha256": "0a608714f8108e41b3b3b3d9cef7c9b68db6c842a4c8f8718f4b0f024dba5c9a",
       "bytes": 15181,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "scripts/shared_plan_catalog.py",
+      "source_path": "scripts/shared_plan_catalog.py",
+      "sha256": "3e28a99b02f8005880c2acd9ed1838fc034b73a95c8734dac4c9603596913215",
+      "bytes": 4258,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -4298,10 +5423,19 @@
       "review": []
     },
     {
+      "path": "site/dsh/index.html",
+      "source_path": "docs/publication/public-main/site/dsh/index.html",
+      "sha256": "134488593b5f26bed76c2d352637bab6e8f94192518fcc8b6a98ea2407be71c6",
+      "bytes": 3243,
+      "origin": "untracked",
+      "selection": "curated_overlay",
+      "review": []
+    },
+    {
       "path": "site/index.html",
       "source_path": "docs/publication/public-main/site/index.html",
-      "sha256": "04c6b9564a5515f7350c411585896c40bb27f2bae7a86d789c513161013799d7",
-      "bytes": 1828,
+      "sha256": "2637c3b263a03d525e26b9a10e974fa357b708cf63966da21230b7935beaa7e3",
+      "bytes": 6553,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -4309,8 +5443,8 @@
     {
       "path": "skill/SKILL.md",
       "source_path": "skill/SKILL.md",
-      "sha256": "da51452338b9f6f664c169448431e6b4f399a798b83ffaca3165c89eb250aa0c",
-      "bytes": 5294,
+      "sha256": "c4c1878aab7eab77e6d0b8be7167f381c56935bcf1102e966cde406f481d23f3",
+      "bytes": 5397,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -4417,8 +5551,8 @@
     {
       "path": "skill/references/app-mechanics/elements/runtime.md",
       "source_path": "skill/references/app-mechanics/elements/runtime.md",
-      "sha256": "10443f9b860d1830bb815f09045156e7f79ad31e3c50d600fd5865e580cf63c5",
-      "bytes": 23521,
+      "sha256": "71fa8f5e3bfbcc6137e413d59e084b8b22df5bb5a2983c687df19526424b46cd",
+      "bytes": 24426,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -4462,8 +5596,8 @@
     {
       "path": "skill/references/app-mechanics/execution/resources-and-lifecycle.md",
       "source_path": "skill/references/app-mechanics/execution/resources-and-lifecycle.md",
-      "sha256": "5c208863c5a0f75cffaa7a873da53da881441d54608611954ee21567c41eb40b",
-      "bytes": 17374,
+      "sha256": "8e46b05fe544920a3e8ee7ca2d7882c2a627af457cf01810a9ec1c185cab9d09",
+      "bytes": 18543,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -4471,8 +5605,8 @@
     {
       "path": "skill/references/app-mechanics/execution/rules.md",
       "source_path": "skill/references/app-mechanics/execution/rules.md",
-      "sha256": "b1157e55c9f5adfe35a0e48dad77c8f1e1d9b314c0ca75a7d7255859c845cfce",
-      "bytes": 14150,
+      "sha256": "319210f0002c27659dd22b5495678e63290a303678f7b75ff8c9529fb0e55aba",
+      "bytes": 15645,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -4480,8 +5614,8 @@
     {
       "path": "skill/references/app-mechanics/health.md",
       "source_path": "skill/references/app-mechanics/health.md",
-      "sha256": "217a6a4173da4abd10f953e0f084e24892ca2a66e958b5b63d0a9b47238e9ef7",
-      "bytes": 3126,
+      "sha256": "df97ca2f478ce8d0f16fbf93cab4e101ae26b7473ec2f0366aa292bfdbbbbd02",
+      "bytes": 4446,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -4822,8 +5956,8 @@
     {
       "path": "skill/references/runtime/software-entrypoints.md",
       "source_path": "skill/references/runtime/software-entrypoints.md",
-      "sha256": "963e48e672b206a2253296e57bcf45045b336ff03583fa5c7499b977c0fcfe2b",
-      "bytes": 24365,
+      "sha256": "a2d8d52298ac49fbfc200eb7eefa3538f8303380d11494c9056b09e15f9f6223",
+      "bytes": 25116,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -6584,6 +7718,186 @@
       "review": []
     },
     {
+      "path": "src/genshin_app/dsh_plugin_worker/__init__.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/__init__.py",
+      "sha256": "817bf24c09cef01908c8e065fce50125fab3f855cab75894ea7f82fb02d54eea",
+      "bytes": 71,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/__main__.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/__main__.py",
+      "sha256": "cc80cd0f54c79224d27ee144c3cb0a9c8a02af80420aaa109ff7ff22c939823c",
+      "bytes": 1675,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/assistance.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/assistance.py",
+      "sha256": "c1fbb8e93b9a77770559ece9bdb115c2e633b54464b39861ee2b17ea8d11ea98",
+      "bytes": 8129,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/continuity.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/continuity.py",
+      "sha256": "5c68d4f5315400cc1fee68edd6d1d17c45c9ff5dd2a9a91c71684c0a9ad74206",
+      "bytes": 3896,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/decisions.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/decisions.py",
+      "sha256": "02c25a21fbf2a5398d6e721c285e7a7d19b64b65cde089f5776098edb8bb5656",
+      "bytes": 8069,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/documents.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/documents.py",
+      "sha256": "11907bb9d2e1cf04f2c2792c51ad8189b8553b2ec54dc9804da11fa52bf65967",
+      "bytes": 18130,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/domain_state.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/domain_state.py",
+      "sha256": "0c4d988838170e0a519f9df6e150ef63fb4293d5921039943f31fed6dc197f17",
+      "bytes": 5160,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/editor.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/editor.py",
+      "sha256": "5a341e13ab75192d267c6dd8b177f5bce4132db4506fbcce9064cbc67109c69e",
+      "bytes": 15298,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/editor_exchange.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/editor_exchange.py",
+      "sha256": "99992158d11097cb2521ce89f80e1dcd3ee17d475b2811aae6426fd62333a5a8",
+      "bytes": 5690,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/editor_files.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/editor_files.py",
+      "sha256": "8586d0030eaa8a63b14174d638c9b99a2abfc7c42432e259281cd6104adf797d",
+      "bytes": 5307,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/editor_history.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/editor_history.py",
+      "sha256": "d557f227b5cf33874c0f9eb64ccf3e794209c69bcb67907b785654608cbd9ab1",
+      "bytes": 5799,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/editor_recent.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/editor_recent.py",
+      "sha256": "ed0a1ee3a0e3855a0ed5ce6c378efc5e43a4c4ade9e23f975ad05eaa5b0f2bbc",
+      "bytes": 4106,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/inspect_run.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/inspect_run.py",
+      "sha256": "9ddab7c6b4186778852754e50a36a69f906d2ad0e54951de5aab517bc0d1a729",
+      "bytes": 4839,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/jobs.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/jobs.py",
+      "sha256": "d942783b86c53404ed7eac5c00ea2a74f675672bc231b8432c63c5e33c656b08",
+      "bytes": 24109,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/protocol.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/protocol.py",
+      "sha256": "0020422ec77adaac062a30c8862ba93f9359dd6d5f637f8038a3397e6f55151c",
+      "bytes": 3568,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/query_pages.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/query_pages.py",
+      "sha256": "c30dfeebca95201a5fbe1a3166f509bc81e07eede5c7d91eada40e2933f6dff5",
+      "bytes": 4160,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/run_diagnostics.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/run_diagnostics.py",
+      "sha256": "6d7d8f0345c4b564e5e77ad31b93c1b7762055b83fb58d8524ae739251a06680",
+      "bytes": 4794,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/save_copy.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/save_copy.py",
+      "sha256": "81b5a3b31038c98a6fe336942d8a85359fdb911c680e61e3df3d7736b17d6da7",
+      "bytes": 2639,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/service.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/service.py",
+      "sha256": "8dc92ff4abe982bd2674e1fa4d51cf164bf98b7820b7c88b6a4847e4a7289dda",
+      "bytes": 27225,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_app/dsh_plugin_worker/user_actions.py",
+      "source_path": "src/genshin_app/dsh_plugin_worker/user_actions.py",
+      "sha256": "d3df88c6ce29958e4ab0b7329a85800885bd5904f165b083f8345b7748f109cb",
+      "bytes": 10026,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "src/genshin_app/effect_observation.py",
       "source_path": "src/genshin_app/effect_observation.py",
       "sha256": "e5b117d82710417c872a9dbe1c6b6f24fe4f914822d0a9edd07b7f6ff0d1169f",
@@ -7081,8 +8395,8 @@
     {
       "path": "src/genshin_app/equipment/compose_inputs.py",
       "source_path": "src/genshin_app/equipment/compose_inputs.py",
-      "sha256": "036ca2c05004cfd4a6f073c76a5ec9f918764599a6fc246d052102d2082660f2",
-      "bytes": 1582,
+      "sha256": "2b83cea11a6071acc9da12931d7eda1eb8d6396ee390a55f2aface8cb03732b5",
+      "bytes": 1656,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7117,8 +8431,8 @@
     {
       "path": "src/genshin_app/equipment/compose_sources.py",
       "source_path": "src/genshin_app/equipment/compose_sources.py",
-      "sha256": "30ff954ae2dbb061ab840d75e59e25060de989ac0f28dd602b4de7fac6182cbd",
-      "bytes": 17331,
+      "sha256": "8325ef52bd1f3476a14ca2db63b038a8bad005474426e8f6fad5aa57f8e68b5f",
+      "bytes": 18025,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7126,8 +8440,8 @@
     {
       "path": "src/genshin_app/equipment/composer.py",
       "source_path": "src/genshin_app/equipment/composer.py",
-      "sha256": "a795754f2173c2794daaded3835e6d8643291e22cd6e8659d1f46eb5df707361",
-      "bytes": 12691,
+      "sha256": "582436357eb0240d73dde2dc1d9a1c0a8ef0c0ba4cff948fa4696e6f70715f20",
+      "bytes": 12951,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7180,8 +8494,8 @@
     {
       "path": "src/genshin_app/equipment/delivery.py",
       "source_path": "src/genshin_app/equipment/delivery.py",
-      "sha256": "fa4d50944290ba673145d07fe176c55b8478d95eee5ac4fccbc2f0b1eee43f65",
-      "bytes": 22598,
+      "sha256": "f080e33a367ba2352ede9f981dae45f44cba294475677d5e5403ea84f1d36df6",
+      "bytes": 22425,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7369,8 +8683,8 @@
     {
       "path": "src/genshin_app/equipment/limited_hit_benefit_schema.py",
       "source_path": "src/genshin_app/equipment/limited_hit_benefit_schema.py",
-      "sha256": "a63f0edf9c2bb384c7104f1e6bb1a3a4ffc36b297ad3052459bd5b5d9173514b",
-      "bytes": 5203,
+      "sha256": "7e1d01340d32052765a3225f9aeca1ef9d3970d8afb281981c7bd4df941fa02e",
+      "bytes": 5210,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7396,8 +8710,8 @@
     {
       "path": "src/genshin_app/equipment/mechanics.py",
       "source_path": "src/genshin_app/equipment/mechanics.py",
-      "sha256": "2d2a8504c8fd00761252e72e09f02bcc1be715e8a68dd5ae22b41adeaf9b9050",
-      "bytes": 34876,
+      "sha256": "03896975c2a9584efb94c1f0810c43e58a91a0029bf68ba813dd1c31a22fbe65",
+      "bytes": 35717,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7531,8 +8845,8 @@
     {
       "path": "src/genshin_app/equipment/panel_calculation.py",
       "source_path": "src/genshin_app/equipment/panel_calculation.py",
-      "sha256": "f689d5015c910259389968df4599e2d0ed5ea8afbdd70a7bbe91b519b2b2cc51",
-      "bytes": 4744,
+      "sha256": "cb4f6345cd29ad799e24ea5bdee0fb4f4ce9423c1eb67bc58a240c8c888771ff",
+      "bytes": 5022,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7549,8 +8863,8 @@
     {
       "path": "src/genshin_app/equipment/panel_reference.py",
       "source_path": "src/genshin_app/equipment/panel_reference.py",
-      "sha256": "3b08696dfe799b68cc673e8f855f8e912867c756de0369370bf5ff7fbd970dcc",
-      "bytes": 15619,
+      "sha256": "28a486e6d2d4d8abb6b4b8c81c2ecc393ce2e518f938de400d1382581c9adeb5",
+      "bytes": 15666,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7709,6 +9023,15 @@
       "review": []
     },
     {
+      "path": "src/genshin_app/equipment/reaction_binding_update.py",
+      "source_path": "src/genshin_app/equipment/reaction_binding_update.py",
+      "sha256": "308cd99a34e1434073f5f0eb1d6c726dd14af4e9df8d2ce7d331b7815b79eb8a",
+      "bytes": 1589,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "src/genshin_app/equipment/reaction_em_execution.py",
       "source_path": "src/genshin_app/equipment/reaction_em_execution.py",
       "sha256": "c1b949089b55833d3c5f0ef5c2607b5cd28639e5033e8c1940b950c0710ccf0b",
@@ -7844,6 +9167,15 @@
       "review": []
     },
     {
+      "path": "src/genshin_app/equipment/reviewed_effects.py",
+      "source_path": "src/genshin_app/equipment/reviewed_effects.py",
+      "sha256": "91bb328e131a7d53fc741b931644eef29a541afc480bbd3f766b6de5f1830f74",
+      "bytes": 14447,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "src/genshin_app/equipment/roll_feasibility.py",
       "source_path": "src/genshin_app/equipment/roll_feasibility.py",
       "sha256": "1c3ff25bb53fdb8c8e3060a2e9808b00f8a335b340add4a249101df62be89236",
@@ -7873,8 +9205,8 @@
     {
       "path": "src/genshin_app/equipment/schema.py",
       "source_path": "src/genshin_app/equipment/schema.py",
-      "sha256": "8db4e8374462d7967258a50eb035fd42ca1c53e51234d7f8237460309c2cf91e",
-      "bytes": 53334,
+      "sha256": "5645465e40f1afd16ebbab3cf075d65267a6003cb2c1a8103106d85531a8e9ab",
+      "bytes": 53526,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7882,8 +9214,8 @@
     {
       "path": "src/genshin_app/equipment/service.py",
       "source_path": "src/genshin_app/equipment/service.py",
-      "sha256": "bdbb176aa5c154f1cd796ec0f056f33691870258bc8f01daee66b0ceb9fe4ba9",
-      "bytes": 84191,
+      "sha256": "d9966804679ed9bd9639d5c2820f01e41a78d2f271607183ff2513686d171453",
+      "bytes": 84394,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7909,8 +9241,8 @@
     {
       "path": "src/genshin_app/equipment/special_capability_authority.py",
       "source_path": "src/genshin_app/equipment/special_capability_authority.py",
-      "sha256": "44a909584b0aa76cfd4a1b09429ea310b73ed47c3c77c7457fa87333a6603d00",
-      "bytes": 7489,
+      "sha256": "893a9796cc347c21bf45fb09c7f0fdf9d43564569ef17d543d9fbdfa12ed87a9",
+      "bytes": 9205,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -7945,8 +9277,8 @@
     {
       "path": "src/genshin_app/equipment/static_inclusion.py",
       "source_path": "src/genshin_app/equipment/static_inclusion.py",
-      "sha256": "608a37f41d04c388ea9ea8485219e9eee860f027da697aa5917ce18d6a6d03f8",
-      "bytes": 25723,
+      "sha256": "b9b19a2ebab8c84d0da717bad5080051941fa4220c4eb39019e042d9c3d51ac8",
+      "bytes": 25799,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7954,8 +9286,8 @@
     {
       "path": "src/genshin_app/equipment/static_inclusion_profiles.py",
       "source_path": "src/genshin_app/equipment/static_inclusion_profiles.py",
-      "sha256": "f628ba45192611188c81939c988db3d133a204abdeb63dc55781a49bf398923f",
-      "bytes": 26510,
+      "sha256": "541f1844322158978ecc822ab6911b81da3a7336f4d9d5abf6dba904049a5eca",
+      "bytes": 26633,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7999,8 +9331,8 @@
     {
       "path": "src/genshin_app/equipment/upstream.py",
       "source_path": "src/genshin_app/equipment/upstream.py",
-      "sha256": "faef5278e910834d1ae64d94d80369415c8e3071d6bb89b1e4e71efba2e458f1",
-      "bytes": 21860,
+      "sha256": "5af5eeaf2bebdc3a371964a469b6da2c053c36651fd3a8aa84d6760c3d4ad55b",
+      "bytes": 22109,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8044,8 +9376,8 @@
     {
       "path": "src/genshin_app/export.py",
       "source_path": "src/genshin_app/export.py",
-      "sha256": "9d47c7a3dac2b1b6ba6f21b49d8c634f263e4a196874daf8199d5a4d2f580f01",
-      "bytes": 106080,
+      "sha256": "5872ed889108c0522514742b8d8392f02490e4f4c2c3164c7f599b17132f1081",
+      "bytes": 106179,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8053,8 +9385,8 @@
     {
       "path": "src/genshin_app/external_research.py",
       "source_path": "src/genshin_app/external_research.py",
-      "sha256": "c2c551a9b62334e713bc21e7f3e183d3a57a922069b572dea4722225815f75ba",
-      "bytes": 10170,
+      "sha256": "9a1e85a73ed1738cb9961ad0fb36b0519bcd2dbcee63748b547813236ded24c7",
+      "bytes": 10308,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8188,8 +9520,8 @@
     {
       "path": "src/genshin_app/gui/api.py",
       "source_path": "src/genshin_app/gui/api.py",
-      "sha256": "8619de036b9cc121eb512ab8356719a765e33eaec835fbcab0d5916fb271ebb2",
-      "bytes": 39255,
+      "sha256": "9907222b898f9030afb4bef8f8e1f54263841ae3bc4dfcc22db151da1c022281",
+      "bytes": 37990,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8269,8 +9601,8 @@
     {
       "path": "src/genshin_app/gui/ports/document.py",
       "source_path": "src/genshin_app/gui/ports/document.py",
-      "sha256": "e102c8d2e3c46547a8d7f9208806c186121772d7a46e6db804feb92dfe5753e5",
-      "bytes": 15528,
+      "sha256": "94e1fa7dea4a51af6d474e71a12775fa6c907073ab2df09db970041c9fd67daa",
+      "bytes": 16882,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8278,8 +9610,8 @@
     {
       "path": "src/genshin_app/gui/ports/equipment.py",
       "source_path": "src/genshin_app/gui/ports/equipment.py",
-      "sha256": "3efa779ba54416321e960bc9821457d02ffb62e0f7e034132f1a9a729e3de48e",
-      "bytes": 21375,
+      "sha256": "8dff62bcc9b990ef74aae472c71070fb4e71cc2c0c3259becbddc3a4b2923d37",
+      "bytes": 22129,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8737,7 +10069,7 @@
     {
       "path": "src/genshin_app/gui/web/business-ui-manifest.json",
       "source_path": "src/genshin_app/gui/web/business-ui-manifest.json",
-      "sha256": "dfedc8a8eb906cd2830c7dd02e2945196c64c42efd75e0436ad3105884504b97",
+      "sha256": "3c8cb9aa8156473167305320d770ec6435077ede8bfa2d984906b647843cfcf7",
       "bytes": 374,
       "origin": "tracked",
       "selection": "allowlist",
@@ -8746,8 +10078,8 @@
     {
       "path": "src/genshin_app/gui/web/business-ui.js",
       "source_path": "src/genshin_app/gui/web/business-ui.js",
-      "sha256": "6b36502f00f52f96909dfd53fa54e1b3deeac6a06c0f6a16045341ecee4bb994",
-      "bytes": 341315,
+      "sha256": "feac2c0983d730f359ac29eceddddf188f3833108c1d8dbd8be8190074877b48",
+      "bytes": 341480,
       "origin": "generated",
       "selection": "allowlist",
       "review": []
@@ -8755,8 +10087,8 @@
     {
       "path": "src/genshin_app/gui/web/business-ui.js.map",
       "source_path": "src/genshin_app/gui/web/business-ui.js.map",
-      "sha256": "e33d76bb15dec1b8d812747fd7767adb9908fa7b16a035e5de84544e70a41ffe",
-      "bytes": 809862,
+      "sha256": "21bc554aeadcc06045b9d935bf82f78ecb2b93adefff9016d311f175f22a1dd8",
+      "bytes": 810188,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8791,8 +10123,8 @@
     {
       "path": "src/genshin_app/gui/web/checks.js",
       "source_path": "src/genshin_app/gui/web/checks.js",
-      "sha256": "03d9a1f8485440c2bb0ebd1c3b7e5c8d8280ab2036ded92c75af64a6b9765557",
-      "bytes": 44263,
+      "sha256": "c69f57917261ae81ac9c542eadce0e8832ce3173cc4a04575823992042dcc2e5",
+      "bytes": 46262,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8854,8 +10186,8 @@
     {
       "path": "src/genshin_app/gui/web/display.js",
       "source_path": "src/genshin_app/gui/web/display.js",
-      "sha256": "6c2dab5529f2ac6bfefb7ee116a3f08e020a70ffdfc2fbd06caa6466e8d1500a",
-      "bytes": 8981,
+      "sha256": "37de4cd2ed9547eb47c6b94e2c9493167bc93a4d1f26a9831d9730c6da21a79a",
+      "bytes": 9246,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8863,7 +10195,7 @@
     {
       "path": "src/genshin_app/gui/web/dsh-production-manifest.json",
       "source_path": "src/genshin_app/gui/web/dsh-production-manifest.json",
-      "sha256": "48e31f6d9bd439cea9459ff9de7931cdc9e8b12e8adb4d5e2bb4f45b04a07cbb",
+      "sha256": "88c715f57efd77d901af593ad469f8ab82b6a604ec4f57fb1b04f4f3b9fc9c2f",
       "bytes": 63292,
       "origin": "generated",
       "selection": "allowlist",
@@ -8881,7 +10213,7 @@
     {
       "path": "src/genshin_app/gui/web/dsh-production.js",
       "source_path": "src/genshin_app/gui/web/dsh-production.js",
-      "sha256": "0ca1cdee986adba79236084afec4b55e074ed26a98e186c5a918445087d87637",
+      "sha256": "398a9bfe202bfcddff7999a06d7137ee169898b1846d55f56de3ee5ac7a94b5e",
       "bytes": 4976969,
       "origin": "generated",
       "selection": "allowlist",
@@ -8926,8 +10258,8 @@
     {
       "path": "src/genshin_app/gui/web/equipment-data.js",
       "source_path": "src/genshin_app/gui/web/equipment-data.js",
-      "sha256": "450cf8b023475fb168bd55527d502d9648e852a4bf2c8e5ed21d3127bd54bd11",
-      "bytes": 14487,
+      "sha256": "0c1494721000769817c45173b428e47559cb48908d69c429955ced89fc1557ad",
+      "bytes": 14310,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8935,8 +10267,8 @@
     {
       "path": "src/genshin_app/gui/web/equipment-workbench-native.js",
       "source_path": "src/genshin_app/gui/web/equipment-workbench-native.js",
-      "sha256": "58b5a5f68d6c09208a0c9fe095883010679b8359d91ed538e3e2940b934f7414",
-      "bytes": 14671,
+      "sha256": "f894df957711f058644eca9aaee5ce1556667ed03f956b923fd69409b4c0dad9",
+      "bytes": 15201,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8953,8 +10285,8 @@
     {
       "path": "src/genshin_app/gui/web/equipment-workbench.js",
       "source_path": "src/genshin_app/gui/web/equipment-workbench.js",
-      "sha256": "b925bc32a60f002ba98f41f313d758bba6a086488a35565a29680b02fdd2ad09",
-      "bytes": 34476,
+      "sha256": "ff89af74a4905a850d8d7d3de3ab01fd02e08165255fd757a8fcedb44abd79b7",
+      "bytes": 34144,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8962,8 +10294,8 @@
     {
       "path": "src/genshin_app/gui/web/equipment.js",
       "source_path": "src/genshin_app/gui/web/equipment.js",
-      "sha256": "852a45551f8ed3df14d38392a817e0534299674094da8a8e340ef04b72593719",
-      "bytes": 39646,
+      "sha256": "b4ea6a0a394edf1e9a7b423b35beec9c5c5fb6132ab5d08dc9734cd256226d32",
+      "bytes": 39421,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -8989,7 +10321,7 @@
     {
       "path": "src/genshin_app/gui/web/gui-foundation-manifest.json",
       "source_path": "src/genshin_app/gui/web/gui-foundation-manifest.json",
-      "sha256": "2a5224a998a6db7e79093c4267c8fab7cad90e5819c8cfa2c2d256182f014f78",
+      "sha256": "b00434e4c440c9226795ed88e1519caa48112b767e156380465fcc591d8ad989",
       "bytes": 391,
       "origin": "tracked",
       "selection": "allowlist",
@@ -9007,7 +10339,7 @@
     {
       "path": "src/genshin_app/gui/web/gui-foundation-v2.js",
       "source_path": "src/genshin_app/gui/web/gui-foundation-v2.js",
-      "sha256": "612068983cf2d628ce91713d65db08a2ae1bcd742663536b2ee5ec850a344aaf",
+      "sha256": "a667bc7df0dec5c64543b8cd98e21719e8d29b255f859becb2257e19310d2dc2",
       "bytes": 34471,
       "origin": "tracked",
       "selection": "allowlist",
@@ -9025,8 +10357,8 @@
     {
       "path": "src/genshin_app/gui/web/json-transport.js",
       "source_path": "src/genshin_app/gui/web/json-transport.js",
-      "sha256": "8926253609b1f80f237fdc60055dfce8cbcf13bd62925543490fa5093ce2090c",
-      "bytes": 14416,
+      "sha256": "041c70a439f21b8f79c2d5896b2e5fe6071b931537e86b4cf408dab714716af9",
+      "bytes": 14823,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9106,8 +10438,8 @@
     {
       "path": "src/genshin_app/gui/web/plans.js",
       "source_path": "src/genshin_app/gui/web/plans.js",
-      "sha256": "6680a377d188767b2f3846826ef2a12bbcc845ccff35c4608ef97262f5311798",
-      "bytes": 22714,
+      "sha256": "2cd6ae4799cb7215ad0eddd3aecce1ace3714137ac06f000ec791aace1ea0894",
+      "bytes": 23189,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9142,8 +10474,8 @@
     {
       "path": "src/genshin_app/gui/web/result.js",
       "source_path": "src/genshin_app/gui/web/result.js",
-      "sha256": "5610b1e85ebce74fc7c688c9c4d129c017101240ce4a1c0b6186e7702a1edeb8",
-      "bytes": 51737,
+      "sha256": "6b388b82ccd969aac33106d005d278dbe87a770354847a90d7057820b5abe406",
+      "bytes": 51554,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9241,8 +10573,8 @@
     {
       "path": "src/genshin_app/gui/web/ui.js",
       "source_path": "src/genshin_app/gui/web/ui.js",
-      "sha256": "61c6d9360956546bfd21a02421982f7eff664a27c4a5769edd37082628e5eac0",
-      "bytes": 21480,
+      "sha256": "2b2dcf81c0a5509a14b9f24b030c13b57b56bca13218bd476527abb48aa4d51d",
+      "bytes": 22264,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9295,8 +10627,8 @@
     {
       "path": "src/genshin_app/gui/web/workspace.js",
       "source_path": "src/genshin_app/gui/web/workspace.js",
-      "sha256": "eb0a5f7ba3895010ef9275b9d87e2d22f2ee56e2b6ef5f6e0fb43b42248d31b7",
-      "bytes": 46986,
+      "sha256": "dce81958d68e17ec857d121b8c152d4021d62331b94457a07eed4d1c614cc800",
+      "bytes": 46675,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9376,10 +10708,10 @@
     {
       "path": "src/genshin_app/installation_timing.py",
       "source_path": "src/genshin_app/installation_timing.py",
-      "origin": "untracked",
-      "selection": "allowlist",
       "sha256": "5ac672f4e8eaa70df35aea81702c805309e84127f24dfd8ca6c76e3459a582ee",
       "bytes": 1084,
+      "origin": "untracked",
+      "selection": "allowlist",
       "review": []
     },
     {
@@ -9430,8 +10762,8 @@
     {
       "path": "src/genshin_app/output_policy.py",
       "source_path": "src/genshin_app/output_policy.py",
-      "sha256": "d4da9722e8168177ddacfabbeb18bfc04ae58f9f338a5d60e884284625553dcb",
-      "bytes": 14571,
+      "sha256": "332a8408f1463c8bd95dd4b82db37649f4eb985904503ab53578167e42321474",
+      "bytes": 15759,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9475,8 +10807,8 @@
     {
       "path": "src/genshin_app/presentation.py",
       "source_path": "src/genshin_app/presentation.py",
-      "sha256": "6e5de66797615c8a6b86f94e5c6b786620c65221780bc6301920ab3a81086733",
-      "bytes": 13063,
+      "sha256": "a3cd66c26a21236000c98e99c54f599c1e2499e6363a68428fe432211e83718c",
+      "bytes": 13139,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -9808,8 +11140,8 @@
     {
       "path": "src/genshin_app/version.py",
       "source_path": "src/genshin_app/version.py",
-      "sha256": "3c3b19dd65cf56e5e7d0f744b1171b29d2586dcc3e37e0b35484d180b687cf07",
-      "bytes": 5914,
+      "sha256": "96f6d98ff9a3740bccccd5fd5a2cc60485e2528fa90e935ea5ffa5bfa3af588c",
+      "bytes": 5295,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10069,9 +11401,18 @@
     {
       "path": "src/genshin_db/context_query.py",
       "source_path": "src/genshin_db/context_query.py",
-      "sha256": "7c3857b0ac4059f8521c4c820bb1ca251023dab3f64b6b9ac6ee489c4e2bbd0d",
-      "bytes": 14784,
+      "sha256": "e778956cfc41f5d336a4c571ba816a0ffe5452d0eb75b95ca282bde53da58b9b",
+      "bytes": 14804,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_db/depot_navigation.py",
+      "source_path": "src/genshin_db/depot_navigation.py",
+      "sha256": "142c7c2af1ceadcc30b34f86beaf1b31ff8b3a21d86251d0a14ee9484a0a4039",
+      "bytes": 4128,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -10114,8 +11455,8 @@
     {
       "path": "src/genshin_db/equipment_queries.py",
       "source_path": "src/genshin_db/equipment_queries.py",
-      "sha256": "0f808880a4da8b54421ece682fc5075f13e32af97162f7244515fdec70402ae1",
-      "bytes": 30482,
+      "sha256": "5e53425df08a8c09f9df3e0791e5e65bf5bcb64089c8721c2414b3d28d14d0aa",
+      "bytes": 32778,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10231,8 +11572,8 @@
     {
       "path": "src/genshin_db/queries.py",
       "source_path": "src/genshin_db/queries.py",
-      "sha256": "9fb7729688b1131b3bde5994c365058e9f9d1d37eb5da6785002c0cca6d224d6",
-      "bytes": 26440,
+      "sha256": "36a014981fc9b1292d64ad4c3ee1b7a7dfb7b94c21007ffa1d1e9bd5e5262ab1",
+      "bytes": 26805,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10303,10 +11644,10 @@
     {
       "path": "src/genshin_db/release_qualification.py",
       "source_path": "src/genshin_db/release_qualification.py",
-      "origin": "untracked",
-      "selection": "allowlist",
       "sha256": "602c168df124b1d317604b248553ef87a267c88ac13adf929f309e9f3f13844c",
       "bytes": 11209,
+      "origin": "untracked",
+      "selection": "allowlist",
       "review": []
     },
     {
@@ -10429,8 +11770,8 @@
     {
       "path": "src/genshin_db/runtime_action_admission.py",
       "source_path": "src/genshin_db/runtime_action_admission.py",
-      "sha256": "6b52169087b95cc91d6dc09cde07c758952e0062927bf103f3560e8973046edc",
-      "bytes": 40937,
+      "sha256": "85d6c267858858136ee22b6e3319bb6a577f2ebccbc5bc645ca1c44d7b00db48",
+      "bytes": 41128,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10483,8 +11824,8 @@
     {
       "path": "src/genshin_db/runtime_action_resource.py",
       "source_path": "src/genshin_db/runtime_action_resource.py",
-      "sha256": "68a69e5785c704700946f4778abb8fe41eb1a030452087aa5252c6051388f19d",
-      "bytes": 22837,
+      "sha256": "1c133d57f1e1d38eba45f6c8b40b5dad322bfa5dc953116e2c8991516aadc1a6",
+      "bytes": 24066,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10600,8 +11941,8 @@
     {
       "path": "src/genshin_db/runtime_limited_hit_benefit.py",
       "source_path": "src/genshin_db/runtime_limited_hit_benefit.py",
-      "sha256": "c289463f6b35b77a03d3308c7355ad3423e766bbd5515e5ed9aaba431d6cf45c",
-      "bytes": 16813,
+      "sha256": "c5700a404a729aa6aa798385a42c69930920800167f0c27257aa1f2dfdce47a1",
+      "bytes": 19955,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10654,8 +11995,8 @@
     {
       "path": "src/genshin_db/runtime_queries.py",
       "source_path": "src/genshin_db/runtime_queries.py",
-      "sha256": "8f7556b4d479cfcf0c9e83134665ecfe426152c08316cf7cc3513757b0d1a00d",
-      "bytes": 40821,
+      "sha256": "f39b99e80103c87e5520b3db48505ae5d8fcc748fcbcea684a6fd5473271eb10",
+      "bytes": 42590,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10672,8 +12013,8 @@
     {
       "path": "src/genshin_db/runtime_request_contracts.py",
       "source_path": "src/genshin_db/runtime_request_contracts.py",
-      "sha256": "c1d90350f0e6fa5922e5d33da1414019e498bf0c6ecc613086f4b473aba204bf",
-      "bytes": 20507,
+      "sha256": "40cef33dd15998fd4144b4a47fbff8cb3a4c628a04b33f33536512fc667d11ba",
+      "bytes": 20302,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10690,8 +12031,8 @@
     {
       "path": "src/genshin_db/runtime_talent_level.py",
       "source_path": "src/genshin_db/runtime_talent_level.py",
-      "sha256": "9eff87150e9e5cccfe4481364b20379f8f398643ee24749eeed39e3948048116",
-      "bytes": 16402,
+      "sha256": "41c7a4c708aefc6f1955c4aa01ce2d3b2b8d1edb6a1b49fe1c758fb6ec582894",
+      "bytes": 17383,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10834,8 +12175,8 @@
     {
       "path": "src/genshin_engine/attribute_ledger.py",
       "source_path": "src/genshin_engine/attribute_ledger.py",
-      "sha256": "fd28d9be37798ff166770c50c41a0646c52fd7c09797e0bdf8c5be6c7b89d56b",
-      "bytes": 25789,
+      "sha256": "9b9d25eca344f1a96460b36c80fef23818f8abf53720daca43913f34d258bb75",
+      "bytes": 25888,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10861,8 +12202,8 @@
     {
       "path": "src/genshin_engine/attribute_multistat_schema.py",
       "source_path": "src/genshin_engine/attribute_multistat_schema.py",
-      "sha256": "ded71b9fe04d9f0d4a5b4fd448877525316359f49ab04681efba9f1127293349",
-      "bytes": 1936,
+      "sha256": "bba9e3423f41567ea088addc51d0f0b485612b393f192959e7d8cd9e8d343bd0",
+      "bytes": 2079,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10879,8 +12220,8 @@
     {
       "path": "src/genshin_engine/attribute_runtime.py",
       "source_path": "src/genshin_engine/attribute_runtime.py",
-      "sha256": "b8ffad1130e593b75ee58de3b101425ef31c390beec1c738d717afdf7515bcf1",
-      "bytes": 32325,
+      "sha256": "8bbe08a09493a7c35e8440dae3a2ac153a51f97db20d842ee5f75c82aab90844",
+      "bytes": 32953,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10906,8 +12247,8 @@
     {
       "path": "src/genshin_engine/attribute_stat_graph.py",
       "source_path": "src/genshin_engine/attribute_stat_graph.py",
-      "sha256": "f2f858fdb918c9f6be1abafc9ccda55a730e32f7935e51ee3028f5d173195682",
-      "bytes": 3550,
+      "sha256": "94665db504ea2cc7c754ee098a95bdeb613f3dd28538289486816873f46ce2ca",
+      "bytes": 4330,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10915,8 +12256,8 @@
     {
       "path": "src/genshin_engine/attribute_stat_native.py",
       "source_path": "src/genshin_engine/attribute_stat_native.py",
-      "sha256": "281d61c7397994b8c915ac18ffc90c40d66b2007b444f2682dae5b98fb91ef4a",
-      "bytes": 6704,
+      "sha256": "748b0946f918f575a838f3ffae74df84a54f49f9e0981b6ae59007970e77d049",
+      "bytes": 6833,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10933,8 +12274,8 @@
     {
       "path": "src/genshin_engine/attribute_stat_schema.py",
       "source_path": "src/genshin_engine/attribute_stat_schema.py",
-      "sha256": "18bd7d2a5c72ef88502aebfeecff4ff8b8616436a3a78ab24c4d83ba3402332a",
-      "bytes": 2622,
+      "sha256": "754871466614be864eafd3460bcdd72778f56e6743a5f782d397f62dfd9a6950",
+      "bytes": 2763,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10942,8 +12283,8 @@
     {
       "path": "src/genshin_engine/attribute_stats.py",
       "source_path": "src/genshin_engine/attribute_stats.py",
-      "sha256": "ab33e1781768c177cd38d79c5efcbb150c3e156d2c6c5b9f95cdbffc656df5c0",
-      "bytes": 2739,
+      "sha256": "8d2ec5da5159536423089f6e986f90ba4498f9dedd20ee5710fa6b1b2559efe1",
+      "bytes": 2867,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10969,8 +12310,8 @@
     {
       "path": "src/genshin_engine/buff_state_timeline.py",
       "source_path": "src/genshin_engine/buff_state_timeline.py",
-      "sha256": "1c292f34b038f88145575a1680d347ff3d06c18d2172fb979550522a027b05a5",
-      "bytes": 23535,
+      "sha256": "ce60d1c486006e74b86d3fbd9deb73688efe4001801638d06b4085041fe23b2b",
+      "bytes": 24438,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10978,8 +12319,8 @@
     {
       "path": "src/genshin_engine/constants.py",
       "source_path": "src/genshin_engine/constants.py",
-      "sha256": "8e616776039c31feae1f4fe437a82a0ea5f4adf414e190cc567628ddf4bc103c",
-      "bytes": 2551,
+      "sha256": "5c17f6210482873461a28454d96ef93ea969dc3296609ac4e6437ac4791d4da2",
+      "bytes": 2568,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -10987,8 +12328,8 @@
     {
       "path": "src/genshin_engine/core.py",
       "source_path": "src/genshin_engine/core.py",
-      "sha256": "eb1a3e9ea6900e8b2b432c45ab6532576e37b12481e0fda716c255d9731178a0",
-      "bytes": 18625,
+      "sha256": "33c303981b2f61fb346327d28903eba3ee73a16e5b948c190ed26b3810a65d5f",
+      "bytes": 19624,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11032,8 +12373,8 @@
     {
       "path": "src/genshin_engine/elemental.py",
       "source_path": "src/genshin_engine/elemental.py",
-      "sha256": "f10a43aef7f9ec24b9150512e9292a2994198aaf3348c8893cbf06adab5a1306",
-      "bytes": 94418,
+      "sha256": "73d94b800c579111b2ad694e2addc02ce4271eb17718c4be44171bc72bf42b3b",
+      "bytes": 96031,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11050,8 +12391,8 @@
     {
       "path": "src/genshin_engine/elemental_bloom_core.py",
       "source_path": "src/genshin_engine/elemental_bloom_core.py",
-      "sha256": "1706cadfacd76a5992d16452e99227f1e6a9a8cb1fd1d8f550915183b1726bb9",
-      "bytes": 10929,
+      "sha256": "7dcdb63638692d3af00aeaacda16aca2ba6ff603e284c788533568b06ddd8e18",
+      "bytes": 14841,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11095,8 +12436,8 @@
     {
       "path": "src/genshin_engine/elemental_multi_resolver.py",
       "source_path": "src/genshin_engine/elemental_multi_resolver.py",
-      "sha256": "3c5f3c408e136e7de5be9f8c935093e140b103bacf38454ece9c156b282bc9f9",
-      "bytes": 2071,
+      "sha256": "b358bfffdd706e6b9424228ae4d25389e262ed478d22c6bb72409b9f34e7c375",
+      "bytes": 2223,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11104,8 +12445,8 @@
     {
       "path": "src/genshin_engine/elemental_multiaura.py",
       "source_path": "src/genshin_engine/elemental_multiaura.py",
-      "sha256": "43a54790a5a544024cbdd22b04a6a778a666a4a501e8dc5814ae83057b60481d",
-      "bytes": 24256,
+      "sha256": "05aae4120d7bb50f825bcd1da7a0f6ba5bf2cf1a010c83de98f7126c63115a92",
+      "bytes": 24553,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11140,8 +12481,8 @@
     {
       "path": "src/genshin_engine/elemental_resolver_coexistence.py",
       "source_path": "src/genshin_engine/elemental_resolver_coexistence.py",
-      "sha256": "22dd0281ef9068f3abbbc3f0c541068ba0829187e1276378d0f22e8811b21d02",
-      "bytes": 6725,
+      "sha256": "fe41f335fd78687a4c726a28e87ad010fa0e5ccce75a109bb6cffa897fe4b436",
+      "bytes": 7092,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11176,8 +12517,8 @@
     {
       "path": "src/genshin_engine/elemental_schema.py",
       "source_path": "src/genshin_engine/elemental_schema.py",
-      "sha256": "a833a94647c4260cae5de382db38d9afcef6c48581432a175f7340ea952af084",
-      "bytes": 22776,
+      "sha256": "87413c8e66ae8d20d6f7b6549f68c931b68396576dd1f597fe6069b1950e0cd7",
+      "bytes": 23221,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11203,8 +12544,8 @@
     {
       "path": "src/genshin_engine/elemental_world.py",
       "source_path": "src/genshin_engine/elemental_world.py",
-      "sha256": "bcd83537563889a18c07337f6f30d7edbd88a89fb83728856fa65191f67e5097",
-      "bytes": 117437,
+      "sha256": "c554e47c9bd500a7a5ade9a699e5e4744c56cfbd978205af493b66f957b738d9",
+      "bytes": 117534,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11383,8 +12724,8 @@
     {
       "path": "src/genshin_engine/health_contract.py",
       "source_path": "src/genshin_engine/health_contract.py",
-      "sha256": "d2eada1617da13a6af5e2006e9dab30b2e3bb7c33e362f012388871f80c4d6f2",
-      "bytes": 3400,
+      "sha256": "825c8ed4f7234c4ba94c5e58ea1af0324973923908cb7f09955883e0c3d1178c",
+      "bytes": 4853,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -11392,8 +12733,8 @@
     {
       "path": "src/genshin_engine/health_mechanics.py",
       "source_path": "src/genshin_engine/health_mechanics.py",
-      "sha256": "3ad58c0b39310aa797703577c44daed4388c4e77c5068d5e948e0f1026f5b692",
-      "bytes": 10845,
+      "sha256": "ae27ac84bae744774a994f5543631c3da9ab2ab2aa901225d40d9c7780f0a88d",
+      "bytes": 18917,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -11401,8 +12742,8 @@
     {
       "path": "src/genshin_engine/health_runtime.py",
       "source_path": "src/genshin_engine/health_runtime.py",
-      "sha256": "89a97bdeefe132cf4b851b3cfb4689007d4eb832594499b8a8d94d6396bd89f0",
-      "bytes": 6282,
+      "sha256": "75d9f63a88eff1cce48573b58060179a5666508dea8c55eedc843be0355f64f8",
+      "bytes": 10594,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -11410,8 +12751,8 @@
     {
       "path": "src/genshin_engine/mechanics.py",
       "source_path": "src/genshin_engine/mechanics.py",
-      "sha256": "cffd156f45f308913c2ac993708e7f21b5c6c575dd8215a7c14e9ffb8dff5bb9",
-      "bytes": 60592,
+      "sha256": "9cf0f63c56be6d1e6b8f2ccb25bbabfef6dabbebee9f191ad8ec67058660b6db",
+      "bytes": 62648,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11428,8 +12769,8 @@
     {
       "path": "src/genshin_engine/mechanics_binding_admission.py",
       "source_path": "src/genshin_engine/mechanics_binding_admission.py",
-      "sha256": "9fd9678e9b21b272ce06173ffe0930e77bd328f26a02e209cdd1d59eed128b0a",
-      "bytes": 11748,
+      "sha256": "94dc096dfd3a4982afa3de95560c7b5149791b872d3bd5aea64be11453659894",
+      "bytes": 13049,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11437,8 +12778,8 @@
     {
       "path": "src/genshin_engine/mechanics_component_quota.py",
       "source_path": "src/genshin_engine/mechanics_component_quota.py",
-      "sha256": "6cd4b34ee71e4e8fb04a6a4324f8bef64d4126c3d22022a49a64b4bd47de0e35",
-      "bytes": 5075,
+      "sha256": "0ed013d91e134462cc2e473508e97982940049af0e2ed2f01c4899d74d38de8f",
+      "bytes": 6947,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -11446,8 +12787,8 @@
     {
       "path": "src/genshin_engine/mechanics_elemental_bridge.py",
       "source_path": "src/genshin_engine/mechanics_elemental_bridge.py",
-      "sha256": "83ff827443480a53548d74791545cfb57245467aa666f2b509abf50e0dd6db3a",
-      "bytes": 4473,
+      "sha256": "cb26171fad4198b7635c0a061e5558bc7e8a76046d864b5b5e9f0ba4632745e7",
+      "bytes": 4566,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11473,8 +12814,8 @@
     {
       "path": "src/genshin_engine/mechanics_event_execution.py",
       "source_path": "src/genshin_engine/mechanics_event_execution.py",
-      "sha256": "28d73d71472ee093fd55beffb21636c0251662d9a5b684b708a6c9281ffffde6",
-      "bytes": 31530,
+      "sha256": "45b1124620e86c1a07b3aa2759b118dcda75624ed0cec6f48ed6f7482164c33d",
+      "bytes": 35579,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11500,8 +12841,8 @@
     {
       "path": "src/genshin_engine/mechanics_execution_port.py",
       "source_path": "src/genshin_engine/mechanics_execution_port.py",
-      "sha256": "a2ea80df1c3fcbb7c1918b8e9231b73142e59a6a58d87cba32e29738fbf37903",
-      "bytes": 4083,
+      "sha256": "106621abf645da773df67b16755c63188c0625413bd469465594e6377c80845c",
+      "bytes": 4146,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11518,8 +12859,8 @@
     {
       "path": "src/genshin_engine/mechanics_hit_execution.py",
       "source_path": "src/genshin_engine/mechanics_hit_execution.py",
-      "sha256": "47d3e5ae69b60060ce3e21e5697b83d1edc573edd20573121fd32c5cfffd012c",
-      "bytes": 38851,
+      "sha256": "fc59f6b3ab864b05ea65e9fa8f429dd376c1904d0e33c92f8381bd3e19c32527",
+      "bytes": 42415,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11527,8 +12868,8 @@
     {
       "path": "src/genshin_engine/mechanics_projection.py",
       "source_path": "src/genshin_engine/mechanics_projection.py",
-      "sha256": "2022d79f01563a6eafe604b16be130ae4f785412ba69b187890474610b9fedf0",
-      "bytes": 10256,
+      "sha256": "cb18ebfad571b37b967a9baead5014162ea6d4396be337048b587c5bc7696486",
+      "bytes": 11621,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11536,8 +12877,8 @@
     {
       "path": "src/genshin_engine/mechanics_reaction_execution.py",
       "source_path": "src/genshin_engine/mechanics_reaction_execution.py",
-      "sha256": "eb53f7dd31afa1f78277b915b268beab197b74900b595f6ebe6260df174310d3",
-      "bytes": 36877,
+      "sha256": "71b4ad6b2dfe696410cd88a79279bdb8c8cc80192334d501ced261f9ee4fa7cd",
+      "bytes": 39599,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11554,8 +12895,8 @@
     {
       "path": "src/genshin_engine/mechanics_resource_execution.py",
       "source_path": "src/genshin_engine/mechanics_resource_execution.py",
-      "sha256": "7535defc71a1bec0e70842e79f9f35714e4b714307bfa65c696bafd7cde4ac79",
-      "bytes": 3573,
+      "sha256": "084eb16b4e4bff7c6873bfe9a0387d771d065426147a6e4eb46715e3c213b230",
+      "bytes": 3910,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11590,8 +12931,8 @@
     {
       "path": "src/genshin_engine/mechanics_rotation_preparation.py",
       "source_path": "src/genshin_engine/mechanics_rotation_preparation.py",
-      "sha256": "b278bf9915970f03523fc28da8d578b28c306d365ab29130b1b7304a278b4240",
-      "bytes": 21685,
+      "sha256": "58aa75463657c721482f6794c08238a14f0bc06b115133b6bb7db65981877649",
+      "bytes": 22440,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11599,8 +12940,8 @@
     {
       "path": "src/genshin_engine/mechanics_rule_execution.py",
       "source_path": "src/genshin_engine/mechanics_rule_execution.py",
-      "sha256": "76f983c032129c3cec563e93ec80afd7f3925b2823e16100e74a799e2427553c",
-      "bytes": 14311,
+      "sha256": "67f285c8d6809109faa480a24b6793837dda9b5a1b46e7416b12793f23ee477b",
+      "bytes": 17448,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11626,8 +12967,8 @@
     {
       "path": "src/genshin_engine/mechanics_schema.py",
       "source_path": "src/genshin_engine/mechanics_schema.py",
-      "sha256": "7c4af6dd8a9682bd320568e9dadb33facab94c15da41fdfbd1c358b63088076c",
-      "bytes": 47433,
+      "sha256": "74e091839eab166caed1a0566dde85f464966e36554432cee58ba12a22af7546",
+      "bytes": 50046,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11653,8 +12994,8 @@
     {
       "path": "src/genshin_engine/mechanics_validation.py",
       "source_path": "src/genshin_engine/mechanics_validation.py",
-      "sha256": "12ac6728cac342ecb72bf3d40ae882be3fbced73b3f22a3a381d30da1d7b721e",
-      "bytes": 42308,
+      "sha256": "eb5290841d1643114a9b070869f80e9c20e0d0a02a1480b1419005e8df0f2379",
+      "bytes": 47733,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11665,6 +13006,15 @@
       "sha256": "4541de9249cb93ea3645d3010e4a21cdd3e30490dfed5aac99df8b66eae45906",
       "bytes": 6562,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_engine/ordinary_reactions.py",
+      "source_path": "src/genshin_engine/ordinary_reactions.py",
+      "sha256": "481f513db8ac2a53ebab0716724a3643493e890b34f4f2b7097619f991fc01e2",
+      "bytes": 6462,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -11716,8 +13066,8 @@
     {
       "path": "src/genshin_engine/reaction_event_capabilities.py",
       "source_path": "src/genshin_engine/reaction_event_capabilities.py",
-      "sha256": "02e23530d722a0925311ddff41a42a0c829a961d94085d3632ee86f1947768a8",
-      "bytes": 2710,
+      "sha256": "68741d431bc94dcec231be23bc5ddca53eb66c8a62511c9215a68aa3ee949718",
+      "bytes": 3955,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11734,8 +13084,8 @@
     {
       "path": "src/genshin_engine/registry.py",
       "source_path": "src/genshin_engine/registry.py",
-      "sha256": "18c66d36bcd9d5e629bff7dd03291e88719fd99e0cbc7658efa7feaf8ad288b9",
-      "bytes": 4914,
+      "sha256": "c7a7c382093e4c49d7e2a0d98dfe9529a1bc55d058c4949e40b56f6a20980804",
+      "bytes": 5032,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11761,8 +13111,8 @@
     {
       "path": "src/genshin_engine/resource_counter_frames.py",
       "source_path": "src/genshin_engine/resource_counter_frames.py",
-      "sha256": "1bb1b16f6d2b3ec7f15861889be079953189d394b9d2c6beb444b3130821b06d",
-      "bytes": 20964,
+      "sha256": "bbfa0c297f8f4dd8eb88dafcd128036e821a3abe579bdd2f659d232e1cb0f9a1",
+      "bytes": 21004,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11914,8 +13264,8 @@
     {
       "path": "src/genshin_engine/resource_source_identity.py",
       "source_path": "src/genshin_engine/resource_source_identity.py",
-      "sha256": "28eb470e21fc43634dfd99bb3faec7e2fd58e637da816a97ca5b03c64a722f15",
-      "bytes": 2333,
+      "sha256": "a00704c2bd4a1a37f453a04e4ee37cb9aa75a7496aa58796decd1fe35004ddef",
+      "bytes": 2460,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11995,8 +13345,8 @@
     {
       "path": "src/genshin_engine/rotation.py",
       "source_path": "src/genshin_engine/rotation.py",
-      "sha256": "1fb5d8fcbedcc451a8ce4a15d707777c87c40a35b886fded73951918bb242d44",
-      "bytes": 105992,
+      "sha256": "7b3b686a6807962c19e7bb5b5357f02a2770cf67d10e126078951281781e8867",
+      "bytes": 109354,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12031,8 +13381,8 @@
     {
       "path": "src/genshin_engine/rotation_schema.py",
       "source_path": "src/genshin_engine/rotation_schema.py",
-      "sha256": "f8a25a3a47315f9daec19f1437c5d9b92a3e2163b41c52ac8f044d25d5a508fc",
-      "bytes": 17744,
+      "sha256": "ecd6156ba9ec306d21673223725ebdb7dcf2a3e72645b05ffca27ca3b39d9802",
+      "bytes": 18193,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12040,8 +13390,8 @@
     {
       "path": "src/genshin_engine/runtime_compiler.py",
       "source_path": "src/genshin_engine/runtime_compiler.py",
-      "sha256": "e8abc869d4cc5261cc3bc05fb87cc1f7d8a26d0e2104b40d0af7e0cd7eaaa1fb",
-      "bytes": 36538,
+      "sha256": "e8d2d515a6c0f6e9e3805ef5583e52c4f340e72c33d51e6ecef0deee1523ec5c",
+      "bytes": 38215,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12085,8 +13435,8 @@
     {
       "path": "src/genshin_engine/runtime_limited_hit_benefit_compiler.py",
       "source_path": "src/genshin_engine/runtime_limited_hit_benefit_compiler.py",
-      "sha256": "b55e70ff41ee0f42a4e28c6556231b3a6d1983f7490bd0c5b51b2b4d4df7e74f",
-      "bytes": 14833,
+      "sha256": "432e8ad1b2eed532f2cb31688149cafd030d30d8f8985dfe4b298dd13fd47f8d",
+      "bytes": 15005,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12112,8 +13462,8 @@
     {
       "path": "src/genshin_engine/runtime_reaction_benefit_compiler.py",
       "source_path": "src/genshin_engine/runtime_reaction_benefit_compiler.py",
-      "sha256": "8e561d6ad80f77874576c4d556347736d3933d7675c464ce2861568759cf9e7f",
-      "bytes": 31308,
+      "sha256": "f1b6fb691fdbbed9b343b50d35ab843a648710590f50ec8dd599985c0fd65172",
+      "bytes": 31821,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12139,8 +13489,8 @@
     {
       "path": "src/genshin_engine/runtime_target_state_compiler.py",
       "source_path": "src/genshin_engine/runtime_target_state_compiler.py",
-      "sha256": "3ab705c39d9ce04634f5c2cb2a375f7dd9cad753aaf359ab4dad4159f398263a",
-      "bytes": 24903,
+      "sha256": "16b3658e71f2724992826a7205deb9ee5055f46cceed2c38572f2581c9b06a29",
+      "bytes": 25518,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12157,8 +13507,8 @@
     {
       "path": "src/genshin_engine/shared_pool_runtime.py",
       "source_path": "src/genshin_engine/shared_pool_runtime.py",
-      "sha256": "e7503831698469920cad2549550594bf0c668a12a0da0481159f021ced73e5de",
-      "bytes": 18041,
+      "sha256": "aeee7dc23d3fd664c9ad9eb7866633fc530077a19b04be1ba6f2d0a6d72b1410",
+      "bytes": 18077,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12166,8 +13516,8 @@
     {
       "path": "src/genshin_engine/shared_pool_schema.py",
       "source_path": "src/genshin_engine/shared_pool_schema.py",
-      "sha256": "6f98adbffe5d2b6bf6be04c9dabdc77d7a37c30cdccf20c0a6e81589abaf55e4",
-      "bytes": 4963,
+      "sha256": "08ea5813de51a80d96d29c759c2c48b9a164715f98ff17fa31780ecffe77ac19",
+      "bytes": 5036,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12184,8 +13534,8 @@
     {
       "path": "src/genshin_engine/shared_pools.py",
       "source_path": "src/genshin_engine/shared_pools.py",
-      "sha256": "6f22b163c4dc5e67d0714edb41dc736aeb813ec500a3c51d891f4be9b135569b",
-      "bytes": 38663,
+      "sha256": "968f144cff15b4fb5f49c7d9b424f9a01d0bc146108c49158ee8a13e55c681c9",
+      "bytes": 40450,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12202,8 +13552,8 @@
     {
       "path": "src/genshin_engine/special_damage_echo.py",
       "source_path": "src/genshin_engine/special_damage_echo.py",
-      "sha256": "a66a4ae11c30b8de1ac457f6df69f13d41135d0e882ec133247d4b89fd83baa4",
-      "bytes": 8868,
+      "sha256": "dbc9a267516baffce12569c1915bb3a029c03d8c638f105ed42f78401e80fb52",
+      "bytes": 8886,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12580,8 +13930,8 @@
     {
       "path": "src/genshin_engine/target_scene.py",
       "source_path": "src/genshin_engine/target_scene.py",
-      "sha256": "229dda968bfa4a230ec7df716eca85eac30f9c147a0aff65c5ff4bf025b85dca",
-      "bytes": 13092,
+      "sha256": "8316323c18718530ca406fc5729f2f4988739fc864db28596f86185cec09962b",
+      "bytes": 13758,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -12589,8 +13939,8 @@
     {
       "path": "src/genshin_engine/target_scene_packet.py",
       "source_path": "src/genshin_engine/target_scene_packet.py",
-      "sha256": "a60fcfa00f8fcc4a29f191a8f2646e3c020838c05030d180f886f67ece267d91",
-      "bytes": 6430,
+      "sha256": "40662f66e6246f2642776a9d9ca6bdc8484c5f280b9dc644c1caec09f3bfcff4",
+      "bytes": 7236,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -12625,8 +13975,8 @@
     {
       "path": "src/genshin_engine/template.py",
       "source_path": "src/genshin_engine/template.py",
-      "sha256": "640856cc36198fcbb7d0695095aa10f6db7544559bbc00f76c2b8ce1cfd67eb8",
-      "bytes": 21057,
+      "sha256": "795cb01cdcd69eaa1f79f4d9be78100fb730880d86bc2118e55ee2b9bbf326b4",
+      "bytes": 21241,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12643,9 +13993,18 @@
     {
       "path": "src/genshin_engine/v2_validation.py",
       "source_path": "src/genshin_engine/v2_validation.py",
-      "sha256": "5666a2a5b9deca2ddb2b901db4d89d8fb012f14148b7e4d61b054dd15fbee61b",
-      "bytes": 9274,
+      "sha256": "fb1233f8631390ffaf7c01497341fc52a28fd880c36e097b5bb8f14ce9c3ade1",
+      "bytes": 9365,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_engine/vortex_mode.py",
+      "source_path": "src/genshin_engine/vortex_mode.py",
+      "sha256": "d617d2cc99fa55fbd99ac8af0dd0f762fc5b003cb2daf666ec719963b76da0c5",
+      "bytes": 1957,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -12731,11 +14090,29 @@
       "review": []
     },
     {
+      "path": "src/genshin_runtime/equipment_effect_snapshots.py",
+      "source_path": "src/genshin_runtime/equipment_effect_snapshots.py",
+      "sha256": "f7668eade74e8b189a24ecc101f94040e13d83ec8766078d42bfc2952328a071",
+      "bytes": 4022,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "src/genshin_runtime/limited_hit_benefit_identity.py",
       "source_path": "src/genshin_runtime/limited_hit_benefit_identity.py",
-      "sha256": "760fbd6d8a960e0ce8da347682b383d0557c102c6e304dc715c11fb4ca2e952d",
-      "bytes": 16534,
+      "sha256": "ff9fcffac95c5690f4610800dc4d474c2538921455cb3d2d97b05c9c438a9463",
+      "bytes": 17076,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_runtime/limited_hit_benefit_snapshot.py",
+      "source_path": "src/genshin_runtime/limited_hit_benefit_snapshot.py",
+      "sha256": "1d2708c35d3a92acd269a0285fe5e5e5fc76a4cc003d07fde3ebe61504fc147d",
+      "bytes": 6137,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -12823,8 +14200,8 @@
     {
       "path": "src/genshin_runtime/resources/cast_sequence_profiles.json",
       "source_path": "src/genshin_runtime/resources/cast_sequence_profiles.json",
-      "sha256": "ba5bcfb0ab60c1d31160e1fc91114a2ae6fdc04277cd1d4dc5ad35d3babe76c4",
-      "bytes": 2645,
+      "sha256": "358f4a60dd5ef628fc7ae736408489bee450ca652e5a534c8b0738f47b500087",
+      "bytes": 3159,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12848,11 +14225,29 @@
       "review": []
     },
     {
+      "path": "src/genshin_runtime/resources/equipment_effects_7254.json",
+      "source_path": "src/genshin_runtime/resources/equipment_effects_7254.json",
+      "sha256": "40dc11e5266ffa84594a18c07296f16ea587f9c1ca63e01549d560214c4b007d",
+      "bytes": 5719,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "src/genshin_runtime/resources/gameplay_action_manifests.json",
       "source_path": "src/genshin_runtime/resources/gameplay_action_manifests.json",
       "sha256": "c40186c3b3ed0a38895c51923c693ff8b22bd1b0bfcc963da59c5f0bb5e3f9c5",
       "bytes": 93,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_runtime/resources/limited_hit_benefit_7254.json",
+      "source_path": "src/genshin_runtime/resources/limited_hit_benefit_7254.json",
+      "sha256": "0eaf6071debad76c70dcf84cd2e474aea50f753cf310f4173b04cc252dfc59f9",
+      "bytes": 1949,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -12943,6 +14338,15 @@
       "sha256": "fbe5cd969f953344b10524a16c396ae29274472b84de1bc34b1d00c39373262b",
       "bytes": 15182,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "src/genshin_runtime/resources/talent_level_aliases.json",
+      "source_path": "src/genshin_runtime/resources/talent_level_aliases.json",
+      "sha256": "83f3790e0f8f36517a4ed8964a97877cb263a4337f2a31f418da2fd1e3801013",
+      "bytes": 297,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -13833,8 +15237,8 @@
     {
       "path": "tests/fixtures/reaction_listener_review.json",
       "source_path": "tests/fixtures/reaction_listener_review.json",
-      "sha256": "020ec073e2fa8fbc17b2922f68b3f2a43bb58b6d05d7038373fe4d2c55725673",
-      "bytes": 401319,
+      "sha256": "68a60458f9015bcc2c7780d3de73816491bbbfa2b615a5bf1a74c09cb7e59022",
+      "bytes": 401493,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14690,8 +16094,8 @@
     {
       "path": "tests/gui_checks.test.cjs",
       "source_path": "tests/gui_checks.test.cjs",
-      "sha256": "0d8dbf515967b661c5c582d7e0cfe704a8145dda51283de4f2d6c0b7ee33a8d4",
-      "bytes": 19801,
+      "sha256": "ef9bdbdc154f1b91bf31a5489e4074574318c43fc0098c0632c9392078d74a31",
+      "bytes": 22283,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14816,8 +16220,8 @@
     {
       "path": "tests/gui_equipment.test.cjs",
       "source_path": "tests/gui_equipment.test.cjs",
-      "sha256": "6b3f53ecd800ea34681a3bc9ced63f824649df11f5e1bbe9ddcb650f4e8b73df",
-      "bytes": 106661,
+      "sha256": "d1a2a1f4f7f6654b5a65e548c32b4918c5fb0e2f046049304902ea155bf6ced7",
+      "bytes": 107735,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14825,8 +16229,8 @@
     {
       "path": "tests/gui_equipment_workbench.test.cjs",
       "source_path": "tests/gui_equipment_workbench.test.cjs",
-      "sha256": "8aa6ea5947ad31847453347b60ca24123ddfc6debedb32321d53b51db7b2398e",
-      "bytes": 27053,
+      "sha256": "4a3d8490437d479f5ce1ce64275eee6c2c566c787445b90057fbbaf98e910fce",
+      "bytes": 28412,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14861,8 +16265,8 @@
     {
       "path": "tests/gui_frontend.test.cjs",
       "source_path": "tests/gui_frontend.test.cjs",
-      "sha256": "dbb9112f0fbb8b97b725cd4626149077c5dfb07684952d934031035adb77e187",
-      "bytes": 42135,
+      "sha256": "6dc0dcf5dc265e7771277d0ca5aa5407de7d0a60cb4560486f2a79c616e00ab2",
+      "bytes": 42868,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14906,8 +16310,8 @@
     {
       "path": "tests/gui_json_transport_independent.test.cjs",
       "source_path": "tests/gui_json_transport_independent.test.cjs",
-      "sha256": "dfd32705c97db5017d7d1d6b8c32c1bba45263993144e0e44f5ea93cd5f5cc6e",
-      "bytes": 9100,
+      "sha256": "8e4d2edc7dc4650b508ecc179e44ca8b687b268bf852000869804c9285d11a2b",
+      "bytes": 9664,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14915,8 +16319,8 @@
     {
       "path": "tests/gui_limited_hit_benefit.test.cjs",
       "source_path": "tests/gui_limited_hit_benefit.test.cjs",
-      "sha256": "c6c925ee19d4b77bc70b49f3c84123a7e34355ab0f6560d092c90717d20e69de",
-      "bytes": 16615,
+      "sha256": "7bf1ed5725b14cd9e036494a2a75be0508d255548f80da83e45a7b6197b06c91",
+      "bytes": 16208,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -16278,8 +17682,8 @@
     {
       "path": "tests/test_app_runtime_release.py",
       "source_path": "tests/test_app_runtime_release.py",
-      "sha256": "ce056747de00f3944504647024b152252e2f66fa663c9c248d420bab435a2006",
-      "bytes": 15187,
+      "sha256": "ca6aef2d47fe2f65db4139e2d6e87c191c336a0a0cb6f69a89f3621792b54996",
+      "bytes": 15608,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -17007,8 +18411,8 @@
     {
       "path": "tests/test_buff_state_timeline.py",
       "source_path": "tests/test_buff_state_timeline.py",
-      "sha256": "7e765023a66a1a2f01213d0bd353544d4840942716e82acdb8dc02b5dc6baee0",
-      "bytes": 19363,
+      "sha256": "c0ac09ef0ca76a9f4078584f96dc3269fc78a1d569a23f6aa2d3407f5023aa2b",
+      "bytes": 20179,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -17016,8 +18420,8 @@
     {
       "path": "tests/test_build_candidate_database.py",
       "source_path": "tests/test_build_candidate_database.py",
-      "sha256": "6b9a4067616c705955a823c424ba173c657687bd750f1417cbb9dbfe3b0934a0",
-      "bytes": 31233,
+      "sha256": "2fa3d515714c2a6661bd52797cf690ae5c6ddc032bf7a81bbdc5d656c8d1a7f8",
+      "bytes": 31636,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -17808,8 +19212,8 @@
     {
       "path": "tests/test_database_release_migration.py",
       "source_path": "tests/test_database_release_migration.py",
-      "sha256": "e712f5fc75cd6eeadf620bf5251f6a0a050ba88930a4ffae60def502067aec44",
-      "bytes": 33625,
+      "sha256": "d9d498e4fb14d87e603ab4f5bd304a0bdd2f1fb1f5d868527c6b52e5a80f0508",
+      "bytes": 39269,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -17835,8 +19239,8 @@
     {
       "path": "tests/test_database_special_capability_authority.py",
       "source_path": "tests/test_database_special_capability_authority.py",
-      "sha256": "42e6c78fa5acccace4dfc98b69fcbcce605ebc7c10995ee2b1dd873f01b053e4",
-      "bytes": 19327,
+      "sha256": "16697f24d1b4e1eb7ac5dc46ed608e8b8958c4387d8102ce5b1fb0016370cf84",
+      "bytes": 28510,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -17853,8 +19257,8 @@
     {
       "path": "tests/test_database_startup_gate.py",
       "source_path": "tests/test_database_startup_gate.py",
-      "sha256": "0acb841937b3ea5ed9c46d42c0d22957472a972b7f998e1611c7e15f534043a8",
-      "bytes": 25345,
+      "sha256": "b89edd047e86151c1c3d297a7daa75aa079854ae0e7189efdf3ce125fce492fa",
+      "bytes": 30151,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -18004,6 +19408,60 @@
       "review": []
     },
     {
+      "path": "tests/test_dsh_plugin_authoring_revision.py",
+      "source_path": "tests/test_dsh_plugin_authoring_revision.py",
+      "sha256": "cceffaafce67adfe31e1af69c0bdba671779588191af77aa10b80117b3243cbd",
+      "bytes": 3841,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_dsh_plugin_decisions.py",
+      "source_path": "tests/test_dsh_plugin_decisions.py",
+      "sha256": "436209f7b9b5a734c91da3cc5e900523a5f01497d82a85e7a596d6d5bcf67139",
+      "bytes": 3564,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_dsh_plugin_editor.py",
+      "source_path": "tests/test_dsh_plugin_editor.py",
+      "sha256": "66e029bd70ee541a45442b909fb44f3a2ac3efb355dbd438302778e7bc53b670",
+      "bytes": 23150,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_dsh_plugin_run_diagnostics.py",
+      "source_path": "tests/test_dsh_plugin_run_diagnostics.py",
+      "sha256": "f9873386a009e183696ae7b09ce06055b1e2a426aa5600461c580733efe76638",
+      "bytes": 8152,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_dsh_plugin_worker.py",
+      "source_path": "tests/test_dsh_plugin_worker.py",
+      "sha256": "1dd0c007cc5833ee6b38ad7b43fb872dee44b35dabc13be6414b2e253a9470de",
+      "bytes": 11973,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_dsh_plugin_worker_documents.py",
+      "source_path": "tests/test_dsh_plugin_worker_documents.py",
+      "sha256": "883c144104a3fb1a4992f40b13af8ffd48178a6effb7e87445168c481c804fe4",
+      "bytes": 7620,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "tests/test_effect_observation.py",
       "source_path": "tests/test_effect_observation.py",
       "sha256": "fbe745a223e3186424ae1402349805942c806746c0b9062121f10dc1d6db5b41",
@@ -18017,6 +19475,15 @@
       "source_path": "tests/test_effect_observation_causal.py",
       "sha256": "be4f05df752a9cb7857f7e0297112cce399def32f9b44faaa41e6bfea73a2c29",
       "bytes": 10887,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_effect_source_refresh.py",
+      "source_path": "tests/test_effect_source_refresh.py",
+      "sha256": "725a1ff6668b4140a2e8f38067d8a28dd4e664ffa49a162b0a10e015389058ae",
+      "bytes": 4231,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -18042,8 +19509,8 @@
     {
       "path": "tests/test_elemental_bloom_core.py",
       "source_path": "tests/test_elemental_bloom_core.py",
-      "sha256": "bf4c1b3ca57ff663160b6c1a3e31380f0403614eb3e2df7a001fc3f4c91391af",
-      "bytes": 3930,
+      "sha256": "dab42c66207243ab29175d411a44a944f9d3cd6dab90bed99df9fc39de142592",
+      "bytes": 3935,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -18409,6 +19876,15 @@
       "review": []
     },
     {
+      "path": "tests/test_engine_effect_corrections.py",
+      "source_path": "tests/test_engine_effect_corrections.py",
+      "sha256": "5720e2592677749988fea248c882cdad9f65c87dd46dd18243468ee583be406a",
+      "bytes": 23961,
+      "origin": "untracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
       "path": "tests/test_engine_example.py",
       "source_path": "tests/test_engine_example.py",
       "sha256": "a75354ebeacb0c72c3b56af905b0918d90a6d22c3baf382595872d9eea371932",
@@ -18438,8 +19914,8 @@
     {
       "path": "tests/test_engine_v2.py",
       "source_path": "tests/test_engine_v2.py",
-      "sha256": "264f36f1f84860a033b7812d4b26ad067b45b31f46ced33ede30813b0fbd1cb9",
-      "bytes": 16730,
+      "sha256": "e8dc2f6bb346f2acf97c97bf0ae8a1d07c26da0909fe6dddf653a7085f798306",
+      "bytes": 16990,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -19115,8 +20591,8 @@
     {
       "path": "tests/test_gui_api.py",
       "source_path": "tests/test_gui_api.py",
-      "sha256": "78fb575d900e531860fb620a15c37a74482218b0689d2e7aa8e8e6f00d9e0a95",
-      "bytes": 21967,
+      "sha256": "79e95e2239296e7f70e9e7e76c167f2248cfb6467cc24851699367daa4bd0a18",
+      "bytes": 22126,
       "origin": "tracked",
       "selection": "allowlist",
       "review": [
@@ -19171,8 +20647,8 @@
     {
       "path": "tests/test_gui_equipment_api.py",
       "source_path": "tests/test_gui_equipment_api.py",
-      "sha256": "5bbe9ade5c46ce3e9fe136bac36728348ecd6c1be41ae9f16a277f4e28548053",
-      "bytes": 13944,
+      "sha256": "0bc9929625e57439d79ec4d443db37fc1702693bc2013e5fb33420caf7cac3d6",
+      "bytes": 14173,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -19216,8 +20692,8 @@
     {
       "path": "tests/test_gui_startup.py",
       "source_path": "tests/test_gui_startup.py",
-      "sha256": "63154a931bc1358102bc67be40abd949a608532313a5da40b450882bd844a1bb",
-      "bytes": 15530,
+      "sha256": "e37d925993e544f3a16461601640dd04b28da4b50db0a0e7730d91d68d1c1b9c",
+      "bytes": 17127,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -19261,8 +20737,8 @@
     {
       "path": "tests/test_health_mechanics.py",
       "source_path": "tests/test_health_mechanics.py",
-      "sha256": "c6c92240136ed651cb9c68249cf0c456e76d56bc2880e8dfc640eeffb49c29f5",
-      "bytes": 11113,
+      "sha256": "611943e4975a28d6cbc7281f3018cf692269d719e3071fcfcf519ae5998c1c6c",
+      "bytes": 12396,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -19468,8 +20944,8 @@
     {
       "path": "tests/test_managed_installation.py",
       "source_path": "tests/test_managed_installation.py",
-      "sha256": "ac76fa2f5aea34db47d36e29c5ba4a0c971c4a2ad2850107d410da5255ab1532",
-      "bytes": 21814,
+      "sha256": "67cb5a030f6e04112a8cf7e0709b8222c24f18b090ec88444902ad5dabdda6fa",
+      "bytes": 25265,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -20556,8 +22032,8 @@
     {
       "path": "tests/test_native_dsh_shell_integrity.py",
       "source_path": "tests/test_native_dsh_shell_integrity.py",
-      "sha256": "de3d1876036eab625acc1d023e1073064494bc7b2731169919299196ab876ab3",
-      "bytes": 6188,
+      "sha256": "a621d2dda57735a4243dbe3c47efea0b0c4c5b25b6146f9fac71e7d1f1d416fc",
+      "bytes": 6286,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -20870,8 +22346,8 @@
     {
       "path": "tests/test_native_runtime_payload_snapshot.py",
       "source_path": "tests/test_native_runtime_payload_snapshot.py",
-      "sha256": "a6d12795bc9c116684e09abeeee8f52c33a5a3c7f9faf82c2b0d71dd425f7f2f",
-      "bytes": 7627,
+      "sha256": "bfb6ed22046ca24d6a17a31e50d97aed8d2dd65f7bd8f5d642dbbf30b48be288",
+      "bytes": 7808,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -21115,8 +22591,8 @@
     {
       "path": "tests/test_packaged_startup_policy.py",
       "source_path": "tests/test_packaged_startup_policy.py",
-      "sha256": "c68f7b7c092f3e8022c4193c9a2ad053e8281f6f603b41789d9547428d4f1271",
-      "bytes": 8316,
+      "sha256": "525e23c4b772fca179b47ce9dff2639e658ebd5a9fde9f2d47c455e725ded211",
+      "bytes": 10618,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -21756,8 +23232,8 @@
     {
       "path": "tests/test_r18_feedback_classification.py",
       "source_path": "tests/test_r18_feedback_classification.py",
-      "sha256": "e2fe48d256c2c4e48ebd1873ab75fc211e2f9acb8ac88cdeffacbec4964f2164",
-      "bytes": 1459,
+      "sha256": "567cc7c7eac908b177c18ba92bf004efd8624acce65ee4c40332851632a5684e",
+      "bytes": 2105,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -21765,8 +23241,8 @@
     {
       "path": "tests/test_r18_feedback_closure.py",
       "source_path": "tests/test_r18_feedback_closure.py",
-      "sha256": "43b7dfcce943576c91196976980944d4ae665e724897bb4fe1b7cdfbd35f81a0",
-      "bytes": 10385,
+      "sha256": "9a8d47e2ed8c43482e96695e6f15c41997211386d2974b7c4f04c36f1a03be18",
+      "bytes": 11024,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -21981,8 +23457,8 @@
     {
       "path": "tests/test_reaction_operation_capabilities.py",
       "source_path": "tests/test_reaction_operation_capabilities.py",
-      "sha256": "4ca933c86850ba130c9ee36583688c1b17dd01e86e46774065001764697dc534",
-      "bytes": 7554,
+      "sha256": "cd0a52c344a4ae8599596a82392773ee0cedeb4a36126a933cca0163faf6313b",
+      "bytes": 7728,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -22083,6 +23559,15 @@
       "sha256": "33d1a44799e19194e1492bea4e970f976facd56beaa018873aa7fa2703779d7b",
       "bytes": 6131,
       "origin": "tracked",
+      "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": "tests/test_release_builder_transition.py",
+      "source_path": "tests/test_release_builder_transition.py",
+      "sha256": "faea045e74e75173beac732c599c06a3585da1af64281cad7c2812fa9a5b2d33",
+      "bytes": 3654,
+      "origin": "untracked",
       "selection": "allowlist",
       "review": []
     },
@@ -22197,8 +23682,8 @@
     {
       "path": "tests/test_release_supply_chain.py",
       "source_path": "tests/test_release_supply_chain.py",
-      "sha256": "3ebe4b7a864e016d6bbd91f634cf29e17bd788717f992dff08cc1088bdc3d6bf",
-      "bytes": 29072,
+      "sha256": "b8f4134e72bbf8ef7d13ec8cd9f39b7c57554f7e4953ebf788a2298c5cd9e34e",
+      "bytes": 29757,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -23151,8 +24636,8 @@
     {
       "path": "tests/test_runtime_limited_hit_benefit.py",
       "source_path": "tests/test_runtime_limited_hit_benefit.py",
-      "sha256": "b0012b9f4917c3ab655401753f89f494de4c8d2f3fc76ff5d01e0bad05bf1209",
-      "bytes": 8498,
+      "sha256": "0161690dcf1aaebc7f57139fd21ddf7c4b3993fafedd518aa92f6923bf256f22",
+      "bytes": 9599,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -23412,8 +24897,8 @@
     {
       "path": "tests/test_runtime_request_contracts.py",
       "source_path": "tests/test_runtime_request_contracts.py",
-      "sha256": "ef9423ec3d737b48ecde18b8e9e17d58f0fdf6e222ba724d2a266d80eafc41f2",
-      "bytes": 3797,
+      "sha256": "c13d9b168131ee5163889db7f64e1a232f56888c7da96d1a4af1ab25151a51bb",
+      "bytes": 4825,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -24438,8 +25923,8 @@
     {
       "path": "tests/test_verify_portable_startup.py",
       "source_path": "tests/test_verify_portable_startup.py",
-      "sha256": "020e0cef927351b49d782b111a1b3715e16eba0a32936e7c968cb0ba1d56883c",
-      "bytes": 4290,
+      "sha256": "e4c7716c97b40a79bbf3f4021b50b5a49520cce108b0befa0ba9b9e2144217dc",
+      "bytes": 5848,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -25849,6 +27334,10 @@
       "reason": "excluded_or_linked_tree"
     },
     {
+      "path": "src/genshin_app/dsh_plugin_worker/__pycache__",
+      "reason": "excluded_or_linked_tree"
+    },
+    {
       "path": "src/genshin_app/equipment/__pycache__",
       "reason": "excluded_or_linked_tree"
     },
@@ -25889,35 +27378,15 @@
       "reason": "excluded_or_linked_tree"
     },
     {
-      "path": "docs/pm/audits/2026-11-26-7.2.54-static-inclusion-review.json",
-      "reason": "allowlist_exclusion"
+      "path": "plugins/dsh-genshin/scripts/__pycache__",
+      "reason": "excluded_or_linked_tree"
     },
     {
-      "path": "docs/pm/audits/2026-11-26-7254-database-candidate-verification.json",
-      "reason": "allowlist_exclusion"
+      "path": "plugins/dsh-genshin/tests/__pycache__",
+      "reason": "excluded_or_linked_tree"
     },
     {
-      "path": "docs/pm/audits/2026-11-26-7254-database-source-review.json",
-      "reason": "allowlist_exclusion"
-    },
-    {
-      "path": "docs/pm/audits/2026-11-26-7254-derived-reaction-capability-evidence.json",
-      "reason": "allowlist_exclusion"
-    },
-    {
-      "path": "docs/pm/audits/2026-11-26-database-upstream-770b88c8.md",
-      "reason": "allowlist_exclusion"
-    },
-    {
-      "path": "docs/pm/audits/2026-11-26-stellar-swirl-quota-implementation.md",
-      "reason": "allowlist_exclusion"
-    },
-    {
-      "path": "docs/pm/post-103-stellar-swirl-quota-and-db-7254.md",
-      "reason": "allowlist_exclusion"
-    },
-    {
-      "path": "docs/pm/static-multi-target-design.md",
+      "path": "plugins/dsh-genshin/client-src/sample/.two-noblesse.plan.json.plan.lock",
       "reason": "allowlist_exclusion"
     },
     {
@@ -25937,197 +27406,197 @@
   "reviewed_files": {
     "tests/dsh_gui_projection_host.py": {
       "sha256": "f167d17b06bda98c8e7935a53491cabbaa04997efb9863e8b506de4ff8da7307",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "provider_token"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic fake credential literal exercises credential fixture behavior or redaction."
+      ]
     },
     "tests/gui_agent_message_renderer.test.cjs": {
       "sha256": "ad7da827265bee10d264831f21c29bbd9feec98abf8685377599690aa6262d46",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_agent_session_lifecycle_v2.py": {
       "sha256": "a0e4c709b1ffba16d0d029b2e2fddbf555139bce50701b9ab5f24090227d6be9",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "provider_token"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic fake credential literal exercises credential fixture behavior or redaction."
+      ]
     },
     "tests/test_agent_staged_workflow.py": {
       "sha256": "f68ca7fd8480135361ac44bf63004a7e494b1729a4d8977e42d7151a7fe1aea2",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_entity_publication_evidence.py": {
       "sha256": "f2eadc03097d1fd41e1c9bb4a8a059b476f3dc855e779a9508374b009fa9a6ce",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_gui_api.py": {
-      "sha256": "78fb575d900e531860fb620a15c37a74482218b0689d2e7aa8e8e6f00d9e0a95",
+      "sha256": "79e95e2239296e7f70e9e7e76c167f2248cfb6467cc24851699367daa4bd0a18",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic file:///C:/secret.txt URL in the external-link rejection test; no local user path. Reviewed after current update-contract fixture corrections."
+      ]
     },
     "tests/test_native_agent_release_packaging.py": {
       "sha256": "142ab5043a9e3b30a03c6bd4e7d8f9cbf60bd03ee4ecd0c1d440260702bdc4b8",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_app_action_controller.py": {
       "sha256": "06101f1cec6f3bef999b26e4cc579fc93e76ce7fc240460d97595e574671d48d",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "provider_token"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic fake credential literal exercises credential fixture behavior or redaction."
+      ]
     },
     "tests/test_native_app_action_ledger.py": {
       "sha256": "238ed02078f80b9b48a97c3718449e8b53e23bae0cdc62d6f615d9814d81a3ca",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_app_action_tools.py": {
       "sha256": "5aa12f3085bda261d3f68609b625c1273ae0f6a5bbf6eefc58328e903d2da08f",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_conversation_ui.py": {
       "sha256": "aeced8e995ce103ff37a4aaec27cd8b6e5d0d7fde1eff25aaf3e0b62c64d8332",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path",
         "provider_token"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic paths and fake credential literals exercise redaction."
+      ]
     },
     "tests/test_native_document_restore_points.py": {
       "sha256": "21009f29e3556cb407cb704fceae9525e12d93795273b9772596f57fc9ecf74c",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_dsh_dependency_payloads.py": {
       "sha256": "a472414733c4782e6d9b34ce2d1183940dcb2ba178aa1d79b0684f5045b20464",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_dsh_process_diagnostics.py": {
       "sha256": "d601a8044ea400bee04556b1c04d8655dd75f08aa6e86787b58ab5f56679e8b0",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_error_diagnostics.py": {
       "sha256": "d34e78e4cdb2adcd46d154a56a87213347f30cfbfb6c11c1f1e50a79e58f6176",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_prompt_v2.py": {
       "sha256": "b1ebdbfdbaf77f8385fb184fccecb0f97e4a65d8de91ae9416f9c85bc3b3b76a",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_research_ledger.py": {
       "sha256": "536ec645ccb2c80a1973b23cfa300b62db393aa18632e63926686ba977db6feb",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_runtime_environment.py": {
       "sha256": "cde2f20b6dfeacb2fa04439f97e20bfc3139df2e01efd5017fee8c39c1149f69",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_session_store.py": {
       "sha256": "db916747892a3b55c163e610fe987973bfa9921a58a521b72ed662f1456aa77b",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_skill_pagination.py": {
       "sha256": "4bf87adc60085093f377be603855352a5d195dee44bacb1125b47b50e2fc929c",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path",
         "provider_token"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic paths and fake credential literals exercise redaction."
+      ]
     },
     "tests/test_native_tool_receipt.py": {
       "sha256": "0304af3166b71def80cfb16e8060678d148e19e271eff59556de6900b2776670",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_tool_schemas.py": {
       "sha256": "ab2d9c0b2744a8603052fb959dbea877f5683823508cc25ccc6b759466055edd",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_native_workbench_ledger.py": {
       "sha256": "e3b15f72fdedfa0b65b68a549c1916233fdee9655cc6cb4c1a0a726a9545c293",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     },
     "tests/test_pipeline.py": {
       "sha256": "44bd41d383717ad502fd9a055b9f5ba392f6a2a8ccebedad4176d4adf0bd0e30",
+      "reason": "Checked synthetic path and redaction test literals in this test file.",
+      "classification": "synthetic_fixture",
       "findings": [
         "machine_path"
-      ],
-      "classification": "synthetic_fixture",
-      "reason": "Synthetic absolute path literals exercise path rejection, masking, or pnpm metadata stripping."
+      ]
     }
   }
 }

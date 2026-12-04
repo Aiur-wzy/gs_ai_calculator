@@ -1,0 +1,1312 @@
+{
+  "kind": "genshin-plan",
+  "plan_version": 3,
+  "plan_id": "76eec1cb-9ee1-43d8-87b2-d818abe25e79",
+  "revision": 0,
+  "direct_energy_policy": "energy-direct-base-er-v1",
+  "manual_template": {
+    "version": 2,
+    "form": "resolved",
+    "id_registry_version": 1,
+    "type_definitions": {
+      "damage_types": []
+    },
+    "enemy": {
+      "level": 90,
+      "resistance": {
+        "default": 0.1
+      }
+    },
+    "characters": [
+      {
+        "id": "kaeya",
+        "name": "凯亚",
+        "level": 90,
+        "stats": {
+          "base_atk": 223.01705909465636,
+          "base_hp": 11636.159044503409,
+          "hp": 11636.159044503409,
+          "def": 791.7249344700394,
+          "crit_dmg": 0.5,
+          "crit_rate": 0.05,
+          "energy_recharge": 1.2666999995708466,
+          "atk": 1260,
+          "em": 310
+        }
+      },
+      {
+        "id": "sucrose",
+        "name": "砂糖",
+        "level": 90,
+        "stats": {
+          "base_atk": 169.91775205143585,
+          "base_hp": 9243.677602744545,
+          "hp": 9243.677602744545,
+          "def": 702.9971676649075,
+          "crit_dmg": 0.5,
+          "crit_rate": 0.05,
+          "energy_recharge": 1,
+          "atk": 1150,
+          "em": 680,
+          "dmg_bonus": {
+            "anemo": 0.24
+          }
+        }
+      },
+      {
+        "id": "woya",
+        "name": "沃雅妮莎",
+        "level": 90,
+        "stats": {
+          "base_atk": 107.63027011618033,
+          "base_hp": 14817.552616575034,
+          "hp": 50000,
+          "def": 484.18927962571615,
+          "crit_dmg": 0.5,
+          "crit_rate": 0.05,
+          "energy_recharge": 1,
+          "atk": 790,
+          "em": 40
+        }
+      },
+      {
+        "id": "vesna",
+        "name": "薇斯纳",
+        "level": 90,
+        "stats": {
+          "base_atk": 353.9840098775421,
+          "base_hp": 13262.32183546992,
+          "hp": 13262.32183546992,
+          "def": 730.1266715333331,
+          "crit_dmg": 0.5,
+          "crit_rate": 0.24200000166893004,
+          "energy_recharge": 1,
+          "atk": 1530,
+          "em": 200
+        }
+      }
+    ],
+    "hits": [
+      {
+        "id": "kaeya.cast.enemy",
+        "t": 0.466667,
+        "character": "kaeya",
+        "skill": "霜袭",
+        "hit_name": "霜袭 · enemy",
+        "multiplier": 3.4416000843048096,
+        "element": "cryo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "kaeya.cast.enemy.b",
+        "t": 0.466667,
+        "character": "kaeya",
+        "skill": "霜袭",
+        "hit_name": "霜袭 · enemy.b",
+        "multiplier": 3.4416000843048096,
+        "element": "cryo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "kaeya.cast.enemy.c",
+        "t": 0.466667,
+        "character": "kaeya",
+        "skill": "霜袭",
+        "hit_name": "霜袭 · enemy.c",
+        "multiplier": 3.4416000843048096,
+        "element": "cryo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "sucrose.seed.enemy",
+        "t": 1.7,
+        "character": "sucrose",
+        "skill": "风灵作成·陆叁零捌",
+        "hit_name": "风灵作成·陆叁零捌 · enemy",
+        "multiplier": 3.8015999794006348,
+        "element": "anemo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "woya.cast.enemy.hydro",
+        "t": 2.55,
+        "character": "woya",
+        "skill": "宣叙·晨声纷流",
+        "hit_name": "宣叙·晨声纷流 · enemy.hydro",
+        "multiplier": 0.05889600142836571,
+        "element": "hydro",
+        "scaling_stat": "hp",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "vesna.test.enemy",
+        "t": 4.02,
+        "character": "vesna",
+        "skill": "操典·制胜有道",
+        "hit_name": "操典·制胜有道 · enemy",
+        "multiplier": 0.7200000286102295,
+        "element": "anemo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "vesna.test.enemy.b",
+        "t": 4.02,
+        "character": "vesna",
+        "skill": "操典·制胜有道",
+        "hit_name": "操典·制胜有道 · enemy.b",
+        "multiplier": 0.7200000286102295,
+        "element": "anemo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "vesna.test.enemy.c",
+        "t": 4.02,
+        "character": "vesna",
+        "skill": "操典·制胜有道",
+        "hit_name": "操典·制胜有道 · enemy.c",
+        "multiplier": 0.7200000286102295,
+        "element": "anemo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "vesna.test.enemy.hydro",
+        "t": 4.02,
+        "character": "vesna",
+        "skill": "操典·制胜有道",
+        "hit_name": "操典·制胜有道 · enemy.hydro",
+        "multiplier": 0.7200000286102295,
+        "element": "anemo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      },
+      {
+        "id": "kaeya.final.enemy",
+        "t": 17.466667,
+        "character": "kaeya",
+        "skill": "霜袭",
+        "hit_name": "霜袭 · enemy",
+        "multiplier": 3.4416000843048096,
+        "element": "cryo",
+        "scaling_stat": "atk",
+        "damage_type_ids": [
+          "damage.elemental_skill"
+        ],
+        "damage_system": "classic"
+      }
+    ],
+    "buffs": [],
+    "switches": [
+      {
+        "t": 0.85,
+        "character": "sucrose"
+      },
+      {
+        "t": 2.1,
+        "character": "woya"
+      },
+      {
+        "t": 3.22,
+        "character": "vesna"
+      },
+      {
+        "t": 4.43,
+        "character": "kaeya"
+      }
+    ],
+    "loop_duration": 20
+  },
+  "equipment_inputs": {
+    "kaeya": {
+      "mode": "panel",
+      "panel_policy": "static_included",
+      "weapon": null,
+      "artifact_sets": [],
+      "character_ref": {
+        "db_character_id": 10000015,
+        "skill_depot_id": 1501,
+        "version_line": "release"
+      },
+      "progression": {
+        "ascension": 6,
+        "constellation": 0,
+        "source": "独立引擎验收角色设定",
+        "status": "assumed",
+        "talent_base_levels": {
+          "normal": 10,
+          "skill": 10,
+          "burst": 10
+        }
+      },
+      "data_version": {
+        "version_line": "release",
+        "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+        "equipment_schema_version": 1,
+        "built_at": "2026-11-26T09:26:42-03:00"
+      },
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+        }
+      ],
+      "panel_provenance": {
+        "origin": "agent_constructed",
+        "entered_by": "agent",
+        "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      }
+    },
+    "sucrose": {
+      "mode": "panel",
+      "panel_policy": "static_included",
+      "weapon": null,
+      "artifact_sets": [],
+      "character_ref": {
+        "db_character_id": 10000043,
+        "skill_depot_id": 4301,
+        "version_line": "release"
+      },
+      "progression": {
+        "ascension": 6,
+        "constellation": 0,
+        "source": "独立引擎验收角色设定",
+        "status": "assumed",
+        "talent_base_levels": {
+          "normal": 10,
+          "skill": 10,
+          "burst": 10
+        }
+      },
+      "data_version": {
+        "version_line": "release",
+        "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+        "equipment_schema_version": 1,
+        "built_at": "2026-11-26T09:26:42-03:00"
+      },
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+        }
+      ],
+      "panel_provenance": {
+        "origin": "agent_constructed",
+        "entered_by": "agent",
+        "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      }
+    },
+    "woya": {
+      "mode": "panel",
+      "panel_policy": "static_included",
+      "weapon": null,
+      "artifact_sets": [],
+      "character_ref": {
+        "db_character_id": 10000140,
+        "skill_depot_id": 14001,
+        "version_line": "release"
+      },
+      "progression": {
+        "ascension": 6,
+        "constellation": 0,
+        "source": "独立引擎验收角色设定",
+        "status": "assumed",
+        "talent_base_levels": {
+          "normal": 10,
+          "skill": 10,
+          "burst": 10
+        }
+      },
+      "data_version": {
+        "version_line": "release",
+        "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+        "equipment_schema_version": 1,
+        "built_at": "2026-11-26T09:26:42-03:00"
+      },
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+        }
+      ],
+      "panel_provenance": {
+        "origin": "agent_constructed",
+        "entered_by": "agent",
+        "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      }
+    },
+    "vesna": {
+      "mode": "panel",
+      "panel_policy": "static_included",
+      "weapon": null,
+      "artifact_sets": [],
+      "character_ref": {
+        "db_character_id": 10000143,
+        "skill_depot_id": 14301,
+        "version_line": "release"
+      },
+      "progression": {
+        "ascension": 6,
+        "constellation": 0,
+        "source": "独立引擎验收角色设定",
+        "status": "assumed",
+        "talent_base_levels": {
+          "normal": 10,
+          "skill": 10,
+          "burst": 10
+        }
+      },
+      "data_version": {
+        "version_line": "release",
+        "upstream_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+        "equipment_schema_version": 1,
+        "built_at": "2026-11-26T09:26:42-03:00"
+      },
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+        }
+      ],
+      "panel_provenance": {
+        "origin": "agent_constructed",
+        "entered_by": "agent",
+        "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      }
+    }
+  },
+  "effect_bindings": [
+    {
+      "binding_id": "woya.a4",
+      "provider_character_id": "woya",
+      "owner": {
+        "kind": "manual",
+        "note": "实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      },
+      "source_refs": [
+        {
+          "kind": "manual",
+          "note": "OSCBWin7.2.54 770b88c8；ProudSkillId 1402201 与简中词条 2971889059/1015108971；扣层按 Issue #1 待实机核对"
+        }
+      ],
+      "source_fingerprint": "f97737ac05b7237759061f80cca573ab18165deabaef80081345931a869bbdec",
+      "parts": [
+        {
+          "part_id": "领唱",
+          "label": "领唱",
+          "state": "resolved",
+          "rule": {
+            "kind": "mechanics",
+            "rule_id": "woya.lead"
+          },
+          "delivery": {
+            "kind": "mechanics"
+          },
+          "conditions": [],
+          "reason": null,
+          "dependencies": {
+            "mode": "source_only",
+            "context_fingerprint": null,
+            "note": "固定沃雅妮莎生命值上限 50000 与显式星扩散窗口；重新配装后复核"
+          }
+        },
+        {
+          "part_id": "重唱",
+          "label": "重唱",
+          "state": "resolved",
+          "rule": {
+            "kind": "mechanics",
+            "rule_id": "woya.chorus"
+          },
+          "delivery": {
+            "kind": "mechanics"
+          },
+          "conditions": [],
+          "reason": null,
+          "dependencies": {
+            "mode": "source_only",
+            "context_fingerprint": null,
+            "note": "固定沃雅妮莎生命值上限 50000 与显式星扩散窗口；重新配装后复核"
+          }
+        }
+      ],
+      "coverage": {
+        "state": "complete",
+        "reviewed_by": "引擎端验收",
+        "source_fingerprint": "f97737ac05b7237759061f80cca573ab18165deabaef80081345931a869bbdec",
+        "note": "核对 ProudSkillId 1402201 与场景生命值；使用 Issue #1 的扣层语义"
+      }
+    }
+  ],
+  "manual_effect_dependencies": [],
+  "rotation_tuning": {
+    "buff_hit_matches": []
+  },
+  "resolution": {
+    "state": "pending"
+  },
+  "resolved_template": null,
+  "rotation_model": {
+    "schema_version": 1,
+    "period": 20,
+    "max_cycles": 3,
+    "initial_frontline": "kaeya",
+    "characters": [
+      {
+        "id": "kaeya",
+        "element": "cryo",
+        "energy_recharge": 1.2666999995708466,
+        "energy_capacity": 60.0,
+        "initial_energy": 0,
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入；凯亚元素爆发能量上限自该库读取"
+      },
+      {
+        "id": "sucrose",
+        "element": "anemo",
+        "energy_recharge": 1,
+        "energy_capacity": 80.0,
+        "initial_energy": 0,
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入；砂糖元素爆发能量上限自该库读取"
+      },
+      {
+        "id": "woya",
+        "element": "hydro",
+        "energy_recharge": 1,
+        "energy_capacity": 60.0,
+        "initial_energy": 0,
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入；沃雅妮莎元素爆发能量上限自该库读取"
+      },
+      {
+        "id": "vesna",
+        "element": "anemo",
+        "energy_recharge": 1,
+        "energy_capacity": 60.0,
+        "initial_energy": 0,
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入；薇斯纳元素爆发能量上限自该库读取"
+      }
+    ],
+    "abilities": [
+      {
+        "id": "kaeya.e",
+        "character": "kaeya",
+        "action_type_id": "action.elemental_skill",
+        "effective_level": 10,
+        "variant": "default",
+        "energy": null,
+        "cooldown": {
+          "group": "kaeya.e",
+          "duration": 6.0,
+          "recovery": "sequential",
+          "start": "action_start",
+          "charges": 1
+        },
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入，SkillId=10074"
+      },
+      {
+        "id": "kaeya.switch",
+        "character": "kaeya",
+        "action_type_id": "action.switch",
+        "cooldown": null,
+        "energy": null,
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "sucrose.e",
+        "character": "sucrose",
+        "action_type_id": "action.elemental_skill",
+        "effective_level": 10,
+        "variant": "default",
+        "energy": null,
+        "cooldown": {
+          "group": "sucrose.e",
+          "duration": 15.0,
+          "recovery": "sequential",
+          "start": "action_start",
+          "charges": 1
+        },
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入，SkillId=10432"
+      },
+      {
+        "id": "sucrose.switch",
+        "character": "sucrose",
+        "action_type_id": "action.switch",
+        "cooldown": null,
+        "energy": null,
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "woya.e",
+        "character": "woya",
+        "action_type_id": "action.elemental_skill",
+        "effective_level": 10,
+        "variant": "default",
+        "energy": null,
+        "cooldown": {
+          "group": "woya.e",
+          "duration": 16.0,
+          "recovery": "sequential",
+          "start": "action_start",
+          "charges": 1
+        },
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入，SkillId=11402"
+      },
+      {
+        "id": "woya.switch",
+        "character": "woya",
+        "action_type_id": "action.switch",
+        "cooldown": null,
+        "energy": null,
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "vesna.e",
+        "character": "vesna",
+        "action_type_id": "action.elemental_skill",
+        "effective_level": 10,
+        "variant": "default",
+        "energy": null,
+        "cooldown": {
+          "group": "vesna.e",
+          "duration": 18.0,
+          "recovery": "sequential",
+          "start": "action_start",
+          "charges": 1
+        },
+        "status": "confirmed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入，SkillId=11432"
+      },
+      {
+        "id": "vesna.switch",
+        "character": "vesna",
+        "action_type_id": "action.switch",
+        "cooldown": null,
+        "energy": null,
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      }
+    ],
+    "actions": [
+      {
+        "id": "kaeya.cast",
+        "ability_id": "kaeya.e",
+        "start": 0,
+        "occupation_end": 0.82,
+        "order": 0,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "to.sucrose.1",
+        "ability_id": "kaeya.switch",
+        "start": 0.85,
+        "occupation_end": 0.95,
+        "order": 1,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入",
+        "switch_to": "sucrose"
+      },
+      {
+        "id": "sucrose.seed",
+        "ability_id": "sucrose.e",
+        "start": 1,
+        "occupation_end": 1.94,
+        "order": 2,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "to.woya",
+        "ability_id": "sucrose.switch",
+        "start": 2.1,
+        "occupation_end": 2.2,
+        "order": 3,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入",
+        "switch_to": "woya"
+      },
+      {
+        "id": "woya.cast",
+        "ability_id": "woya.e",
+        "start": 2.25,
+        "occupation_end": 2.85,
+        "order": 4,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "to.vesna",
+        "ability_id": "woya.switch",
+        "start": 3.22,
+        "occupation_end": 3.32,
+        "order": 5,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入",
+        "switch_to": "vesna"
+      },
+      {
+        "id": "vesna.test",
+        "ability_id": "vesna.e",
+        "start": 3.32,
+        "occupation_end": 4.26,
+        "order": 6,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      },
+      {
+        "id": "to.final",
+        "ability_id": "vesna.switch",
+        "start": 4.43,
+        "occupation_end": 4.53,
+        "order": 7,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入",
+        "switch_to": "kaeya"
+      },
+      {
+        "id": "kaeya.return",
+        "ability_id": "kaeya.e",
+        "start": 17,
+        "occupation_end": 17.82,
+        "order": 0,
+        "repeat": {
+          "mode": "once"
+        },
+        "status": "assumed",
+        "source": "db-7.2.54-r1；测试动作时点、站位、面板为显式场景输入"
+      }
+    ],
+    "events": [],
+    "initial_cooldowns": [
+      {
+        "character": "kaeya",
+        "group": "kaeya.e",
+        "ready_in": []
+      },
+      {
+        "character": "sucrose",
+        "group": "sucrose.e",
+        "ready_in": []
+      },
+      {
+        "character": "woya",
+        "group": "woya.e",
+        "ready_in": []
+      },
+      {
+        "character": "vesna",
+        "group": "vesna.e",
+        "ready_in": []
+      }
+    ],
+    "damage_report": {
+      "contract": "damage-report-window-v1",
+      "mode": "explicit",
+      "end": 18
+    }
+  },
+  "mechanics_model": {
+    "schema_version": 1,
+    "rules": [
+      {
+        "id": "woya.lead",
+        "name_zh": "领唱",
+        "source_id": "woya.a4:领唱",
+        "owner": "woya",
+        "trigger": {
+          "event": "action_start",
+          "phase": "post",
+          "action_ids": [
+            "woya.cast"
+          ]
+        },
+        "beneficiaries": {
+          "mode": "team",
+          "scope": "current_frontline"
+        },
+        "timing": {
+          "delay": 0,
+          "duration": 30,
+          "cooldown": 0,
+          "cooldown_anchor": "success"
+        },
+        "stacking": {
+          "max": 1,
+          "add": 1,
+          "policy": "refresh"
+        },
+        "effects": [
+          {
+            "id": "value",
+            "benefit_type_id": "benefit.reaction_flat.all",
+            "value": {
+              "kind": "stat",
+              "subject": "owner",
+              "stat": "hp",
+              "sample": "current",
+              "factor": 0.26,
+              "add": -10400.0,
+              "min": 0,
+              "max": 6500
+            },
+            "domain": "provider"
+          },
+          {
+            "id": "ordinary",
+            "benefit_type_id": "benefit.base_add.all",
+            "value": {
+              "kind": "stat",
+              "subject": "owner",
+              "stat": "hp",
+              "sample": "current",
+              "factor": 0.26,
+              "add": -10400.0,
+              "min": 0,
+              "max": 6500
+            },
+            "domain": "provider"
+          }
+        ],
+        "quota": {
+          "unit": "damage_component_target",
+          "scope": "team",
+          "capacity": 25,
+          "refresh": "reset",
+          "consume": {
+            "event": "reaction_damage",
+            "phase": "pre",
+            "reaction_types": [
+              "stellar_swirl"
+            ],
+            "vortex_mode": {
+              "source_id": "woya.skill",
+              "mode": "roaming"
+            }
+          },
+          "ordinary_consume": {
+            "event": "hit",
+            "phase": "pre",
+            "elements": [
+              "hydro",
+              "cryo"
+            ],
+            "vortex_mode": {
+              "source_id": "woya.skill",
+              "mode": "ordinary"
+            }
+          }
+        },
+        "status": "assumed",
+        "source": "OSCBWin7.2.54 770b88c8；ProudSkillId 1402201 与简中词条 2971889059/1015108971；扣层按 Issue #1 待实机核对。实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      },
+      {
+        "id": "woya.chorus",
+        "name_zh": "重唱",
+        "source_id": "woya.a4:重唱",
+        "owner": "woya",
+        "trigger": {
+          "event": "action_start",
+          "phase": "post",
+          "action_ids": [
+            "woya.cast"
+          ]
+        },
+        "beneficiaries": {
+          "mode": "team",
+          "scope": "current_offfield"
+        },
+        "timing": {
+          "delay": 0,
+          "duration": 30,
+          "cooldown": 0,
+          "cooldown_anchor": "success"
+        },
+        "stacking": {
+          "max": 1,
+          "add": 1,
+          "policy": "refresh"
+        },
+        "effects": [
+          {
+            "id": "value",
+            "benefit_type_id": "benefit.reaction_flat.all",
+            "value": {
+              "kind": "stat",
+              "subject": "owner",
+              "stat": "hp",
+              "sample": "current",
+              "factor": 0.26,
+              "add": -10400.0,
+              "min": 0,
+              "max": 6500
+            },
+            "domain": "provider"
+          },
+          {
+            "id": "ordinary",
+            "benefit_type_id": "benefit.base_add.all",
+            "value": {
+              "kind": "stat",
+              "subject": "owner",
+              "stat": "hp",
+              "sample": "current",
+              "factor": 0.26,
+              "add": -10400.0,
+              "min": 0,
+              "max": 6500
+            },
+            "domain": "provider"
+          }
+        ],
+        "quota": {
+          "unit": "damage_component_target",
+          "scope": "team",
+          "capacity": 10,
+          "refresh": "reset",
+          "consume": {
+            "event": "reaction_damage",
+            "phase": "pre",
+            "reaction_types": [
+              "stellar_swirl"
+            ],
+            "vortex_mode": {
+              "source_id": "woya.skill",
+              "mode": "roaming"
+            }
+          },
+          "ordinary_consume": {
+            "event": "hit",
+            "phase": "pre",
+            "elements": [
+              "hydro",
+              "cryo"
+            ],
+            "vortex_mode": {
+              "source_id": "woya.skill",
+              "mode": "ordinary"
+            }
+          }
+        },
+        "status": "assumed",
+        "source": "OSCBWin7.2.54 770b88c8；ProudSkillId 1402201 与简中词条 2971889059/1015108971；扣层按 Issue #1 待实机核对。实际角色与技能输入。场景固定面板、三名区域内敌人，隔离领唱重唱；流荡风旋转换与覆盖由本轴明确，未复刻流荡风旋全部附带效果。"
+      }
+    ],
+    "hit_events": [
+      {
+        "hit_id": "kaeya.cast.enemy",
+        "action_id": "kaeya.cast",
+        "order": 20,
+        "target_id": "enemy",
+        "application": {
+          "profile_id": "kaeya.e",
+          "target_id": "enemy",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "kaeya.cast"
+        }
+      },
+      {
+        "hit_id": "kaeya.cast.enemy.b",
+        "action_id": "kaeya.cast",
+        "order": 21,
+        "target_id": "enemy.b",
+        "application": {
+          "profile_id": "kaeya.e",
+          "target_id": "enemy.b",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "kaeya.cast"
+        }
+      },
+      {
+        "hit_id": "kaeya.cast.enemy.c",
+        "action_id": "kaeya.cast",
+        "order": 22,
+        "target_id": "enemy.c",
+        "application": {
+          "profile_id": "kaeya.e",
+          "target_id": "enemy.c",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "kaeya.cast"
+        }
+      },
+      {
+        "hit_id": "sucrose.seed.enemy",
+        "action_id": "sucrose.seed",
+        "order": 23,
+        "target_id": "enemy",
+        "application": {
+          "profile_id": "sucrose.e",
+          "target_id": "enemy",
+          "area_id": "proving-ground",
+          "landed": false,
+          "atomic_parent_id": "sucrose.seed"
+        }
+      },
+      {
+        "hit_id": "woya.cast.enemy.hydro",
+        "action_id": "woya.cast",
+        "order": 24,
+        "target_id": "enemy.hydro",
+        "application": {
+          "profile_id": "woya.e",
+          "target_id": "enemy.hydro",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "woya.cast"
+        }
+      },
+      {
+        "hit_id": "vesna.test.enemy",
+        "action_id": "vesna.test",
+        "order": 25,
+        "target_id": "enemy",
+        "application": {
+          "profile_id": "vesna.e",
+          "target_id": "enemy",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "vesna.test"
+        }
+      },
+      {
+        "hit_id": "vesna.test.enemy.b",
+        "action_id": "vesna.test",
+        "order": 26,
+        "target_id": "enemy.b",
+        "application": {
+          "profile_id": "vesna.e",
+          "target_id": "enemy.b",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "vesna.test"
+        }
+      },
+      {
+        "hit_id": "vesna.test.enemy.c",
+        "action_id": "vesna.test",
+        "order": 27,
+        "target_id": "enemy.c",
+        "application": {
+          "profile_id": "vesna.e",
+          "target_id": "enemy.c",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "vesna.test"
+        }
+      },
+      {
+        "hit_id": "vesna.test.enemy.hydro",
+        "action_id": "vesna.test",
+        "order": 28,
+        "target_id": "enemy.hydro",
+        "application": {
+          "profile_id": "vesna.e",
+          "target_id": "enemy.hydro",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "vesna.test"
+        }
+      },
+      {
+        "hit_id": "kaeya.final.enemy",
+        "action_id": "kaeya.return",
+        "order": 40,
+        "target_id": "enemy",
+        "application": {
+          "profile_id": "kaeya.e",
+          "target_id": "enemy",
+          "area_id": "proving-ground",
+          "landed": true,
+          "atomic_parent_id": "kaeya.return"
+        }
+      }
+    ],
+    "hit_patterns": [],
+    "condition_events": [],
+    "initial_state": {
+      "rules": [
+        {
+          "rule_id": "woya.lead",
+          "cooldown_remaining": 0,
+          "instances": []
+        },
+        {
+          "rule_id": "woya.chorus",
+          "cooldown_remaining": 0,
+          "instances": []
+        }
+      ]
+    },
+    "elemental_model": {
+      "schema_version": 1,
+      "ruleset": "gauge-multi-aura-v4",
+      "target": {
+        "id": "enemy",
+        "kind": "ordinary",
+        "knowledge": "known",
+        "initial_auras": [],
+        "freeze": {
+          "freezable": false,
+          "resistance": 0,
+          "status": "assumed",
+          "source": "controlled v4 adversarial fixture"
+        },
+        "status": "assumed",
+        "source": "固定验收目标，初始无元素，全部敌人不可冻结"
+      },
+      "profiles": [
+        {
+          "id": "kaeya.e",
+          "element": "cryo",
+          "gauge_units": 2,
+          "application": "apply",
+          "icd": {
+            "kind": "none"
+          },
+          "status": "assumed",
+          "source": "gcsim 凯亚 E 冰元素 2U，无附着冷却；28 帧命中，49 帧接切人。"
+        },
+        {
+          "id": "sucrose.e",
+          "element": "anemo",
+          "gauge_units": 1,
+          "application": "apply",
+          "icd": {
+            "kind": "none"
+          },
+          "status": "assumed",
+          "source": "gcsim 砂糖 E 风元素 1U，无附着冷却；42 帧命中，56 帧接切人。"
+        },
+        {
+          "id": "vesna.e",
+          "element": "anemo",
+          "gauge_units": 1,
+          "application": "apply",
+          "icd": {
+            "kind": "none"
+          },
+          "status": "assumed",
+          "source": "7.2.54 Avatar_Vesna_ElementalArt 初段为风元素、原始量25对应1U；时点与群组覆盖为显式验收场景。"
+        },
+        {
+          "id": "woya.e",
+          "element": "hydro",
+          "gauge_units": 1,
+          "application": "apply",
+          "icd": {
+            "kind": "none"
+          },
+          "status": "assumed",
+          "source": "水底目标用于普通扩散隔离，沃雅妮莎 E 的1U附着是场景假设"
+        }
+      ],
+      "swirl_damage": {
+        "icd": {
+          "kind": "sequence",
+          "reset_seconds": 0.5,
+          "sequence": [
+            1,
+            1,
+            0
+          ]
+        },
+        "status": "assumed",
+        "source": "controlled v4 adversarial fixture"
+      }
+    },
+    "special_reaction_model": {
+      "schema_version": 1,
+      "replacements": {
+        "stellar_swirl": {
+          "enabled": true,
+          "qualification": {
+            "status": "confirmed",
+            "provider_ids": [
+              "vesna"
+            ],
+            "capability_tag": "native_reaction_qualification.stellar_swirl",
+            "source": "db-7.2.54-r1 数据库资格目录对薇斯纳10000143资格核验"
+          },
+          "mechanics": {
+            "status": "confirmed",
+            "source": "项目受审星扩散通用档案 native.stellar_swirl.v1",
+            "profile_id": "native.stellar_swirl.v1",
+            "profile_revision": 1,
+            "profile_content_hash": "1ecfc7c1a7a627fa38c8bb528605ccdcb607df8f6f5162eca1a9fdef3dd4b552",
+            "upgrade_threshold": 3,
+            "early_detonation_threshold": 6,
+            "detonation_delay_seconds": 3,
+            "ice_application_gu": 1,
+            "creation_batch_cap_once": true,
+            "existing_vortex_counts_each_reaction": true
+          }
+        }
+      }
+    },
+    "special_reaction_events": [],
+    "target_scene": {
+      "schema_version": 1,
+      "primary_area_ids": [
+        "proving-ground"
+      ],
+      "additional_targets": [
+        {
+          "target": {
+            "id": "enemy.b",
+            "kind": "ordinary",
+            "knowledge": "known",
+            "initial_auras": [],
+            "freeze": {
+              "freezable": false,
+              "resistance": 0,
+              "status": "assumed",
+              "source": "controlled v4 adversarial fixture"
+            },
+            "status": "assumed",
+            "source": "固定验收目标，初始无元素，全部敌人不可冻结"
+          },
+          "area_ids": [
+            "proving-ground"
+          ]
+        },
+        {
+          "target": {
+            "id": "enemy.c",
+            "kind": "ordinary",
+            "knowledge": "known",
+            "initial_auras": [],
+            "freeze": {
+              "freezable": false,
+              "resistance": 0,
+              "status": "assumed",
+              "source": "controlled v4 adversarial fixture"
+            },
+            "status": "assumed",
+            "source": "固定验收目标，初始无元素，全部敌人不可冻结"
+          },
+          "area_ids": [
+            "proving-ground"
+          ]
+        },
+        {
+          "target": {
+            "id": "enemy.hydro",
+            "kind": "ordinary",
+            "knowledge": "known",
+            "initial_auras": [],
+            "freeze": {
+              "freezable": false,
+              "resistance": 0,
+              "status": "assumed",
+              "source": "controlled v4 adversarial fixture"
+            },
+            "status": "assumed",
+            "source": "固定验收目标，初始无元素，全部敌人不可冻结"
+          },
+          "area_ids": [
+            "proving-ground"
+          ]
+        },
+        {
+          "target": {
+            "id": "outside",
+            "kind": "ordinary",
+            "knowledge": "known",
+            "initial_auras": [],
+            "freeze": {
+              "freezable": false,
+              "resistance": 0,
+              "status": "assumed",
+              "source": "controlled v4 adversarial fixture"
+            },
+            "status": "assumed",
+            "source": "固定验收目标，初始无元素，全部敌人不可冻结"
+          },
+          "area_ids": [
+            "other-area"
+          ]
+        }
+      ]
+    },
+    "vortex_mode_sources": [
+      {
+        "id": "woya.skill",
+        "area_id": "proving-ground",
+        "action_ids": [
+          "woya.cast"
+        ],
+        "duration_seconds": 12,
+        "after_seconds": 5,
+        "status": "assumed",
+        "source": "7.2.54 文本 1015108971、1039864999。此受控场景取12秒技能窗口。"
+      }
+    ]
+  }
+}

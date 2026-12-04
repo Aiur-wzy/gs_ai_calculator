@@ -82,7 +82,7 @@ def _consumes_effect(hit: dict, effect: dict) -> bool:
         system in ("lunar", "stellar") and not hit.get("reaction_base", False))
     if zone == "res_shred":
         return True
-    if zone in ("stat_add", "stat_pct"):
+    if zone in ("stat_add", "stat_pct", "base_stat_add"):
         return scaling and effect["stat"] == hit.get("scaling_stat", "atk")
     if zone == "em":
         return (system != "classic" or rtype in ("amplify", "aggravate", "spread")
@@ -180,7 +180,7 @@ def calculate(template: dict, patches: list[dict] | None = None, *, include_attr
                     continue
                 if not applies:
                     continue
-                if zone in ("stat_add", "stat_pct"):
+                if zone in ("stat_add", "stat_pct", "base_stat_add"):
                     needs_scaling = hit["damage_system"] == "classic" or (
                         hit["damage_system"] in ("lunar", "stellar")
                         and not hit.get("reaction_base", False)
@@ -235,8 +235,20 @@ def calculate(template: dict, patches: list[dict] | None = None, *, include_attr
                     f"{where}: 生效的 stat_pct({scaling_stat}) 需要角色 "
                     f"{h['character']!r} 提供 stats.{base_key}（不能用最终面板替代）"
                 )
+        base_delta = math.fsum(terms.get(f"base_stat_add:{scaling_stat}", ()))
+        if base_delta:
+            if "static_atk_percent" not in stats or "base_atk" not in stats:
+                raise TemplateError(f"{where}: 基础攻击变化需要 stats.base_atk 和面板已包含的 stats.static_atk_percent。")
+            scaling_terms.append(base_delta * (1 + stats["static_atk_percent"]))
+            for item in evidence:
+                if item["zone"] == "stat_pct" and item["stat"] == scaling_stat:
+                    item.update(basis_value=stats["base_atk"] + base_delta,
+                                resolved_contribution=(stats["base_atk"] + base_delta) * item["value"])
+                elif item["zone"] == "base_stat_add":
+                    item.update(basis_stat="base_atk", basis_value=stats["base_atk"],
+                                resolved_contribution=item["value"] * (1 + stats["static_atk_percent"]))
         if "base_" + scaling_stat in stats:
-            scaling_terms.extend(stats["base_" + scaling_stat] * value for value in percent_terms)
+            scaling_terms.extend((stats["base_" + scaling_stat] + base_delta) * value for value in percent_terms)
         scaling = math.fsum((*scaling_terms, *terms.get(f"stat_add:{scaling_stat}", ())))
         element = h["element"]
         resistance = math.fsum((enemy_res.get(element, enemy_res.get("default", 0.1)),

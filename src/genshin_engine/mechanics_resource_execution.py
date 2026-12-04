@@ -41,6 +41,10 @@ def activate_rule_and_resources(runtime: MechanicsExecutionPort, rule, event, be
         if resource["kind"] == "energy_direct":
             amounts = resource['amounts'] if weight == 1 else {k:v*weight for k,v in resource['amounts'].items()}
             runtime.emit_event(parent, "energy_direct", resource["delay"], {**common, "amounts": amounts}, rule["id"]+":"+resource["id"])
+        elif resource["kind"] == "cooldown_restore":
+            runtime.emit_event(parent, "cooldown_change", resource["delay"],
+                {**common, "character": resource["character"], "group": resource["group"],
+                 "operation": resource["operation"], "amount": resource["charges"]}, rule["id"]+":"+resource["id"])
         else:
             spawn = runtime.emit_event(parent, "energy_spawn", resource["delay"],
                 {**common, "count": resource["count"]*weight, "lost_count": 0, "element": resource["element"], "particle_type": resource["particle_type"],

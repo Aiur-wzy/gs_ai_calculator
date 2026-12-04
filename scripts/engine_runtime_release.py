@@ -29,6 +29,7 @@ from genshin_engine.runtime_dependencies import (
 )
 from scripts.app_runtime_release import (
     NON_PORTABLE_RELEASE_ENTRIES,
+    worker_entry_modules,
     app_runtime_module_closure,
 )
 
@@ -118,7 +119,7 @@ def validate_engine_package_archive(package_root: Path, *, source_root: Path | N
     app_closure = app_runtime_module_closure(source_root)
     # A real import dependency always wins over the explicit release-only
     # ownership list. Keep verifying any of these modules if an App ships it.
-    release_only = NON_PORTABLE_RELEASE_ENTRIES - set(app_closure) - set(closure)
+    release_only = (NON_PORTABLE_RELEASE_ENTRIES | worker_entry_modules(source_root)) - set(app_closure) - set(closure)
     changed = changed_project_modules(source_root) - release_only
     records = []
     for filename in ("GenshinCalc.exe", "GenshinCalcGUI.exe"):

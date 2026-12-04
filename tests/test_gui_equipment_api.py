@@ -119,7 +119,7 @@ def test_gui_calc_and_all_native_exports_forward_current_candidate_session(
     )
     monkeypatch.setattr(
         "genshin_app.equipment.files.publish_files",
-        lambda outputs: {"published_paths": [str(outputs[0][0])]},
+        lambda outputs, *, expected_shas=None: {"published_paths": [str(outputs[0][0])]},
     )
 
     session_id = "native-" + "1" * 32
@@ -263,10 +263,16 @@ def test_equipment_state_does_not_masquerade_as_a_project_update(
             "datasets": {"equipment": {"lines": {"release": {"state": state}}}},
         },
     )
-    response = GuiApi(tmp_path).check_database_update()
+    # Exercise the explicitly offline path. A configured production feed can
+    # be enabled regardless of whether an equipment line exists.
+    identity = {"contract": "genshin-native-agent-development-acceptance-v1",
+                "mode": "development_acceptance", "label": "本地开发验收版",
+                "network_policy": "disabled", "service_mode": "skipped_external_database"}
+    response = GuiApi(tmp_path, app_identity=identity).check_database_update()
     assert response["code"] == 0
     assert response["data"]["available"] is False
     assert response["data"]["disabled"] is True
+    assert response["data"]["reason"] == "development_acceptance_network_disabled"
     assert "equipment_state" not in response["data"]
 
 

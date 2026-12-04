@@ -23,6 +23,7 @@ class MechanicsElementalPorts:
     dispatch_generated: Callable[[dict, int, dict], bool]
     observe_resource: Callable[[dict, int, dict], None] | None = None
     has_world: bool = False
+    ordinary_clock: bool = False
 
 
 class MechanicsElementalBridge:
@@ -61,7 +62,7 @@ class MechanicsElementalBridge:
 
     def drain_generated(self, cycle=0, parent=None, events=None, *, sync=True):
         runtime = self.ports.get_special_runtime()
-        if runtime is None and not self.ports.has_world:
+        if runtime is None and not (self.ports.has_world or self.ports.ordinary_clock):
             return
         parent = parent or {"id": "@special_runtime", "run_id": f"{cycle}:@special_runtime",
                             "time": self.ports.get_time(), "order": 0, "origin": cycle, "causal": ()}
@@ -89,7 +90,7 @@ class MechanicsElementalBridge:
             transition["cycle"] = cycle
             self.ports.append_trace(copy.deepcopy(transition))
             self.ports.count_event("state_transition")
-        if self.ports.get_special_runtime() is not None or self.ports.has_world:
+        if self.ports.get_special_runtime() is not None or self.ports.has_world or self.ports.ordinary_clock:
             if callable(getattr(self.ports.get_elemental(), "drain_generated_events", None)):
                 self.drain_generated(cycle, parent)
             else:

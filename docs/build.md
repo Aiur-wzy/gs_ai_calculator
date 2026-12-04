@@ -1,6 +1,6 @@
 # 源码构建
 
-本版源码对应 App **1.0.4**（`app-1.0.4-r2`） 与数据库 **db-7.2.54-r1**。Git 源码不带 SQLite、Node 可执行文件或已安装依赖。完整构建需取得配套数据库、数据库发行清单和受验的前代配对清单。
+本版源码对应 App **1.0.5**（`app-1.0.5`） 与数据库 **db-7.2.54-r1**。Git 源码不带 SQLite、Node 可执行文件或已安装依赖。完整构建需取得配套数据库、数据库发行清单和受验的前代配对清单。
 
 ## 先核对源码
 
@@ -61,8 +61,7 @@ node scripts/generate_dsh_client_shell_manifest.mjs agent-runtime frontend agent
 | `data/genshin.db` | 7.2.54 完整数据库，把发行页的数据库包解压后保存为 `genshin.db` |
 | `release-inputs/1.0.4-r2/database-release-manifest.json` | 与该 7.2.54 字节对应的正式发行清单 |
 | `agent-runtime/node.exe` | 与锁定发行匹配的 Windows Node |
-| `release-inputs/accepted-1.0.4/release-pair-manifest.json` | 前一验收候选的同库配对清单，已随源码提供 |
-| `release-inputs/accepted-1.0.3/stable-latest.json` | 构建时用于核对旧用户真实升级起点的签名索引 |
+| `release-inputs/accepted-1.0.4-r2/release-pair-manifest.json` | 前代正式安装版的签名配对 12 清单，已随源码提供 |
 
 7.2.54 发行清单和数据库包由[数据发行页](https://github.com/Aiur-wzy/gs_ai_calculator_db/releases/tag/db-7.2.54-r1)提供。前代配对清单使用 [release-inputs](../release-inputs/README.md) 中指定路径，保留原始字节。
 
@@ -70,7 +69,7 @@ node scripts/generate_dsh_client_shell_manifest.mjs agent-runtime frontend agent
 
 ```powershell
 $buildTime = [DateTimeOffset]::UtcNow.ToString('o')
-python scripts/build_dist.py --dist-root dist/local-1.0.4-r2 --database data/genshin.db --accepted-database-manifest release-inputs/1.0.4-r2/database-release-manifest.json --accepted-predecessor-pair-manifest release-inputs/accepted-1.0.4/release-pair-manifest.json --accepted-legacy-update-index release-inputs/accepted-1.0.3/stable-latest.json --native-node agent-runtime/node.exe --released-at $buildTime --no-app-execution
+python scripts/build_dist.py --dist-root dist/local-1.0.5 --database data/genshin.db --accepted-database-manifest release-inputs/1.0.4-r2/database-release-manifest.json --accepted-predecessor-pair-manifest release-inputs/accepted-1.0.4-r2/release-pair-manifest.json --native-node agent-runtime/node.exe --released-at $buildTime --no-app-execution
 ```
 
 `--no-app-execution` 不启动生成的 App，但仍执行 Node 和打包资源校验。`--native-plan-only` 只生成构建计划，仍需配套数据库与锁定运行时输入。实际编译结束后须核对包内版本和文件清单。
