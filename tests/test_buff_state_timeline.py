@@ -20,6 +20,20 @@ from genshin_engine.buff_state_timeline import CONTRACT, build_buff_state_timeli
 from genshin_engine.mechanics_schema import mechanics_capabilities
 
 
+def test_replacement_cuts_only_the_previous_recipients_actual_coverage():
+    template, rotation, model = fixture()
+    second_character(template, rotation, "b")
+    shared = {"max": 1, "add": 1, "policy": "refresh", "shared_key": "team-bonus"}
+    add(model, rule("team", duration=1, stacking=shared),
+        rule("for-a", duration=1, stacking=shared, beneficiaries={"mode":"self","scope":"locked"},
+             trigger={"event":"hit","phase":"pre","event_ids":["h0"]}))
+    states = run(template, rotation, model)["buff_state_timeline"]["states"]
+    rows = {(s["rule_id"],s["beneficiary"]): (s["end"],s["end_reason"]) for s in states if s["start"] < 1}
+    assert rows["team", "a"] == (.2,"refresh")
+    assert rows["team", "b"] == (1,"natural_expiry")
+    assert rows["for-a", "a"] == (1.2,"natural_expiry")
+
+
 def test_exhaustion_is_retained_until_expiry_and_does_not_claim_last_hit_failed():
     template, rotation, model = fixture((.2, .3, .4))
     add(model, rule(quota={"capacity": 2, "scope": "team", "refresh": "reset",

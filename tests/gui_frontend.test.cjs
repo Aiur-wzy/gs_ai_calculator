@@ -732,3 +732,16 @@ test('free-text enum terms with conflicting meanings require context instead of 
   }
   assert.equal(DS.label('one','base'),'基础伤害');assert.equal(DS.label('two','base'),'基础面板');
 });
+
+test('free text uses the current dictionary, literal terms, complete boundaries and per-call fallbacks',()=>{
+  const {world}=setup(),DS=world.DS;
+  DS.configure({labels:{one:{'term.v1':'示例','term':'短名','same':'相同'},two:{same:'相同'}}});
+  assert.equal(DS.prose('term.v1 term same'),'示例 短名 相同');
+  assert.equal(DS.prose('term.v1 term same'),'示例 短名 相同');
+  assert.equal(DS.prose('termXv1','未匹配'),'未匹配');
+  assert.equal(DS.prose('my_term','保留'),'保留');
+  DS.configure({labels:{one:{'term.v1':'新名称'}}});
+  assert.equal(DS.prose('term.v1'),'新名称');
+  assert.equal(DS.prose('same','新回退'),'新回退');
+  assert.equal(DS.prose('普通说明'),'普通说明');
+});

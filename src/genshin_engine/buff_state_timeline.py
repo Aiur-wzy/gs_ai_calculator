@@ -223,14 +223,21 @@ def build_buff_state_timeline(mechanics_model, mechanics_trace, rotation_check, 
         output["notes"].append("执行在输入窗口内中断，持续状态仅保留已执行前缀；中断之后不推测有效。")
     rules = {r["id"]: r for r in model.get("rules", [])}
     activations, expiry, quota_rows = defaultdict(list), defaultdict(list), defaultdict(list)
+    stops = defaultdict(list)
     for row in trace:
         if not _finite(row.get("t")) or not 0 <= row["t"] <= duration or not row.get("instance_id"):
             continue
-        if row.get("type") == "activation" and row["t"] < limit:
+        kind = row.get("type")
+        if (kind == "activation" or (kind == "health_state_effect" and row["active"])) and row["t"] < limit:
             activations[row["instance_id"]].append(row)
-        elif row.get("type") == "expiry" and row.get("layers_after") == 0:
+        elif kind == "expiry" and row.get("layers_after") == 0:
             expiry[row["instance_id"]].append(row)
-        elif row.get("type") == "quota":
+        elif kind in ("shared_buff_replaced", "layers_cleared") or (kind == "health_state_effect" and not row["active"]):
+            reason = {"shared_buff_replaced": "refresh", "layers_cleared": "layers_cleared",
+                      "health_state_effect": "condition_ended"}[kind]
+            for recipient in row["beneficiaries"]:
+                stops[row["instance_id"], recipient].append((row["trace_index"], row["t"], reason))
+        elif kind == "quota":
             quota_rows[(row["instance_id"], row.get("pool"))].append(row)
     initial_count = 0
     for ri, state in enumerate(model.get("initial_state", {}).get("rules", [])):
@@ -256,22 +263,27 @@ def build_buff_state_timeline(mechanics_model, mechanics_trace, rotation_check, 
             if not rule or not rule.get("effects"):
                 continue
             expires = sorted(t for t in activation.get("expires_at", []) if _finite(t) and t > activation["t"])
-            if not expires:
+            continuous = activation.get("type") == "health_state_effect"
+            if not expires and not continuous:
                 continue
-            natural = expires[-1]
+            natural = expires[-1] if expires else None
             next_row = rows[ai + 1] if ai + 1 < len(rows) else None
             next_time = next_row["t"] if next_row else None
             actual_expiries = [r["t"] for r in expiry[instance]
                                if r["trace_index"] > activation["trace_index"] and r["t"] >= activation["t"]]
             expiry_time = min(actual_expiries) if actual_expiries else None
-            end = min(natural, limit, duration, next_time if next_time is not None else duration,
-                      expiry_time if expiry_time is not None else duration)
-            if end <= activation["t"]:
-                continue
-            ending = _end_reason(end, natural, limit, duration, next_time=next_time, expiry_time=expiry_time)
+            rule_end = min(t for t in (natural, limit, duration, next_time, expiry_time) if t is not None)
             resource_gate = _resource_gate(rule, model) if include_resource_gate else None
             beneficiaries = _resource_gate_recipients(rule, activation.get("beneficiaries", []), resource_gate)
             for recipient in beneficiaries:
+                end = rule_end
+                ending = _end_reason(end, natural, limit, duration, next_time=next_time, expiry_time=expiry_time)
+                changes = stops.get((instance, recipient), ())
+                index = bisect_right(changes, (activation["trace_index"], math.inf, ""))
+                if index < len(changes) and changes[index][1] <= end:
+                    _, end, ending = changes[index]
+                if end <= activation["t"]:
+                    continue
                 quota = activation.get("quota", {})
                 pool = "team" if "team" in quota else recipient
                 limited = pool in quota
@@ -313,7 +325,7 @@ def build_buff_state_timeline(mechanics_model, mechanics_trace, rotation_check, 
                     while resource_ci < len(resource_changes) and resource_changes[resource_ci]["t"] <= start:
                         resource_remaining = resource_changes[resource_ci]["after"]
                         resource_ci += 1
-                    layers = len(expires) - bisect_right(expires, start)
+                    layers = 1 if continuous else len(expires) - bisect_right(expires, start)
                     reason = (ending if stop == end else "layer_expiry" if stop in expiry_times else
                               "resource_change" if stop in resource_times else "quota_change")
                     resource_balance = ({**resource[0], "remaining": resource_remaining,

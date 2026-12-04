@@ -142,6 +142,9 @@ def compile_compose_sources(
         covered = coverage["state"] == "complete" or (coverage["state"] == "projection" and projection is not None)
         valid_coverage = (covered and coverage["source_fingerprint"] == source_fp
                           and binding["source_fingerprint"] == source_fp and coverage["reviewed_by"] and coverage["note"])
+        if valid_coverage:
+            from .reviewed_effects import apply_reviewed_binding
+            apply_reviewed_binding(context, binding, req)
         if not valid_coverage or not binding["parts"]:
             missing("effect_pending", f"effect_bindings.{bid}.coverage", "完整机制覆盖待核对或来源已变",
                     binding_id=bid, repair_hint=EFFECT_BINDING_REPAIR_HINT)
@@ -263,8 +266,14 @@ def compile_compose_sources(
             if not merged:
                 assumptions.append(f"{bid}/{pid} 明确条件交集为空，未生成 Buff")
 
+    dynamic_base = (any(e["benefit_type_id"] == "benefit.base_stat_add.atk"
+                        for rule in (plan.get("mechanics_model") or {}).get("rules", ()) for e in rule["effects"])
+                    or any(e.get("zone") == "base_stat_add" for buff in template.get("buffs", ()) for e in buff["effects"]))
     for cid, base in bases.items():
         final = calculate_static_panel(base, contributions[cid])
+        if dynamic_base:
+            final["static_atk_percent"] = sum(row["value"] for row in contributions[cid]
+                                              if row["stat"] == "atk" and row["operation"] == "percent")
         char = next(c for c in template["characters"] if c["id"] == cid)
         char["stats"], char["level"] = final, plan["equipment_inputs"][cid]["level"]
         preview["characters"][cid] = {"base": base, "static": static[cid], "final": final,

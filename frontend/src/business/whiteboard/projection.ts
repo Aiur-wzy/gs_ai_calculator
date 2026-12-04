@@ -1,11 +1,14 @@
 import {type WhiteboardPorts} from "./ports";
 import {buildDisplayRows,foldSourceDirectories} from "../timeline/display-rows";
 import {isCoverageKind} from "../timeline/shared";
+export function projectWhiteboardActions(board:any,actionName:(action:any)=>string){
+  return {lanes:board.team.map((c:any)=>({id:c.id,label:c.name})),events:board.actions.map((a:any)=>({id:a.id,character:a.character,start:a.start,label:actionName(a),action:a}))};
+}
 export function createWhiteboardProjection(ports:WhiteboardPorts){
   const WB=ports.owner,$=ports.query,services=ports.services;
   const rowsCache=new WeakMap<object,Map<string,any>>();
 const project =()=>{
-  if(WB.state.mode==="actions")return {lanes:WB.state.board.team.map((c:any)=>({id:c.id,label:c.name})),events:WB.state.board.actions.map((a:any)=>({id:a.id,character:a.character,start:a.start,label:WB.actionName(a),action:a}))};
+  if(WB.state.mode==="actions")return projectWhiteboardActions(WB.state.board, a=>WB.actionName(a));
   if(!WB.state.result)return {lanes:[],events:[]};const calculated=WB.state.result;
   if(WB.state.resultProjectionOwner!==calculated){WB.state.resultProjection=null;WB.state.resultProjectionOwner=calculated;}
   WB.state.resultProjection ||= services.projection.build({plan:calculated.plan,template:calculated.plan.resolved_template||calculated.plan.manual_template,result:calculated.result,

@@ -25,7 +25,7 @@ def attribute_stat_definitions():
     return {"contract": CONTRACT, "stats": copy.deepcopy(DESCRIPTORS),
             "aliases": {key: {"stat": stat, "basis": basis} for key, (stat, basis) in ALIASES.items()},
             "source_authority": "none", "classification": "explicit_per_source_nonextra_not_inferred",
-            "percentage_order": "clamp_ratio_then_multiply_immutable_recipient_base_once",
+            "percentage_order": "clamp_ratio_then_multiply_recipient_base_in_sample_frame",
             "ordinary_projection": "damage_context_is_not_shareable_panel"}
 
 
@@ -45,6 +45,8 @@ def effect_output(effect, *, kind):
         raise AttributeLedgerError("attribute_component_reference", "手工收益的真实乘区／属性不一致")
     if zone == "em":
         return {"stat": "em", "value_unit": "flat", "application": {"kind": "flat"}}
+    if zone == "base_stat_add":
+        return {"stat": "atk", "value_unit": "flat", "application": {"kind": "base_increase"}}
     if zone in ("stat_add", "stat_pct") and stat in BASE_STATS:
         return {"stat": stat, "value_unit": "ratio" if zone == "stat_pct" else "flat",
                 "application": {"kind": "recipient_base_fraction" if zone == "stat_pct" else "flat"}}

@@ -477,7 +477,8 @@ def coverage_rows(result: dict, display: dict | None = None) -> list[list]:
                      ["增益名称", "提供者", "受益者", "开始秒数", "结束秒数", "状态", "层数", "剩余次数", "结束原因"]
                      + (["展示用途", "用途说明"] if has_sampling else [])]
             reasons = {"refresh": "刷新", "layer_expiry": "部分层数到期", "quota_change": "次数变化",
-                       "natural_expiry": "自然到期", "execution_limit": "执行中断", "window_end": "轴窗口结束"}
+                       "natural_expiry": "自然到期", "execution_limit": "执行中断", "window_end": "轴窗口结束",
+                       "condition_ended": "生命条件结束", "layers_cleared": "触发清层"}
             for state in timeline.get("states", []):
                 purpose = buff_presentation(state.get("buff") or {})
                 for part in state.get("slices", []):

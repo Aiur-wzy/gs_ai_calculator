@@ -136,7 +136,7 @@ EW.mount=(container,options={})=>{
     try{const response=await api(kind==="weapon"?"weapon_detail":"artifact_set_detail",item.id,line);
       if(!current()||selected!==selectionRequest||search!==searchRequest||searchPanel.hidden)return;
       if(response.code){feedback.textContent=response.message||"装备资料读取失败，请重试。";return;}const detail=response.data,rejection=options.canSelect?.(detail);
-      if(lockedDataVersion&&JSON.stringify(lockedDataVersion)!==JSON.stringify(detail.data_version)){
+      if(lockedDataVersion&&!UI.sameDataVersion(lockedDataVersion,detail.data_version)){
         feedback.textContent="当前方案与装备资料版本不同，请先使用“查看并应用新资料”核对更新，再更换装备。";return;}
       if(rejection){feedback.textContent=rejection;return;}
       if(kind==="weapon"){
@@ -252,7 +252,7 @@ EW.mount=(container,options={})=>{
       basisPending=false;basisAttempted=true;
       if(response.code)basisMessage=response.message||"基础属性读取失败，可重新读取或切换手动填写。";
       else if(lockedDataVersion&&!response.data.data_version)basisMessage="无法核验本次基础属性的来源快照，基础值未填入。请核对数据库资料，或明确使用手动基础值。";
-      else if(lockedDataVersion&&JSON.stringify(lockedDataVersion)!==JSON.stringify(response.data.data_version))basisMessage="当前方案与数据库资料版本不同，基础值未填入。请先查看并应用新资料，或明确使用手动基础值。";
+      else if(lockedDataVersion&&!UI.sameDataVersion(lockedDataVersion,response.data.data_version))basisMessage="当前方案与数据库资料版本不同，基础值未填入。请先查看并应用新资料，或明确使用手动基础值。";
       else{
         basisData=response.data;
         for(const [name] of EW.baseFields){const value=basisData.panel_base?.[name];actor.panel[name]=typeof value==="number"&&Number.isFinite(value)?value:null;}
@@ -273,7 +273,7 @@ EW.mount=(container,options={})=>{
   const cached=options.basisSnapshot;
   if(actor.panel_basis_mode==="database"&&cached?.key===sourceKey()&&cached.attempted&&
       JSON.stringify(cached.values)===JSON.stringify(Object.fromEntries(EW.baseFields.map(([key])=>[key,actor.panel[key]??null])))&&
-      JSON.stringify(lockedDataVersion??null)===JSON.stringify(cached.lockedDataVersion??null)){
+      UI.sameDataVersion(lockedDataVersion??null,cached.lockedDataVersion??null)){
     basisKey=sourceKey();basisAttempted=true;basisData=UI.clone(cached.data);basisMessage=cached.message;paintBasis();
   }else refreshBasis();
   return {

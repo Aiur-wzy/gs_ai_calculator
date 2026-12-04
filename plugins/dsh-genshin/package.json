@@ -1,0 +1,30 @@
+{
+  "name": "@genshin-calc/dsh-genshin",
+  "version": "0.1.0",
+  "description": "原神拉表 · DSH 领域工具、方案审阅和更新中心",
+  "type": "module",
+  "license": "MIT",
+  "main": "./host.mjs",
+  "exports": {
+    ".": "./host.mjs",
+    "./client": "./client/index.mjs",
+    "./typert": "./client/typert.mjs",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-api-remotes"
+      ]
+    }
+  },
+  "files": ["host.mjs", "host/", "native/GenshinWorkbenchDialog.exe", "native/Dialog.cs", "native/Shortcuts.cs", "native/dialog.manifest", "client/", "updates/*.mjs", "generated/skill/", "cordis.patch.yml", "LICENSE"],
+  "scripts": {
+    "prepack": "node scripts/build-dialog.mjs && node scripts/prepare-skill.mjs && node ../../frontend/scripts/build-official-dsh-plugin.mjs",
+    "test": "node scripts/prepare-skill.mjs && node --test tests/*.test.mjs"
+  }
+}

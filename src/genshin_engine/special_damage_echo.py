@@ -104,7 +104,7 @@ class SpecialDamageEchoRuntime:
                     {'parent_candidates': [self.seen[identity], request['event_id']]})
             rule = runtime.rules[declaration['source_rule_id']]
             active = runtime.state[rule['id']]['instances']
-            if not any(any(expiry > runtime.time for expiry in instance['expires']) for instance in active):
+            if not any(any(expiry is None or expiry > runtime.time for expiry in instance['expires']) for instance in active):
                 raise ElementalPending('special_echo_source_inactive', '自然父包时点的额外伤害来源规则未激活或已到期。', identity,
                     {'source_rule_id': rule['id'], 'parent_event_id': request['event_id']})
             self.seen[identity] = request['event_id']

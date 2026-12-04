@@ -69,6 +69,7 @@ class MultiAuraState:
                 if owners:
                     aura["contributor_ids"] = owners[:4]
         self.freezable = freezable
+        self.ordinary_clocks = {}
         self.unfreezable_resolution = (None if self.freezable else unfreezable_resolution)
         self.resolution_origin = ("not_applicable" if self.freezable else resolution_origin)
         self.legacy_mode = legacy_mode
@@ -171,6 +172,7 @@ class MultiAuraState:
         freeze = self._freeze_snapshot()
         return {
             "auras": layers,
+            **({"ordinary_reaction_state": copy.deepcopy(self.ordinary_clocks)} if self.ordinary_clocks else {}),
             # Capability and the unfreezable resolution are separate facts.
             # v4 does not pretend that persistent Frozen duration is proven
             # merely because hydro and cryo layers coexist.
@@ -196,6 +198,8 @@ class MultiAuraState:
             if self.freeze_state is not None and element in ("hydro", "cryo"):
                 continue
             decay = elapsed * aura["decay_gu_per_second"]
+            if element == "dendro" and "burning" in self.ordinary_clocks:
+                decay = elapsed * max(.4, 2 * aura["decay_gu_per_second"])
             allocations = aura.get("contributor_allocations", [])
             if aura.get("owner_residual_status") == "tracked" and allocations:
                 for allocation in allocations:

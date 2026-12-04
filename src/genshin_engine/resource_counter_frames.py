@@ -81,7 +81,7 @@ def validate_snapshot(snapshot, encode=canonical):
             recipients = [text(cid) for cid in inst['beneficiaries']]
             if not recipients or len(recipients) != len(set(recipients)):
                 raise FrameError('frame_snapshot_beneficiaries')
-            if not inst['expires'] or any(number(end) <= snapshot['time'] for end in inst['expires']):
+            if not inst['expires'] or any(end is not None and number(end) <= snapshot['time'] for end in inst['expires']):
                 raise FrameError('frame_snapshot_layers')
     encode(snapshot)
 
@@ -236,7 +236,7 @@ class FrameStore:
             if len(instances) != 1:
                 raise FrameError('frame_instance')
             inst = instances[0]
-            if not inst['expires'] or any(number(end) <= snapshot['time'] for end in inst['expires']):
+            if not inst['expires'] or any(end is not None and number(end) <= snapshot['time'] for end in inst['expires']):
                 raise FrameError('frame_inactive_layer')
             view_id = effect['value']['view_id']
             view = self._program._views[view_id]

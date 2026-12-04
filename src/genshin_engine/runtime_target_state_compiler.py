@@ -13,6 +13,7 @@ from importlib import resources
 
 from genshin_engine.elemental_schema import REFERENCE_CONTRACT
 from genshin_engine.runtime_compiler import _Compiler, _hash, _Stop
+from genshin_runtime.equipment_effect_snapshots import compiler_profile
 from genshin_runtime.normalization import Profile, verify_receipt
 
 PROFILE_ID = "equipment-target-state-classic-v1"
@@ -50,7 +51,7 @@ def target_state_compiler_caps():
 class _TargetCompiler(_Compiler):
     def __init__(self, bundle, owner, source_id, scenario):
         super().__init__(bundle, owner, source_id, scenario, None)
-        self.branches, self.fixed, self.profile = [], [], _profile()
+        self.branches, self.fixed, self.profile = [], [], compiler_profile(bundle, "target_state", _profile())
         self.normalization = None
 
     def inventory(self):
@@ -58,17 +59,19 @@ class _TargetCompiler(_Compiler):
         abilities = self.bundle.get("abilities", []) if isinstance(self.bundle, dict) else []
         if not isinstance(abilities, list) or len(abilities) > 16:
             return
+        mod_key = self.profile.get("raw_modifiers", "GPPBBDEICKP")
+        mix_key = self.profile.get("raw_mixins", "LFIJIMIMBIH")
         for ai, entry in enumerate(abilities):
             body = entry.get("payload") if isinstance(entry, dict) else None
-            modifiers = body.get("GPPBBDEICKP") if isinstance(body, dict) else None
+            modifiers = body.get(mod_key) if isinstance(body, dict) else None
             if not isinstance(modifiers, dict) or len(modifiers) > 16:
                 continue
             for name, modifier in modifiers.items():
-                mixins = modifier.get("LFIJIMIMBIH") if isinstance(modifier, dict) else None
+                mixins = modifier.get(mix_key) if isinstance(modifier, dict) else None
                 if not isinstance(mixins, list) or len(mixins) > 64:
                     continue
                 for index, raw in enumerate(mixins):
-                    pointer = str(entry.get("json_pointer", "")) + "/GPPBBDEICKP/" + str(name).replace("~", "~0").replace("/", "~1") + f"/LFIJIMIMBIH/{index}"
+                    pointer = str(entry.get("json_pointer", "")) + f"/{mod_key}/" + str(name).replace("~", "~0").replace("/", "~1") + f"/{mix_key}/{index}"
                     self.branches.append({"ability_index": ai, "modifier": name, "index": index,
                         "source_path": entry.get("source_path"), "source_sha256": entry.get("source_sha256"),
                         "json_pointer": pointer, "node_sha256": _hash(raw), "raw": copy.deepcopy(raw),
@@ -212,7 +215,7 @@ class _TargetCompiler(_Compiler):
         for i, mixin in enumerate(mixins):
             pointer = "/modifiers/" + name + f"/modifierMixins/{i}"
             raw_pointer = self.normalization.raw_pointer(entry["payload"], pointer, kind="ability")
-            raw = entry["payload"]["GPPBBDEICKP"][name]["LFIJIMIMBIH"][i]
+            raw = entry["payload"][self.profile.get("raw_modifiers", "GPPBBDEICKP")][name][self.profile.get("raw_mixins", "LFIJIMIMBIH")][i]
             branch = next(row for row in self.branches if row["ability_index"] == 0 and row["modifier"] == name and row["index"] == i)
             self.exact(branch["json_pointer"], entry["json_pointer"] + raw_pointer, pointer)
             self.exact(branch["node_sha256"], _hash(raw), pointer)
@@ -267,7 +270,7 @@ def compile_target_state_source(bundle, *, owner, source_id, scenario):
     scope = {k: v for k, v in scenario.items() if k != "accepted_assumptions_fingerprint"} if isinstance(scenario, dict) else None
     reference_fp = REFERENCE_CONTRACT["contract_fingerprint"]
     try:
-        assumption_fp = _hash({"compiler": COMPILER_VERSION, "profile": _hash(_profile()), "bundle": out["actual_bundle_fingerprint"],
+        assumption_fp = _hash({"compiler": COMPILER_VERSION, "profile": _hash(c.profile), "bundle": out["actual_bundle_fingerprint"],
             "owner": owner, "source_id": source_id, "scenario": scope, "assumptions": c.assumptions,
             "target_reference_fingerprint": reference_fp})
     except (ValueError, TypeError, RecursionError):
@@ -306,8 +309,8 @@ def compile_target_state_source(bundle, *, owner, source_id, scenario):
     out["provenance"] = {"compiler_version": COMPILER_VERSION, "profile_id": PROFILE_ID, "profile_version": PROFILE_VERSION,
         "source": copy.deepcopy(source), "actual_bundle_fingerprint": out["actual_bundle_fingerprint"], "parameters": c.parameters,
         "parameter_bindings": c.parameter_sources, "field_usage": c.usage, "assumptions_fingerprint": assumption_fp,
-        "local_mapping_fingerprint": _hash(_profile()), "mapping_evidence": copy.deepcopy(_profile()["admission"]),
-        "source_byte_evidence": copy.deepcopy(_profile()["files"]), "semantics": copy.deepcopy(_profile()["semantics"]),
+        "local_mapping_fingerprint": _hash(c.profile), "mapping_evidence": copy.deepcopy(c.profile["admission"]),
+        "source_byte_evidence": copy.deepcopy(c.profile["files"]), "semantics": copy.deepcopy(c.profile["semantics"]),
         "target_reference_fingerprint": reference_fp}
     if status == "ready":
         c.fixed[0]["status"] = scenario["status"]
@@ -317,5 +320,5 @@ def compile_target_state_source(bundle, *, owner, source_id, scenario):
         part["conditions"][0]["evidence"][0].update(profile_id=PROFILE_ID, profile_version=PROFILE_VERSION)
         out.update(parts=[part], fixed_effect_sources=c.fixed, unique_keys=c.unique_keys,
                    execution_fingerprint=_hash({"bundle": bundle, "owner": owner, "source_id": source_id,
-                       "scenario": scenario, "compiler_version": COMPILER_VERSION, "mapping": _hash(_profile())}))
+                       "scenario": scenario, "compiler_version": COMPILER_VERSION, "mapping": _hash(c.profile)}))
     return copy.deepcopy(out)

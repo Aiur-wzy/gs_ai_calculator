@@ -64,6 +64,26 @@ def handle_elemental_state_operation(self: MechanicsExecutionPort, ev, row, payl
             value = cores.open_conversion(**common, event_id=ev["run_id"],
                 duration_ticks=_tick(payload["duration_seconds"]), lifetime_ticks=_tick(payload["replacement_lifetime_seconds"]),
                 convert_existing=payload["convert_existing"])
+        elif payload["kind"] == "bloom_core_contact":
+            value = cores.contact(time=self.time, event_id=ev["run_id"], owner=payload["character"],
+                area_id=payload["area_id"], element=payload["element"], landed=payload["landed"],
+                core_ids=[key.replace("{cycle}", str(ev["origin"])) for key in payload["core_ids"]],
+                target_ids=payload["damage_target_ids"], source=payload["source"])
+            for request in value.pop("generated_events"):
+                occurrence = {"id": request["event_id"] + ":contact", "event": "elemental_reaction",
+                    "origin": ev["origin"], "run_id": request["event_id"], "character": payload["character"],
+                    "action_id": payload["action_id"], "reaction_type": request["reaction_type"],
+                    "target_id": request["target_id"], "reaction_element": payload["element"],
+                    "conditions": dict(self.conditions)}
+                if request["target_id"] == payload["damage_target_ids"][0]:
+                    self.count_event("elemental_reaction")
+                    self.phase(occurrence, "post", ev)
+                self.drain_special_events(ev["origin"], ev, [request])
+        elif payload["kind"] == "bloom_core_bounty_open":
+            party = {key: row["element"] for key, row in self.data["chars"].items()}
+            eligible = set(party.values()) == {"hydro", "dendro"} and party.get(payload["character"]) == "hydro"
+            value = (cores.open_bounty(self.time, ev["run_id"], _tick(payload["core_lifetime_seconds"]))
+                     if eligible else {"reason": "party_elements_ineligible"})
         else:
             value = cores.absorb_replacements(**common, maximum=payload["maximum"])
         receipt = {"type": payload["kind"], "event_id": ev["run_id"], "t": self.time/TICKS, "cycle": ev["origin"],
@@ -220,6 +240,10 @@ def prepare_action(self: MechanicsExecutionPort, ev, row, payload, event):
     if not hasattr(self, 'executed_source_actions'):
         self.executed_source_actions = {}
     self.executed_source_actions[ev['id']] = {'run_id': ev['run_id'], 'time': ev['time'], 'origin': ev['origin']}
+    if self.vortex_modes:
+        self.vortex_modes.cast(ev["id"], ev["time"])
+    if "action_pool_spend" in row:
+        self.action_pool_samples[(ev["origin"], ev["id"])] = row["action_pool_spend"]
     event.update(event="action_start", action_id=ev["id"], character=ability["character"], action_type_id=ability["action_type_id"])
     admission = row.get("action_admission")
     if admission and admission.get("status") == "committed" and admission.get("certificate"):
@@ -248,6 +272,8 @@ def prepare_mechanics_hit(self: MechanicsExecutionPort, ev, row, payload, event)
     target = payload['descriptor'].get('target_id') or payload['descriptor'].get('application', {}).get('target_id')
     if target is not None:
         event['target_id'] = target
+    if "critical_outcome" in payload["descriptor"]:
+        event["critical_outcome"] = payload["descriptor"]["critical_outcome"]
     return PreparedRuntimeEvent(event=event)
 
 
@@ -373,14 +399,24 @@ def execute_gameplay_contact(self: MechanicsExecutionPort, ev, row, frontline, p
         row["status"] = "missed"
         return self.queue
     if kind == "mechanics_hit" and self.fixed_sources:
-        event["target_state_sample"] = target_sample(self.elemental, event_id=ev["id"], run_id=ev["run_id"],
+        observed_target = self.target_scene.targets[event["target_id"]] if self.target_scene else self.elemental
+        packet = self._active_contact_packet if self.target_scene else None
+        if packet and ev["run_id"] in packet.fixed_samples:
+            event["target_state_samples"] = packet.fixed_samples[ev["run_id"]]
+        event["target_state_sample"] = target_sample(observed_target, event_id=ev["id"], run_id=ev["run_id"],
                                                    cycle=ev["origin"], time=self.time, order=ev["order"])
-        observe_target_profiles(self.elemental, self.fixed_sources.values(), event,
+        observe_target_profiles(observed_target, self.fixed_sources.values(), event,
                                 time=self.time, order=ev["order"], hit=payload["hit"],
                                 status_runtime=self.target_status_runtime)
     if kind == "mechanics_hit" and self.special_runtime() is not None:
         area_id = (application or {}).get("area_id") or "battlefield.primary"
         event["stellar_field_before_contact"] = self.special_runtime().stellar_superconduct_snapshot(area_id)
+    if (kind == "mechanics_hit" and self.elemental and self.elemental.model.get("ordinary_reactions")
+            and payload["hit"]["element"] == "physical"):
+        target = self.target_scene.targets[event["target_id"]] if self.target_scene else self.elemental
+        shred = target.multi_state.ordinary_clocks.get("physical_res_down") if target.multi_state else None
+        if shred and self.time < shred["next"]:
+            event["ordinary_superconduct"] = dict(shred)
     if _freeze_reference(self.model) and kind in ("mechanics_hit", "elemental_application"):
         contact = payload.get("descriptor", {}).get("contact") if kind == "mechanics_hit" else payload.get("contact")
         self.elemental.preview_copy().attempt(event_id=ev["run_id"], action_id=event["action_id"],
@@ -403,6 +439,13 @@ def execute_gameplay_contact(self: MechanicsExecutionPort, ev, row, frontline, p
                 # to the parent direct-damage packet.
                 event["simulated_reaction"] = copy.deepcopy(receipt["reaction"])
             self.check_reaction_package(reactions, event)
+            if self.elemental.model.get("ordinary_reactions"):
+                from .ordinary_reactions import DAMAGE_ELEMENTS
+                for item in reactions:
+                    if item["type"] in DAMAGE_ELEMENTS:
+                        if self.attribute_runtime:
+                            self.attribute_runtime.stage(event, "reaction_created")
+                        self.ordinary_owner_samples[item["target_id"], item["type"]] = (item["run_id"], self.snapshot())
             for item in reactions:
                 self.count_event("elemental_reaction")
             if any(item["type"] == "swirl" for item in reactions):
@@ -420,7 +463,7 @@ def execute_gameplay_contact(self: MechanicsExecutionPort, ev, row, frontline, p
                         self.attribute_runtime.stage(event, "reaction_created")
                     reaction_snapshot = self.snapshot()
         self.target_status_runtime.reactions(reactions or ([reaction] if reaction else []),
-            target_id=application["target_id"] if self.target_scene else self.elemental.target,
+            target_id=event.get("target_id") or (application or {}).get("target_id") or self.elemental.target,
             time=self.time, cycle=ev['origin'])
         from genshin_engine.runtime_reference_audit import audit_of
         if (reference_audit := audit_of(self)) is not None:
@@ -465,6 +508,14 @@ def execute_gameplay_contact(self: MechanicsExecutionPort, ev, row, frontline, p
                                   callback_token=callback_token if packet_callback or index == 0 else None,
                                   commit_attribute=callback_token is not None and
                                   index == (len(reactions)-1 if packet_callback else 0))
+            if kind == "mechanics_hit" and item["type"] in ("aggravate", "spread"):
+                # The additive damage belongs to the original hit. Listeners
+                # receive one damage fact, not another projected damage row.
+                identity = item["run_id"] + ":damage"
+                notice = {**reaction_event, "id": identity, "run_id": identity, "event": "reaction_damage",
+                          "damage_type_ids": ["damage.reaction"], "element": item["reaction_element"]}
+                self.count_event("reaction_damage")
+                self.phase(notice, "post", {**ev, "id": identity, "run_id": identity})
         for item in reactions:
             if item["type"] == "swirl":
                 self.project_swirl_damage(ev, event, item, reaction_snapshot, payload.get("descriptor", {}).get("report", True))
@@ -481,7 +532,7 @@ def execute_gameplay_contact(self: MechanicsExecutionPort, ev, row, frontline, p
                               callback_token=callback_token, commit_attribute=callback_token is not None)
         if reaction["type"] == "swirl":
             self.project_swirl_damage(ev, event, reaction, reaction_snapshot, payload.get("descriptor", {}).get("report", True))
-    if (self.target_scene or self.special_runtime() is not None) and kind in ("mechanics_hit", "elemental_application"):
+    if (self.target_scene or self.special_runtime() is not None or self.elemental and self.elemental.model.get("ordinary_reactions")) and kind in ("mechanics_hit", "elemental_application"):
         self.drain_special_events(ev["origin"], ev)
     if kind == "action" and event["action_type_id"] == "action.switch":
         if row.get("cancelled_action"):

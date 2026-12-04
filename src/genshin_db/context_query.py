@@ -16,7 +16,7 @@ from genshin_db.validation import version_line as validate_line
 
 LIMITS = {"characters": 4, "weapons": 4, "artifact_sets": 8}
 SECTIONS = {
-    "character": ("character", "skills", "talents", "extra_info", "annotations"),
+    "character": ("character", "skills", "talents", "extra_info", "annotations", "depot_navigation"),
     "skill": ("description", "params", "annotations", "context_ref"),
     "weapon": ("weapon", "effects", "annotations"),
     "artifact_set": ("artifact_set", "effects", "piece_refs", "annotations"),

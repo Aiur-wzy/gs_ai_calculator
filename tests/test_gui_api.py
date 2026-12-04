@@ -451,7 +451,9 @@ def test_update_check_discovery_failure_returns_message(tmp_path, monkeypatch):
     assert response["reason"] == "release_pair_discovery_url_invalid"
 
 
-def test_update_check_unconfigured_is_clear_and_not_available(tmp_path):
+def test_update_check_unconfigured_is_clear_and_not_available(tmp_path, monkeypatch):
+    # A release checkout may already contain the production URL.
+    monkeypatch.setattr("genshin_app.version.DATABASE_RELEASE_MANIFEST_URL", "")
     (tmp_path / "genshin.db").touch()
     response = make_api(tmp_path).check_database_update()
     assert response["code"] == 0

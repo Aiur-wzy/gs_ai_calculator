@@ -49,8 +49,9 @@ class _RuntimeGraphLedger(AttributeGraphLedger):
         issue = super()._context_issue(query, frame)
         if issue:
             return issue
-        if query['basis'] != 'base':
-            missing = [item for item in self.runtime_missing.get(frame['id'], []) if item['actor'] == query['actor'] and item.get('stat', 'em') == query['stat']]
+        if self.runtime_missing.get(frame['id']):
+            missing = [item for item in self.runtime_missing[frame['id']] if item['actor'] == query['actor'] and item.get('stat', 'em') == query['stat']
+                       and (query['basis'] != 'base' or item.get('base_increase'))]
             if missing:
                 active = self._active.get((frame['id'], query['actor'], query['stat']), [])
                 included = self._initials.get((query['actor'], query['stat']), {}).get('included_components', [])
@@ -257,8 +258,14 @@ class AttributeRuntime:
                 return
             classified = self.classifications.get(key)
             if classified is None:
-                missing.append({'actor': actor, 'source': list(key), **({'stat': stat} if self.multistat else {})})
+                missing.append({'actor': actor, 'source': list(key), **({'stat': stat} if self.multistat else {}),
+                                **({'base_increase': True} if output.get('application', {}).get('kind') == 'base_increase' else {})})
                 return
+            if output.get('application', {}).get('kind') == 'base_increase':
+                panel = self.executor.template['characters']
+                percentage = next(c['stats'] for c in panel if c['id'] == actor).get('static_atk_percent')
+                if percentage is not None:
+                    output = {**output, 'application': {**output['application'], 'static_percent': percentage}}
             component = {**classified['component'], 'recipient': actor}
             metadata = {}
             if isinstance(value, dict) and value.get('kind') == 'health':

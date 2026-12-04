@@ -71,7 +71,7 @@ EQ.pickFromData=async(detail,picked)=>{if(!RT.tpl()){setStatus("请先新建或�
   if(detail.artifact&&(!existing||EQ.isPanel(existing))){setStatus("当前使用初始面板，请选择圣遗物套装。");return;}
   if(detail.artifact_set&&picked.count===2&&picked.index===1&&!existing?.artifact_sets?.length){setStatus("请先选择第一套两件套");return;}
   EQ.plan().equipment_inputs[id] ||= EQ.blankPanelInput();
-  const input=EQ.input();if(input.data_version && JSON.stringify(input.data_version)!==JSON.stringify(detail.data_version)){
+  const input=EQ.input();if(input.data_version && !UI.sameDataVersion(input.data_version,detail.data_version)){
     setStatus("方案与所选资料版本不同，请先预览应用新资料");return;}
   if(detail.artifact_set){if(!EQ.isPanel(input)){setStatus("此角色使用完整配装，请从套装资料选择单件；原配装已保留。");return;}
     EQ.setSelection(detail,picked.count,picked.index);return;}
@@ -262,7 +262,7 @@ EQ.pickSet=(index,count)=>{if(index===1&&!EQ.input()?.artifact_sets?.length){set
 EQ.setSelection=(detail,count=4,index=0)=>{const input=EQ.input(),setId=detail.artifact_set.id;
   if(!EQ.isPanel(input)){setStatus("请先启用初始面板与套装选择");return;}
   if(![2,4].includes(count)||![0,1].includes(index)){setStatus("请选择4件套或两组2件套");return;}
-  if(input.data_version&&JSON.stringify(input.data_version)!==JSON.stringify(detail.data_version)){
+  if(input.data_version&&!UI.sameDataVersion(input.data_version,detail.data_version)){
     setStatus("方案与所选资料版本不同，请先预览应用新资料");return;}
   const current=input.artifact_sets||[];
   if(count===2&&index===1&&!current.length){setStatus("请先选择第一套两件套");return;}

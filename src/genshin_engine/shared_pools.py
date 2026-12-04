@@ -582,6 +582,36 @@ class SharedPoolLedger:
         self._consumption[(consumer_id, run_id)] = (signature, saved)
         return result
 
+    def spend_for_action(self, cost, *, actor, event_id, run_id, t_us):
+        pool_id = cost["pool_id"]
+        pool = self._pools.get(pool_id)
+        if pool is None:
+            raise SharedPoolError("action_pool_missing", "此动作引用的专属资源池未声明。", pool_id)
+        key = "team" if pool["scope"] == "team" else actor
+        signature = (actor, event_id, t_us, tuple(sorted(cost.items())))
+        cache_key = ("action", run_id)
+        if cache_key in self._consumption:
+            previous, receipt = self._consumption[cache_key]
+            if previous != signature:
+                raise SharedPoolError("pool_event_identity", "同一次施放的专属消耗声明发生变化。", event_id)
+            return copy.deepcopy(receipt)
+        self._context(event_id, run_id, t_us, 0)
+        before = self._balances[pool_id][key]
+        amount = before if cost["spend"] == "all" else cost["spend"]
+        required = max(cost["minimum"], amount)
+        eligible = before >= required
+        spent = amount if eligible else 0
+        descriptor = {"id": event_id, "pool_id": pool_id, "source_id": pool["source_id"]}
+        receipt = self._receipt("action_spend", descriptor, event_id, run_id, t_us, "admission",
+            key, before, amount, spent, before-spent, "consumed" if eligible else "insufficient")
+        receipt.update(actor=actor, required=required, qualified=eligible,
+                       damage_quantity=min(before, cost.get("damage_cap", before)) if eligible else 0)
+        saved = copy.deepcopy(receipt)
+        self._commit_receipts([receipt], event_id, run_id, t_us, 0)
+        self._balances[pool_id][key] -= spent
+        self._consumption[cache_key] = (signature, saved)
+        return receipt
+
     def snapshot(self):
         result = {"schema_version": self._config["schema_version"], "t_us": self._time, "balances": copy.deepcopy(self._balances),
                   "cooldown_until_us": dict(self._cooldowns), "upper_layer_qualification": "not_evaluated"}

@@ -232,6 +232,10 @@ def validate_elemental_model(model):
         return issues
     freeze = model["ruleset"] == FREEZE_RULESET
     multi = model["ruleset"] == MULTI_AURA_RULESET
+    if "ordinary_reactions" in model and (not multi or model["ordinary_reactions"]["status"] not in ("assumed", "confirmed")
+            or not model["ordinary_reactions"]["source"].strip()):
+        issues.append(_issue("ordinary_reaction_scope", "普通反应时序需要 v4 和有来源的原目标接触场景。",
+                             "elemental_model.ordinary_reactions"))
     swirl = model["ruleset"] in SWIRL_RULESETS
     if swirl != ("swirl_damage" in model):
         issues.append(_issue("missing_information" if swirl else "unused_field",
@@ -490,7 +494,7 @@ class ElementalRuntime:
         self.bloom_core_state = (
             bloom_core_state
             if bloom_core_state is not None
-            else (BloomCoreState() if lunar_bloom_enabled else None)
+            else (BloomCoreState() if lunar_bloom_enabled or model.get("ordinary_reactions") else None)
         )
         self.generated_events = []
         if model["ruleset"] == FREEZE_RULESET:
@@ -724,6 +728,11 @@ class ElementalRuntime:
         try:
             while True:
                 deadlines = []
+                if self.multi_state and self.multi_state.ordinary_clocks:
+                    from .ordinary_reactions import deadline as ordinary_deadline
+                    due_at = ordinary_deadline(self.multi_state)
+                    if due_at is not None and due_at <= time:
+                        deadlines.append(due_at)
                 if self.special_runtime:
                     deadline = self.special_runtime.next_deadline()
                     if deadline is not None and deadline <= time:
@@ -734,6 +743,9 @@ class ElementalRuntime:
                         deadlines.append(deadline)
                 boundary = min(deadlines) if deadlines else time
                 self._advance_elemental_state(boundary)
+                if self.multi_state and self.multi_state.ordinary_clocks:
+                    from .ordinary_reactions import advance as advance_ordinary
+                    advance_ordinary(self, boundary)
                 if self.special_runtime:
                     due = self.special_runtime.advance(boundary)
                     for event in due:
@@ -782,6 +794,12 @@ class ElementalRuntime:
             if deadline:
                 candidates.append({**deadline, "state_kind": "freeze_reference"})
         if self.multi_state:
+            if self.multi_state.ordinary_clocks:
+                from .ordinary_reactions import deadline as ordinary_deadline
+                instant = ordinary_deadline(self.multi_state)
+                if instant is not None and (horizon_ticks is None or instant <= horizon_ticks):
+                    candidates.append({"time": instant, "revision": instant,
+                                       "reason": "ordinary_reaction_deadline", "state_kind": "ordinary_reaction"})
             deadline = self.multi_state.next_deadline(horizon_ticks)
             if deadline:
                 candidates.append({**deadline, "state_kind": "multi_aura_freeze"})
@@ -1126,6 +1144,7 @@ class ElementalRuntime:
                "icd_audit": self._observe_icd(actor, profile)}
         for key in (
             "generated_application_request_id",
+            "core_rupture_target_ids",
             "parent_damage_event_id",
             "application_order",
         ):
@@ -1645,11 +1664,12 @@ class ElementalRuntime:
             parent_reaction_id=reaction["id"],
             contributor_ids=copy.deepcopy(reaction.get("contributor_ids")
                                           or [row["character"]]),
+            rupture_targets=row.get("core_rupture_target_ids"),
             source=row["source"],
         )
         created = {
-            "type": ("ordinary_bloom_core_created" if receipt["core"]["core_variant"] == "ordinary"
-                     else "bloom_replacement_core_created"),
+            "type": {"ordinary": "ordinary_bloom_core_created", "bountiful": "bountiful_bloom_core_created",
+                     "replacement": "bloom_replacement_core_created"}[receipt["core"]["core_variant"]],
             "event_id": core_id+":created",
             "t": self.time/TICKS,
             "time_tick": self.time,

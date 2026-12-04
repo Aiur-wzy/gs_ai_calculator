@@ -34,11 +34,6 @@ function setup(){
     '施放到生效（秒）':0,'记录精度（秒）':.01,'生效校准状态':'assumed','生效校准依据':'逐帧校准说明'}))e.field(key,value);};
   return {...e,p,calls,open,ready,response,changeSource:()=>stamp++};
 }
-// Explicit hypothetical caps exercise UI composition only. They do not certify
-// tap source semantics or change the real hold-only product contract above.
-function setupWithHypotheticalVariantCaps(){
-  const e=setup();e.PL.state.caps.limited_hit_benefit_contract.supported_variants=['tap','hold'];return e;
-}
 async function applied(e){e.ready();await press(e.dialog(),'预览来源与生效顺序');await press(e.dialog(),'接受本次来源与场景');await press(e.dialog(),'应用有限次数收益');}
 
 test('limited benefit default fields remain unknown including zero-valued calibration',async()=>{
@@ -105,26 +100,25 @@ test('limited benefit Chinese preview exposes automatic values and actual timing
   const e=setup();e.ready();await press(e.dialog(),'预览来源与生效顺序');
   for(const text of ['当前攻击力 × 0.8218079805374146','独立 7 次','持续 15 秒','0.25','记录精度','重置次数','仅覆盖技能的一部分'])assert.ok(e.dialog().textContent.includes(text),text);
   const report=e.response(e.calls[0].payload).data,box=new Element();e.world.LHB.renderReceipt(box,report,e.p);assert.match(box.textContent,/当前攻击力/);
-  const select=control(e.dialog(),'关联的战技命中档案');assert.ok(!select.children.some(option=>option.value==='tap'));
+  const select=control(e.dialog(),'关联的战技命中档案');assert.ok(select.children.some(option=>option.value==='tap'));
   assert.match(e.dialog().textContent,/来源认证变体：长按/);
 });
-test('limited benefit actual product caps permit hold and exclude tap',()=>{
-  const e=setup();assert.deepEqual(clone(caps.supported_variants),['hold']);e.open();
+test('limited benefit current product offers verified tap and hold variants',()=>{
+  const e=setup();assert.deepEqual(new Set(caps.supported_variants),new Set(['tap','hold']));e.open();
   const options=control(e.dialog(),'关联的战技命中档案').children;
   assert.ok(options.some(option=>option.value==='profile'&&option.textContent.includes('长按')));
-  assert.ok(!options.some(option=>option.value==='tap'));
-  assert.match(e.dialog().textContent,/当前接口支持：长按/);
-  assert.ok(!e.dialog().textContent.includes('当前接口支持：点按'));
+  assert.ok(options.some(option=>option.value==='tap'&&option.textContent.includes('点按')));
+  assert.match(e.dialog().textContent,/当前接口支持：(点按、长按|长按、点按)/);
 });
-test('limited benefit hypothetical caps filter UI variants without proving tap support',()=>{
-  const e=setupWithHypotheticalVariantCaps();
+test('a hold-only deployment filters tap, default and periodic profiles',()=>{
+  const e=setup();e.PL.state.caps.limited_hit_benefit_contract.supported_variants=['hold'];
   e.p.action_event_profiles.push({id:'other',kind:'calibrated_single_contact_v1',variant:'default'},
     {id:'periodic',kind:'calibrated_periodic_contact_v1',variant:'tap'});
   e.open();const options=control(e.dialog(),'关联的战技命中档案').children;
   assert.ok(options.some(option=>option.value==='profile'&&option.textContent.includes('长按')));
-  assert.ok(options.some(option=>option.value==='tap'&&option.textContent.includes('点按')));
+  assert.ok(!options.some(option=>option.value==='tap'));
   assert.ok(!options.some(option=>['other','periodic'].includes(option.value)));
-  assert.deepEqual(clone(caps.supported_variants),['hold']);
+  assert.ok(caps.supported_variants.includes('tap'));
 });
 test('limited benefit old caps without supported variants remain hold-only',()=>{
   const e=setup();delete e.PL.state.caps.limited_hit_benefit_contract.supported_variants;e.open();
@@ -138,8 +132,8 @@ test('limited benefit explicit empty or invalid variant caps do not invent suppo
     assert.equal(e.calls.length,0);
   }
 });
-test('limited benefit hypothetical tap UI reads mock certificate values and saves only native declarations',async()=>{
-  const e=setupWithHypotheticalVariantCaps();e.ready();e.field('关联的战技命中档案','tap');const before=clone(e.p);
+test('limited benefit tap UI reads preview certificate values and saves only native declarations',async()=>{
+  const e=setup();e.ready();e.field('关联的战技命中档案','tap');const before=clone(e.p);
   e.world.callApi=async(_,plan)=>{const r=e.response(plan);r.data.limited_hit_benefit_compilations[0].benefit_certificate={variant:'tap',coefficient:.93,capacity:4,duration_seconds:11};return r;};
   await press(e.dialog(),'预览来源与生效顺序');
   for(const text of ['来源认证变体：点按','当前攻击力 × 0.93','独立 4 次','持续 11 秒','混合点按与长按仍不支持','排除怪物装备部件（MonsterEquip）','提前切人仍待支持'])assert.ok(e.dialog().textContent.includes(text),text);
@@ -150,7 +144,7 @@ test('limited benefit hypothetical tap UI reads mock certificate values and save
   for(const key of ['mechanics_model','rotation_model','manual_template','action_event_profiles'])assert.deepEqual(clone(e.p[key]),before[key]);
 });
 test('limited benefit hypothetical variant switch invalidates acceptance and ignores the older profile response',async()=>{
-  const e=setupWithHypotheticalVariantCaps();await applied(e);e.world.LHB.edit(0);let finish;
+  const e=setup();await applied(e);e.world.LHB.edit(0);let finish;
   e.world.callApi=(_,plan)=>new Promise(resolve=>finish=()=>resolve(e.response(plan)));
   const stale=press(e.dialog(),'预览来源与生效顺序');e.field('关联的战技命中档案','tap');finish();await stale;
   assert.ok(!e.dialog().textContent.includes('来源认证变体：长按'));
@@ -159,7 +153,7 @@ test('limited benefit hypothetical variant switch invalidates acceptance and ign
   assert.equal(e.p.limited_hit_benefit_sources[0].accepted_fingerprint,null);
 });
 test('limited benefit hypothetical mixed-axis rejection cannot be accepted or create a second pool',async()=>{
-  const e=setupWithHypotheticalVariantCaps();e.ready();e.field('关联的战技命中档案','tap');
+  const e=setup();e.ready();e.field('关联的战技命中档案','tap');
   e.world.callApi=async(_,plan)=>{const r=e.response(plan);r.data.limited_hit_benefit_compilations[0].issues=[{code:'limited_hit_benefit_scope_pending',message:'同一提供者全轴须固定一种变体'}];return r;};
   const before=clone(e.p);await press(e.dialog(),'预览来源与生效顺序');await press(e.dialog(),'接受本次来源与场景');
   assert.equal(e.p.limited_hit_benefit_sources,undefined);await press(e.dialog(),'应用有限次数收益');

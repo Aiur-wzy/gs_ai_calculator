@@ -7,6 +7,7 @@ import re
 from functools import lru_cache
 from importlib import resources
 
+from genshin_runtime.equipment_effect_snapshots import compiler_profile
 from genshin_runtime.normalization import Profile, verify_receipt
 
 from .elemental_schema import FREEZE_RULESET, REFERENCE_CONTRACT
@@ -69,7 +70,7 @@ def _walk(value, path=""):
 class _ReactionCompiler(_Compiler):
     def __init__(self, bundle, owner, source_id, scenario, period):
         super().__init__(bundle, owner, source_id, scenario, period)
-        self.profile, self.normalization = _profile(), None
+        self.profile, self.normalization = compiler_profile(bundle, "reaction_benefit", _profile()), None
         self.branches, self.raw_sources = [], []
 
     def admitted(self, entry, kind, payload_key):
@@ -361,7 +362,7 @@ def compile_reaction_benefit_source(bundle, *, owner, source_id, scenario, perio
         c.issues.append({"code": "invalid_source", "path": "/", "severity": "error", "message": str(exc)[:1024]})
     if materializable:
         scope = {k: v for k, v in scenario.items() if k != "accepted_assumptions_fingerprint"} if isinstance(scenario, dict) else scenario
-        fp = _hash({"compiler": COMPILER_VERSION, "profile": _hash(_profile()), "bundle": bundle, "owner": owner,
+        fp = _hash({"compiler": COMPILER_VERSION, "profile": _hash(c.profile), "bundle": bundle, "owner": owner,
             "source_id": source_id, "scenario": scope, "period": period, "reference": REFERENCE_CONTRACT["contract_fingerprint"]})
         out.update(assumptions_fingerprint=fp, required_confirmation={"accepted_assumptions_fingerprint": fp})
         try:
@@ -378,9 +379,9 @@ def compile_reaction_benefit_source(bundle, *, owner, source_id, scenario, perio
         out["source_identity"] = copy.deepcopy(bundle.get("source", {})) if isinstance(bundle, dict) else {}
         out["provenance"] = {"compiler_version": COMPILER_VERSION, "profile_id": PROFILE_ID, "profile_version": PROFILE_VERSION,
             "actual_bundle_fingerprint": out["actual_bundle_fingerprint"], "parameters": c.parameters, "parameter_bindings": c.parameter_sources,
-            "field_usage": c.usage, "local_mapping_fingerprint": _hash(_profile()), "source_byte_evidence": copy.deepcopy(_profile()["files"]),
-            "mapping_evidence": {"parent_checks": len(_profile()["mapping_evidence"]["parent_checks"]), "kind": "packaged_complete_old_new_nodes"},
-            "semantics": copy.deepcopy(_profile()["semantics"]), "target_reference_fingerprint": REFERENCE_CONTRACT["contract_fingerprint"]}
+            "field_usage": c.usage, "local_mapping_fingerprint": _hash(c.profile), "source_byte_evidence": copy.deepcopy(c.profile["files"]),
+            "mapping_evidence": {"parent_checks": len(c.profile["mapping_evidence"]["parent_checks"]), "kind": "packaged_complete_old_new_nodes"},
+            "semantics": copy.deepcopy(c.profile["semantics"]), "target_reference_fingerprint": REFERENCE_CONTRACT["contract_fingerprint"]}
     status = "invalid" if any(i.get("severity") == "error" for i in c.issues) else "pending" if c.issues else "ready"
     out.update(status=status, execution_status=status, projection_status=status, issues=c.issues[:128],
         branches=c.branches, raw_sources=c.raw_sources, semantic_assumptions=c.assumptions,

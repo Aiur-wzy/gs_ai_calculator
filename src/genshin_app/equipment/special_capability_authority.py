@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 import json
 import os
 import sqlite3
@@ -42,6 +44,45 @@ def _bounded_file(path):
         raise ValueError(_INVALID)
 
 
+# Some historical portable reports relied on the original installation to
+# supply the database signature. The plugin can instead present the *same*
+# signed manifest from its selected installation. The evidence in the file,
+# the report fingerprint and the live database admission rules stay unchanged.
+_replay_directory = ContextVar("catalog_replay_directory", default=None)
+
+
+@contextmanager
+def replay_release_scope(database):
+    token = _replay_directory.set(Path(database).resolve().parent if database else None)
+    try:
+        yield
+    finally:
+        _replay_directory.reset(token)
+
+
+def _has_detached_release(manifest):
+    directory = _replay_directory.get()
+    if directory is None:
+        return False
+    from genshin_app.database_bootstrap import LIVE_MANIFEST_FILENAME, LIVE_PAIR_MANIFEST_FILENAME
+    from genshin_app.release_pair_update import LIVE_PAIR_PROOF_FILENAME, read_live_product_proof
+
+    source = directory / LIVE_MANIFEST_FILENAME
+    pair_path = directory / LIVE_PAIR_MANIFEST_FILENAME
+    proof_path = directory / LIVE_PAIR_PROOF_FILENAME
+    if not all(path.is_file() for path in (source, pair_path, proof_path)):
+        return False
+    try:
+        for path in (source, pair_path, proof_path):
+            _bounded_file(path)
+        if load_database_release_manifest(source) != manifest:
+            return False
+        pair = load_release_pair_manifest(pair_path)
+        return read_live_product_proof(directory, pair, manifest) is not None
+    except (OSError, TypeError, ValueError, KeyError, RuntimeError):
+        return False
+
+
 def _catalog_from_proof(proof, *, live_pair=None):
     if (not isinstance(proof, dict)
             or set(proof) != {"contract", "manifest", "catalog_json", "meta_siblings", "signed_pair"}
@@ -69,7 +110,7 @@ def _catalog_from_proof(proof, *, live_pair=None):
             matches_verified_bundled_catalog_source,
         )
 
-        if not matches_verified_bundled_catalog_source(manifest, live_pair=live_pair):
+        if not (live_pair is None and _has_detached_release(manifest)) and not matches_verified_bundled_catalog_source(manifest, live_pair=live_pair):
             raise DatabaseStartupError("database_capability_source_untrusted", _INVALID)
     elif signed is not None:
         from genshin_app.product_release_index import validate_live_pair_proof

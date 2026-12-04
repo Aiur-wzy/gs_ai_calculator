@@ -38,8 +38,12 @@ def recipe():
     return data
 
 
-def reference_contract():
+def reference_contract(commit=None):
     data = recipe()
+    from .limited_hit_benefit_snapshot import reviewed
+    if current := reviewed(commit):
+        return {**reference_contract(), "profile_version": 2, "commit": commit,
+                "old_commit": data["commit"], "recipe_fingerprint": fingerprint(current)}
     return copy.deepcopy({key: data[key] for key in ("profile_id", "profile_version", "commit", "old_commit",
         "evidence_tier", "recipe_fingerprint", "primary_sources", "reference_policy")})
 
@@ -82,6 +86,10 @@ def rebuild_projection(profile):
     state, bundle = profile["snapshot"], profile["source_bundle"]
     _require(profile["projection_version"] == 1 and type(profile["projection_version"]) is int
              and profile["graph_scope"] == "limited_hit_benefit_source_v1", "来源投影版本未准入")
+    from .limited_hit_benefit_snapshot import rebuild, reviewed
+    if reviewed(state["upstream_commit"]):
+        _require(_same(profile["reference_contract"], reference_contract(state["upstream_commit"])), "参考契约改变")
+        return rebuild(profile)
     _require(state["upstream_commit"] == r["commit"] and _same(state["normalization"], r["normalization"]),
              "来源提交或规范映射未准入")
     _require(state["version_line"] in ("release", "beta") and type(state["indexer_version"]) is str

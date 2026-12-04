@@ -198,6 +198,8 @@ def test_new_app_pair_can_reuse_unchanged_database_release(builder, monkeypatch,
         "ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256",
         hashlib.sha256(b"{}").hexdigest(),
     )
+    # This case covers immediate reuse, independent of the stable two-step legacy bridge.
+    monkeypatch.setattr(module.app_version, "ACCEPTED_LEGACY_UPDATE_INDEX_SHA256", None)
     captured = {}
     database_manifest = {
         "contract": "database-release-v2",
@@ -219,6 +221,7 @@ def test_new_app_pair_can_reuse_unchanged_database_release(builder, monkeypatch,
         "channel": "dev",
         "pair_policy": "current_only",
         "app": {"app_release_id": "app-0.46.0"},
+        "database": {"database_release_id": database_manifest["database_release_id"]},
     }
 
     def create_pair(_database_manifest, **kwargs):
@@ -347,6 +350,7 @@ def test_accepted_predecessor_must_be_immediate_unique_and_compatible(
         "channel": "dev",
         "pair_policy": "current_only",
         "app": {"app_release_id": "app-old"},
+        "database": {"database_release_id": "db-current"},
     }
     current = {
         "pair_sequence": 4,

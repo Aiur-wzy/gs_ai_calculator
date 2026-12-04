@@ -173,3 +173,16 @@ test('Optional undefined transport arguments retain ordinary JSON null semantics
   assert.equal(T.stringify({x:undefined, y:null}), '{"y":null}');
   assert.equal(T.stringify([{x:undefined, y:null}]), '[{"y":null}]');
 });
+
+test('comparing declared inputs keeps exact numeric tokens and ignores only named root fields',()=>{
+  const original='{"value":1.0,"resolution":{"large":[1,2]},"nested":{"resolution":4.50,"id":9007199254740991},"resolved_template":{},"values":[-0.0,1e-7]}';
+  const doc=T.parse(original);
+  const omit=['resolution','resolved_template'];
+  const prior=T.clone(doc);delete prior.resolution;delete prior.resolved_template;
+  assert.equal(T.stringifyWithoutRootKeys(doc,omit),T.stringify(prior));
+  assert.equal(T.stringify(doc),original);
+  doc.nested.resolution=7;
+  assert.match(T.stringifyWithoutRootKeys(doc,omit),/"resolution":7/);
+  doc.nested.cycle=doc;
+  assert.throws(()=>T.stringifyWithoutRootKeys(doc,omit),/循环引用/);
+});

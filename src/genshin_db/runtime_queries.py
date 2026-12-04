@@ -206,6 +206,35 @@ def _definition_summary(row):
     return result
 
 
+_REVIEWED_MODIFIER_OPERATIONS = {
+    "GHEEOMNHKEH": {"UNIQUE_Relic_UltGainEnergyForTeam"},
+    "IGAPIAEMAOP": {"UNIQUE_Relic_HealToDamageExtra_DamageExtraBuff", "UNIQUE_Relic_Nicole_BuffHandler_Predicate"},
+    "PIKJPFAKMPF": {"UNIQUE_Relic_MajoKaiBuff1", "UNIQUE_Relic_MajoKaiBuff2"},
+}
+
+
+def _scoped_modifier_link(conn, line, definition, payload, ref):
+    if (ref["resolution_status"] != "unsupported_reference_form" or ref["target_kind"] != "modifier"
+            or ref["field_name"] != "modifierName" or ref["snapshot_id"] !=
+            "19122e387327dc06e1fd6392f27a5a767e9bae884d23ff08ead3240cb07fe829"):
+        return
+    relative = ref["json_pointer"].removeprefix(definition["json_pointer"])
+    parent_path, _, leaf = relative.rpartition("/")
+    operation = resolve_pointer(payload, parent_path)
+    target = ref["target_key"]
+    owner = ref["scope"].get("owner_definition_id")
+    if (not isinstance(operation, dict) or not isinstance(target, str) or not owner
+            or operation.get(leaf) != target or target not in _REVIEWED_MODIFIER_OPERATIONS.get(operation.get("$type"), ())):
+        return
+    matches = conn.execute("SELECT definition_id FROM runtime_definition WHERE version_line=? AND "
+        "source_path=? AND owner_definition_id=? AND definition_kind='modifier' AND exact_key_json=?",
+        (line, definition["source_path"], owner, dumps(target))).fetchall()
+    if len(matches) == 1:
+        ident = matches[0][0]
+        ref.update(relation_kind="scoped_modifier_reference", resolution_status="resolved",
+                   resolved_definition_id=ident, candidate_ids=[ident], navigation_evidence="reviewed_modifier_name_v1")
+
+
 def _references(conn, line, ident, nodes=None):
     result = []
     definition = _row(conn, line, ident)
@@ -216,6 +245,7 @@ def _references(conn, line, ident, nodes=None):
         value = dict(row)
         for key in ("target_key_json", "scope_json", "candidate_ids_json"):
             value[key.removesuffix("_json")] = json.loads(value.pop(key))
+        _scoped_modifier_link(conn, line, definition, payload, value)
         result.append(value)
     return result
 

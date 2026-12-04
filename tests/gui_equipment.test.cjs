@@ -181,17 +181,38 @@ test('native pending copy preserves current file and does not mark current chang
   const {PL,EQ,world,RT}=setup({workbench:true});await PL.begin('c1');
   PL.state.draft.manual_template.characters[0].stats.atk=2200;PL.touch();const saved=PL.state.savedJson,calls=[];
   world.pywebview.api.preview_equipment_edit=async plan=>({code:0,data:{state:'pending',plan:{...plan,resolution:{state:'pending'}},missing_inputs:[{message:'复核旧装备来源'}]}});
-  world.prompt=()=> 'plans/review-copy.plan.json';world.pywebview.api.save_plan=async(...args)=>{calls.push(args);return {code:0,data:{path:args[0],file_sha:'new'}};};
+  world.WB={pickUserFile:async request=>{
+    assert.equal(request.action,'save');assert.equal(request.document_kind,'native');
+    return {path:'plans/review-copy.plan.json',cancelled:false,file_sha:null};
+  }};
+  world.pywebview.api.save_plan=async(...args)=>{calls.push(args);return {code:0,data:{path:args[0],file_sha:'new'}};};
   assert.equal(await EQ.saveAgentCopy(),true);assert.equal(calls[0][2],null);assert.equal(RT.state.path,'plans/p.json');assert.equal(PL.state.savedJson,saved);
   const followup=world.AppDialogKernel.getActive();assert.ok(followup);assert.match(followup.className,/app-dialog/);
   assert.match(world.document.body.textContent,/需要 Agent 完善计算/);assert.equal(PL.draftChanged(),true);
 });
 test('native late Agent copy save cannot present old issues against a new document',async()=>{
-  const {PL,EQ,world}=setup({workbench:true});let finish;
-  world.prompt=()=> 'plans/old-copy.plan.json';world.pywebview.api.save_plan=()=>new Promise(resolve=>finish=resolve);
-  const saving=EQ.saveAgentCopy(),next=clone(PL.state.plan);next.plan_id='new';next.manual_template.meta.name='新方案';PL.replace(next,'plans/new.plan.json','sha2',true);
+  const {PL,EQ,world}=setup({workbench:true});let finish,started;
+  const writing=new Promise(resolve=>{started=resolve;});
+  world.WB={pickUserFile:async()=>({path:'plans/old-copy.plan.json',cancelled:false,file_sha:null})};
+  world.pywebview.api.save_plan=()=>new Promise(resolve=>{finish=resolve;started();});
+  const saving=EQ.saveAgentCopy();
+  await writing;
+  const next=clone(PL.state.plan);next.plan_id='new';next.manual_template.meta.name='新方案';PL.replace(next,'plans/new.plan.json','sha2',true);
   finish({code:0,data:{path:'plans/old-copy.plan.json',file_sha:'copy-sha'}});assert.equal(await saving,true);
   assert.equal(world.document.body.children.some(n=>n.tagName==='dialog'),false);assert.equal(PL.state.plan.plan_id,'new');
+});
+test('review copy picker cancellation, existing target and revised input do not write',async()=>{
+  const {PL,EQ,world}=setup({workbench:true});
+  const pick=async data=>{world.WB={pickUserFile:async()=>data};return EQ.saveAgentCopy();};
+  world.pywebview.api.save_plan=()=>assert.fail('unexpected write');
+  assert.equal(await pick({cancelled:true,path:null}),false);
+  assert.equal(await pick({cancelled:false,path:'other.plan.json',file_sha:'existing'}),false);
+  let select;
+  world.WB={pickUserFile:()=>new Promise(resolve=>{select=resolve;})};
+  const pending=EQ.saveAgentCopy();
+  PL.state.plan.manual_template.characters[0].stats.atk+=1;
+  select({cancelled:false,path:'new.plan.json',file_sha:null});
+  assert.equal(await pending,false);
 });
 test('native Agent task retains nested engine execution diagnostics',()=>{
   const {EQ,PL}=setup({workbench:true});const message='动作投影需要明确周期、初始前台及动作开始/结束';

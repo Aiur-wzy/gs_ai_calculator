@@ -53,7 +53,7 @@ def test_deadline_and_areas_are_explicit_and_replayable():
     assert public["core_variant"] == "ordinary"
     assert public["cores"][0]["area_id"] == "battlefield.primary"
     assert public["cores"][0]["core_variant"] == "ordinary"
-    assert public["unsupported_core_reactions"] == ["hyperbloom", "burgeon"]
+    assert public["explicit_core_contact_reactions"] == ["hyperbloom", "burgeon"]
 
 
 def test_conversion_does_not_evict_other_area_cores_or_replay_old_damage():

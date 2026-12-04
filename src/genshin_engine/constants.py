@@ -53,7 +53,7 @@ SCALING_STATS = ("atk", "hp", "def", "em")
 
 # Buff effect 的 zone 枚举（engine.md §4）
 ADDITIVE_ZONES = (
-    "base_add", "stat_add", "stat_pct", "dmg_bonus", "crit_rate", "crit_dmg", "em",
+    "base_add", "stat_add", "stat_pct", "base_stat_add", "dmg_bonus", "crit_rate", "crit_dmg", "em",
     "reaction_bonus", "reaction_flat",
     "lunar_base", "lunar_elevate", "stellar_base", "stellar_elevate",
     "def_reduction", "def_ignore", "res_shred",

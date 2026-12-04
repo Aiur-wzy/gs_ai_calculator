@@ -278,4 +278,9 @@ def apply_data_update(plan, db_path):
                 equipment["basis"] = build_character_basis(
                     meta, detail, ref["db_character_id"], equipment["level"], line)
         # This is a draft operation; the GUI/user commits the revision upon applying it.
-        return _compose(updated, Path(db_path))
+        from .reaction_binding_update import refresh_reviewed_bindings
+        changed_handlers = refresh_reviewed_bindings(updated)
+        report = _compose(updated, Path(db_path))
+        if changed_handlers:
+            report["refreshed_reaction_handlers"] = changed_handlers
+        return report

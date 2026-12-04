@@ -16,6 +16,8 @@ from genshin_engine.timed_resource_window import add_quantity
 def expire_rule_instances(runtime: MechanicsExecutionPort, time):
     for rid, state in runtime.state.items():
         for inst in state["instances"]:
+            if inst.get("continuous_health"):
+                continue  # The committed health state owns this layer's lifetime.
             old = len(inst["expires"])
             expired = sorted(end for end in inst["expires"] if end <= time)
             if runtime.attribute_runtime:
@@ -35,6 +37,23 @@ def expire_rule_instances(runtime: MechanicsExecutionPort, time):
 
 def activate_rule_instance(runtime: MechanicsExecutionPort, rule, event, beneficiaries, trigger_snapshot, selection=None, *, tick):
     state, timing = runtime.state[rule["id"]], rule["timing"]
+    if shared_key := rule["stacking"].get("shared_key"):
+        # Ownership is per recipient. A partial refresh cannot remove a teammate's older benefit.
+        current = set(beneficiaries)
+        for rid in runtime.shared_buff_rules[shared_key]:
+            instances = runtime.state[rid]["instances"]
+            for instance in instances[:]:
+                previous = instance["beneficiaries"]
+                if rid == rule["id"] and previous == beneficiaries:
+                    continue
+                replaced = [cid for cid in previous if cid in current]
+                if replaced:
+                    instance["beneficiaries"] = [cid for cid in previous if cid not in current]
+                    if not instance["beneficiaries"]:
+                        instances.remove(instance)
+                    runtime.trace.append({"type": "shared_buff_replaced", "t": runtime.time/TICKS,
+                        "shared_key": shared_key, "previous_rule_id": rid, "rule_id": rule["id"],
+                        "instance_id": instance["instance_id"], "event_id": event["id"], "beneficiaries": replaced})
     old = next((i for i in state["instances"] if i["beneficiaries"] == beneficiaries), None)
     policy = rule["stacking"]["policy"]
     end = runtime.time + tick(timing["duration"])
@@ -117,6 +136,18 @@ def execute_rule_phase(runtime: MechanicsExecutionPort, event, phase, parent, *,
         deferred = runtime.attribute_callbacks.claim(callback_authority, event, phase, parent)
     if runtime.attribute_runtime:
         runtime.attribute_runtime.stage(event, phase)
+    if phase == "post" and event["event"] == "hit":
+        for rid, selector in runtime.stack_clear_selectors.items():
+            if allowed_rule_ids is not None and rid not in allowed_rule_ids:
+                continue
+            instances = runtime.state[rid]["instances"]
+            if instances and runtime.filter(selector, event, rid):
+                for instance in instances:
+                    runtime.trace.append({"type": "layers_cleared", "rule_id": rid, "event_id": event["id"],
+                        "t": runtime.time/TICKS, "instance_id": instance["instance_id"],
+                        "layers_before": len(instance["expires"]), "layers_after": 0,
+                        "beneficiaries": list(instance["beneficiaries"])})
+                instances.clear()
     # Collect candidates from one pre-state; each rule owns disjoint state.
     candidates = sorted((r for r in runtime.rules.values() if (allowed_rule_ids is None or r["id"] in allowed_rule_ids)
                          and r["id"] not in deferred
@@ -191,6 +222,11 @@ def commit_rule_callback(runtime: MechanicsExecutionPort, rule, event, beneficia
 
 
 def rule_filter_decision(runtime: MechanicsExecutionPort, selector, event, rule_id, *, owner=None, selector_matches):
+    if mode := selector.get("vortex_mode"):
+        if not runtime.vortex_modes or not runtime.vortex_modes.matches(mode, runtime.time,
+                spawning=event.get("reaction_type") == "stellar_swirl_anemo"
+                and runtime.vortex_modes.sources[mode["source_id"]]["area_id"] == event.get("area_id")):
+            return "no_match"
     declarations = runtime.rules.get(rule_id, {}).get('resource_damage', ())
     if declarations and declarations[0]['action_id'] not in getattr(runtime, 'executed_source_actions', {}):
         return 'no_match'
@@ -199,6 +235,10 @@ def rule_filter_decision(runtime: MechanicsExecutionPort, selector, event, rule_
         event = {**event, 'resource_counters': {threshold['counter']: event.get('resource_rule_counts', {}).get(rule_id, 0)}}
     if selector.get("owner_presence") == "frontline" and (runtime.rules[rule_id]["owner"] if owner is None else owner) != runtime.frontline:
         return "no_match"
+    if "critical_outcome" in selector and "critical_outcome" not in event:
+        otherwise = {k: v for k, v in selector.items() if k != "critical_outcome"}
+        if selector_matches(otherwise, event):
+            return "unknown_critical_outcome"
     condition = selector.get("condition")
     if condition and event.get("conditions", {}).get(condition) is None:
         unconditional = {k: v for k, v in selector.items() if k != "condition"}
@@ -212,6 +252,13 @@ def filter_rule(runtime: MechanicsExecutionPort, selector, event, rule_id, *, ow
     decision = filter_decision(runtime, selector, event, rule_id, owner=owner)
     if decision_sink is not None:
         decision_sink(decision)
+    if decision == "unknown_critical_outcome":
+        issue = issue_factory("critical_outcome_required",
+            "这次命中会决定装备是否触发，请为该命中指定暴击或未暴击。",
+            rule_id, severity="pending", event_id=event["id"], cycle=event["origin"],
+            repair_field="hit_events[].critical_outcome", allowed=["critical", "noncritical"])
+        if issue not in runtime.issues:
+            runtime.issues.append(issue)
     if decision == "unknown_condition":
         condition = selector["condition"]
         issue = issue_factory("unknown_condition", "本次事件需要的条件尚未知，不能认证为触发或不触发。", rule_id,

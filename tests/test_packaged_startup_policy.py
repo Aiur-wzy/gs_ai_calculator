@@ -8,6 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
+from genshin_app.package_integrity import (
+    PackageIntegrityError,
+    verify_package_artifact,
+    verify_signed_package_startup,
+)
 from genshin_db import release_profile
 from scripts import build_dist
 from tests.test_database_startup_gate import (
@@ -133,6 +138,50 @@ def test_bytes_proof_rejects_equal_size_same_mtime_tampering(tmp_path):
     os.utime(database, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     with pytest.raises(ValueError, match="database_bytes_mismatch"):
         build_dist._database_artifact_bytes(database, original)
+
+
+def test_signed_startup_checks_exact_core_bytes_with_only_dsh_dependencies_deferred(tmp_path):
+    dependency = "_internal/agent-runtime/node_modules/plugin/index.js"
+    startup = "_internal/genshin_app/gui/web/index.html"
+    files = {dependency: b"node module", startup: b"actual shell"}
+    for name, data in files.items():
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    inventory = "".join(
+        f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(files.items())
+    ).encode()
+    manifest = tmp_path / "PACKAGE-FILES.sha256"
+    manifest.write_bytes(inventory)
+    signed_digest = hashlib.sha256(inventory).hexdigest()
+
+    assert verify_package_artifact(tmp_path)["files"] == 2
+    startup_receipt = verify_signed_package_startup(tmp_path, signed_digest)
+    assert startup_receipt["status"] == "startup_verified"
+    assert startup_receipt["files"] == 1
+    assert startup_receipt["deferred_dsh_dependency_files"] == 1
+
+    (tmp_path / dependency).unlink()
+    with pytest.raises(PackageIntegrityError, match="manifest_file_missing"):
+        verify_package_artifact(tmp_path)
+    renamed = tmp_path / "_internal/agent-runtime/node_modules"
+    renamed.rename(renamed.with_name("not-node_modules"))
+    with pytest.raises(PackageIntegrityError, match="manifest_file_missing"):
+        verify_signed_package_startup(tmp_path, signed_digest)
+    renamed.with_name("not-node_modules").rename(renamed)
+
+    changed = tmp_path / startup
+    stamp = changed.stat()
+    changed.write_bytes(b"fake   shell")
+    os.utime(changed, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    with pytest.raises(PackageIntegrityError, match="manifest_hash_mismatch"):
+        verify_signed_package_startup(tmp_path, signed_digest)
+
+    replacement = inventory.replace(hashlib.sha256(files[startup]).hexdigest().encode(),
+        hashlib.sha256(changed.read_bytes()).hexdigest().encode())
+    manifest.write_bytes(replacement)
+    with pytest.raises(PackageIntegrityError, match="release_pair_app_artifact_mismatch"):
+        verify_signed_package_startup(tmp_path, signed_digest)
 
 
 def test_real_exact_admission_still_refuses_valid_predecessor_without_touching_profile(tmp_path, monkeypatch):

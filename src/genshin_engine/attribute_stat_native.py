@@ -53,6 +53,8 @@ def effect_output(effect, *, kind):
         raise AttributeLedgerError('attribute_component_reference','手工收益的类型与真实zone/stat不一致')
     if zone=='em':
         return {'stat':'em','value_unit':'flat','application':{'kind':'flat'}}
+    if zone == 'base_stat_add':
+        return {'stat': 'atk', 'value_unit': 'flat', 'application': {'kind': 'base_increase'}}
     if zone in ('stat_add','stat_pct') and stat=='atk':
         return {'stat':'atk','value_unit':'ratio' if zone=='stat_pct' else 'flat',
                 'application':{'kind':'recipient_base_fraction' if zone=='stat_pct' else 'flat'}}

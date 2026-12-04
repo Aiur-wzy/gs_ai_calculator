@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import os
 import sqlite3
 import threading
 from contextlib import closing
@@ -19,8 +20,13 @@ from genshin_db.release_integrity import build_release_core
 from genshin_db.release_profile import (
     MANIFEST_CONTRACT,
     MANIFEST_SCHEMA_VERSION,
+    DatabaseReleaseError,
     create_release_pair_manifest,
     validate_database_release_manifest,
+)
+from genshin_db.release_qualification import (
+    load_database_install_qualification,
+    read_qualified_database_identity,
 )
 from genshin_db.semantic_store import ensure_schema as ensure_semantic_schema
 from genshin_db.semantic_store import semantic_datasets
@@ -870,3 +876,135 @@ def test_legacy_55_mib_database_without_semantics_can_upgrade(coordinator, tmp_p
             """SELECT validation_json FROM data_component
                WHERE component='mechanic_semantics' AND version_line='release'"""
         ).fetchone() is not None
+
+
+def _qualified_fixture(path, sequence):
+    upstream_commit = str(sequence) * 40
+    _fixture_database(
+        path, upstream_commit=upstream_commit,
+        annotation_prefix=f"release-{sequence}", semantic_marker="qualified",
+    )
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+        connection.executemany("INSERT INTO meta VALUES (?, ?)", (
+            ("upstream_commit:release", upstream_commit),
+            ("game_version:release", "7.0.0"),
+        ))
+    manifest = _manifest(
+        path, release_sequence=sequence, release_id=f"db-7.0.0-r{sequence}",
+    )
+    payload = migration.build_database_install_qualification(path, manifest)
+    return manifest, load_database_install_qualification(payload, manifest)
+
+
+def test_qualified_install_upgrade_and_rollback_keep_exact_sqlite_bytes(
+    coordinator, tmp_path, monkeypatch,
+):
+    first = tmp_path / "1.db"
+    second = tmp_path / "2.db"
+    data = tmp_path / "安装 data"
+    first_manifest, first_qualification = _qualified_fixture(first, 1)
+    second_manifest, second_qualification = _qualified_fixture(second, 2)
+
+    def reject_deep(*args, **kwargs):
+        raise AssertionError("qualified installation unexpectedly ran deep validation")
+
+    monkeypatch.setattr(migration, "_validate_database", reject_deep)
+    monkeypatch.setattr(migration, "_rollback_snapshot", reject_deep)
+    monkeypatch.setattr(migration, "_check_sqlite_integrity", reject_deep)
+    assert coordinator(data, first, first_manifest, qualification=first_qualification)[
+        "active_sha256"
+    ] == first_qualification.sha256
+    assert coordinator(data, first, first_manifest, qualification=first_qualification)[
+        "status"
+    ] == "already_current"
+
+    def damage_active(point):
+        if point == "after_replace":
+            _change_a_byte(data / "genshin.db")
+
+    with pytest.raises(migration.DatabaseMigrationError, match="qualified_bytes_mismatch"):
+        coordinator(
+            data, second, second_manifest, qualification=second_qualification,
+            current_qualification=first_qualification, fault_hook=damage_active,
+        )
+    live = data / "genshin.db"
+    assert live.read_bytes() == first.read_bytes()
+    assert coordinator(
+        data, second, second_manifest, qualification=second_qualification,
+        current_qualification=first_qualification,
+    )["active_sha256"] == second_qualification.sha256
+    assert live.read_bytes() == second.read_bytes()
+
+
+def _change_a_byte(path):
+    status = path.stat()
+    with path.open("r+b") as stream:
+        stream.seek(-1, os.SEEK_END)
+        old = stream.read(1)
+        stream.seek(-1, os.SEEK_END)
+        stream.write(bytes([old[0] ^ 1]))
+    os.utime(path, ns=(status.st_atime_ns, status.st_mtime_ns))
+
+
+def test_qualified_database_rejects_bad_document_and_files(coordinator, tmp_path, monkeypatch):
+    path = tmp_path / "database.db"
+    manifest, qualification = _qualified_fixture(path, 1)
+    wrong = {**qualification.payload(), "manifest_fingerprint": "a" * 64}
+    with pytest.raises(DatabaseReleaseError, match="qualification_mismatch"):
+        load_database_install_qualification(wrong, manifest)
+
+    sidecar = path.with_name(path.name + "-wal")
+    sidecar.touch()
+    with pytest.raises(DatabaseReleaseError, match="qualified_sidecar_present"):
+        read_qualified_database_identity(path, manifest, qualification)
+    sidecar.unlink()
+
+    original_lstat = Path.lstat
+
+    def other_link(self):
+        status = original_lstat(self)
+        if self != path:
+            return status
+        return SimpleNamespace(
+            st_mode=status.st_mode, st_file_attributes=getattr(status, "st_file_attributes", 0),
+            st_nlink=2,
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "lstat", other_link)
+        with pytest.raises(DatabaseReleaseError, match="qualified_path_unsafe"):
+            read_qualified_database_identity(path, manifest, qualification)
+
+    _change_a_byte(path)
+    with pytest.raises(DatabaseReleaseError, match="qualified_bytes_mismatch"):
+        read_qualified_database_identity(path, manifest, qualification)
+    data = tmp_path / "data"
+    with pytest.raises(migration.DatabaseMigrationError, match="qualified_bytes_mismatch"):
+        coordinator(data, path, manifest, qualification=qualification)
+    assert not (data / "genshin.db").exists()
+    assert not (data / migration.LIVE_RECEIPT_FILENAME).exists()
+
+
+def test_qualified_database_retries_accepted_cleanup_without_deep_validation(
+    coordinator, tmp_path, monkeypatch,
+):
+    path = tmp_path / "database.db"
+    manifest, qualification = _qualified_fixture(path, 1)
+    data = tmp_path / "data"
+
+    def reject_deep(*args, **kwargs):
+        raise AssertionError("qualified recovery unexpectedly ran deep validation")
+
+    def interrupt_cleanup(point):
+        if point == "after_commit":
+            raise RuntimeError("interrupted cleanup")
+
+    monkeypatch.setattr(migration, "_validate_database", reject_deep)
+    with pytest.raises(RuntimeError, match="interrupted cleanup"):
+        coordinator(
+            data, path, manifest, qualification=qualification, fault_hook=interrupt_cleanup,
+        )
+    result = coordinator(data, path, manifest, qualification=qualification)
+    assert result["recovered_cleanup"] is True
+    assert result["active_sha256"] == qualification.sha256

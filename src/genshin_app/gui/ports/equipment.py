@@ -214,6 +214,9 @@ class EquipmentGuiPort(GuiResponses):
         plan: dict,
         name: str = "",
         session_id: str | None = None,
+        *,
+        selected_path: str | None = None,
+        expected_file_sha: str | None = None,
     ) -> dict:
         from genshin_app.agent_chat.transport import TransportError
         from genshin_app.equipment.files import publish_files
@@ -228,7 +231,7 @@ class EquipmentGuiPort(GuiResponses):
                 raise TypeError("工作簿名称需要文本")
             safe = re.sub(r'[\\/:*?"<>|]+', "_", name).strip() or "方案"
             stamp = datetime.now(UTC).astimezone().strftime("%Y%m%d_%H%M%S_%f")
-            path = self.data_dir / "exports" / f"{safe}_活公式_{stamp}.xlsx"
+            path = Path(selected_path) if selected_path else self.data_dir / "exports" / f"{safe}_活公式_{stamp}.xlsx"
             with self._candidate_session_boundary(session_id, plan) as candidate_session:
                 calculated = run_plan_calc(
                     plan,
@@ -245,7 +248,7 @@ class EquipmentGuiPort(GuiResponses):
                         calculated,
                         candidate_session=candidate_session,
                     ),
-                )])
+                )], expected_shas={path: expected_file_sha} if selected_path else None)
             return self._ok({"path": str(path.resolve()), "support": formula_workbook_support(calculated),
                              "result_receipt": calculated["result_receipt"]})
         except PlanError as exc:
@@ -349,9 +352,21 @@ class EquipmentGuiPort(GuiResponses):
         from genshin_app.calculation_diagnostics import inspect_calculation_diagnostics
         from genshin_app.equipment.schema import PlanError
         try:
+            # JSON.parse/stringify can turn 1.0 into 1 and change a signed
+            # resource fingerprint. Resolve an explicit window-local reference
+            # to the original bytes' decoded data. Never repair a supplied copy
+            # or silently substitute the most recently viewed report.
+            if isinstance(value, dict) and "report_handle" in value:
+                if set(value) != {"report_handle"}:
+                    raise PlanError("请只传 report_handle，或单独提交原始诊断内容。", "invalid_diagnostic_input")
+                value = self.viewed_reports.lookup(value["report_handle"]).calculated
             return self._ok(inspect_calculation_diagnostics(value, request))
         except PlanError as exc:
             return {"code": 1, "message": str(exc), "reason": exc.reason, "details": exc.details}
+        except ValueError:
+            return {"code": 1, "reason": "invalid_diagnostic_input",
+                    "message": "未能核验这份诊断输入。请重新打开原计算包，单独传入窗口返回的 report_handle。"
+                               "重写数字格式可能改变校验结果。"}
 
     @ordinary_gui_output
     def export_viewed_report(self, handle, fmt, path, expected_file_sha=None):

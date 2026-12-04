@@ -38,7 +38,7 @@ ACCEPTED_LEGACY_UPDATE_INDEX_SHA256 = 'e29d7b4557e5a92634681a8b2f384ed005eb60500
 # in-repository pair merely because its sequence and database happen to look
 # compatible.  Advance this pin only after accepting a new portable candidate.
 ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = '8ca8ecce2737422cadcc5f3994ed969ed1cb0b9a4c08fb370988ef36e958638c'
-DATABASE_PAIR_POLICY = 'exact'
+DATABASE_PAIR_POLICY = "current_only"
 DATABASE_RELEASE_ID = "db-7.2.54-r1"
 DATABASE_RELEASE_SEQUENCE = 10
 DATABASE_RELEASE_CHANNEL = "stable"
@@ -60,7 +60,7 @@ NATIVE_AGENT_RUNTIME_GENERATION = "dsh_client_shell"
 # pins belong to historical release evidence, not executable fallback paths.
 # Set after the final runtime + frontend cohort has been reviewed together.
 NATIVE_AGENT_DSH_SHELL_MANIFEST_SHA256 = (
-    "7bf46cb68db0d6940682b92748c54bad8caf7f71b43189fb90466eba518c51c6"
+    "f50fcecd3696ac100032e12c10870b3c0771f4338b28fe8e49460beb4ed10a47"
 )
 NATIVE_AGENT_NODE_VERSION = "24.19.0"
 NATIVE_AGENT_NODE_BINARY_SHA256 = (

@@ -21,7 +21,6 @@ from genshin_app.gui.ports.database import DatabaseGuiPort
 from genshin_app.gui.ports.document import DocumentGuiPort
 from genshin_app.gui.ports.equipment import EquipmentGuiPort
 from genshin_app.gui.ports.release import ReleaseGuiPort
-from genshin_app.presentation import display_contract
 
 
 def _release_native_runtime_environment() -> dict[str, str]:
@@ -537,30 +536,7 @@ class GuiApi(DshShellApi):
         return self._release_port.check_update()
 
     def get_enums(self) -> dict:
-        """编辑器下拉枚举，唯一源 = 引擎 constants（防前后端漂移）。"""
-        from genshin_db.validation import TARGET_TYPES
-        from genshin_engine import constants
-        from genshin_engine.registry import get_registry
-
-        return self._ok({
-            "damage_systems": list(constants.DAMAGE_SYSTEMS),
-            "buff_zones": list(constants.BUFF_ZONES),
-            "additive_zones": list(constants.ADDITIVE_ZONES),
-            "multiplicative_zones": list(constants.MULTIPLICATIVE_ZONES),
-            "enemy_zones": list(constants.ENEMY_ZONES),
-            "buff_scopes": list(constants.BUFF_SCOPES),
-            "reaction_types": {
-                "classic": ["amplify", *constants.AGGRAVATE_FACTOR.keys()],
-                "transformative": list(constants.TRANSFORMATIVE_FACTOR.keys()),
-                "lunar": list(constants.LUNAR_FACTOR.keys()),
-                "stellar": [*constants.STELLAR_FACTOR.keys(), "stellar_superconduct"],
-            },
-            "elements": list(constants.ELEMENTS),
-            "scaling_stats": list(constants.SCALING_STATS),
-            "engine_v2": get_registry(),
-            "annotation_target_types": list(TARGET_TYPES),
-            "display": display_contract(),
-        })
+        return self._document_port.get_enums()
 
     def get_display_catalog(self, version_line: str='release') -> dict:
         return self._database_port.get_display_catalog(version_line)

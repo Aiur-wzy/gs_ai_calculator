@@ -44,6 +44,15 @@ def prepare_mechanics(plan, applicable, template, source_fingerprint, missing, *
                 "edit_mechanics", consumer="mechanics.execution_graph", repair_hint=hint,
             )
         return None, [], [], []
+    for event in model.get("elemental_state_events", []):
+        if event.get("kind") == "bloom_core_bounty_open":
+            actor = event["character"]
+            bound = plan.get("equipment_inputs", {}).get(actor, {}).get("character_ref", {}).get("db_character_id")
+            if bound is not None and bound != event["source_character_id"]:
+                task_missing("core_bounty_character_mismatch", "mechanics_model.elemental_state_events." + event["id"],
+                    "丰穰之核绑定的舞步来自另一名角色。请关联妮露完成第三段舞步的动作。", "edit_mechanics",
+                    consumer="elemental_model.bloom_core", repair_hint="核对来源角色和对应动作。",
+                    diagnostics={"character": actor, "expected": event["source_character_id"], "actual": bound})
     if "special_reaction_model" in model:
         from genshin_engine.special_reaction_capabilities import (
             project_special_reaction_party_capabilities_detailed,

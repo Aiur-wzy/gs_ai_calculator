@@ -113,16 +113,22 @@ def admit_effect_and_resource_bindings(run: MechanicsExecutionContext, services:
             replacements.add(eid)
     for rule in run.request.mechanics_model["rules"]:
         for resource in rule.get("resources", []):
+            if resource["kind"] == "cooldown_restore" and not any(
+                    ability["character"] == resource["character"] and (ability.get("cooldown") or {}).get("group") == resource["group"]
+                    for ability in run.rotation["abilities"]):
+                run.output["issues"].append(services.issue("reference", "恢复次数引用的角色或技能冷却组不存在。", rule["id"]))
             owners = [o for o in ownership if o["rule_id"] == rule["id"] and o["source_part"] == resource["source_part"]]
             if not owners:
                 run.output["issues"].append(services.issue("resource_ownership", "生成资源必须显式声明唯一执行者及接管的旧事件（可为空）。", rule["id"]))
             for owner in owners:
-                kind = "energy_spawn" if resource["kind"] == "particles" else "energy_direct"
+                kind = {"particles": "energy_spawn", "energy_direct": "energy_direct", "cooldown_restore": "cooldown_change"}[resource["kind"]]
                 expected_identity = {'source_id': rule['source_id'], 'source_part': resource['source_part']}
                 admitted_sources = {r['source_id'] for r in resource_rules.values()} | {s['source_id'] for s in run.fixed_sources}
                 collisions = []
                 for e in original_events.values():
                     if e['type'] != kind or e['id'] in replacements:
+                        continue
+                    if kind == "cooldown_change" and (e["character"], e["group"]) != (resource["character"], resource["group"]):
                         continue
                     identity = e.get('resource_identity')
                     if identity is not None and identity['source_id'] not in admitted_sources:
@@ -133,6 +139,13 @@ def admit_effect_and_resource_bindings(run: MechanicsExecutionContext, services:
                 if collisions:
                     run.output["issues"].append(services.issue("duplicate_delivery", "同一动作仍有未接管的同类手工资源；来源部件未证明独立，不能重复入账。", rule["id"], event_ids=collisions))
     for event in original_events.values():
+        identity = event.get("resource_identity")
+        if (event["type"] == "cooldown_change" and identity and event["id"] not in replacements
+                and not any(r["source_id"] == identity["source_id"] for r in resource_rules.values())
+                and not any(s["source_id"] == identity["source_id"] for s in run.fixed_sources)):
+            run.output["issues"].append(services.issue("resource_trigger_unbound",
+                "这笔恢复声明了来源，但方案没有该来源。请把祭礼绑定到合格命中并接管此事件；独立恢复可说明自己的依据。",
+                event["id"], severity="pending", resource_identity=identity))
         if event["type"] == "energy_credit" and event["spawn_id"] in replacements:
             replacements.add(event["id"])
     run.rotation["events"] = [e for e in run.rotation["events"] if e["id"] not in replacements]

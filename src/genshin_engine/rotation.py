@@ -1088,6 +1088,23 @@ def _simulate(model, data, expanded, windows, finite_until, ctx, observer=None, 
                     failure = ("action", "not_frontline", "施放角色不在前台。")
                 elif time < busy_end and (action_type != "action.switch" or time < cancel_at):
                     failure = ("action", "action_overlap", "动作占用冲突或尚不能切出。")
+                health = getattr(observer, "health_runtime", None)
+                if not failure and (condition_id := ability.get("health_condition")):
+                    conditions = health.conditions() if health else {}
+                    if condition_id not in conditions:
+                        failure = ("pending", "action_health_unverified", "本动作需要核对生命或契值。请声明对应条件并使用完整方案重放。")
+                    elif not conditions[condition_id]:
+                        policy = next(item for item in health.declaration["conditions"] if item["id"] == condition_id)
+                        actual = health.quantity(policy["character"], policy["quantity"])
+                        row["health_condition"] = {"id": condition_id, "actual": actual, "operator": policy["operator"],
+                                                   "threshold": policy["threshold"], "qualified": False}
+                        failure = ("action", "action_health_condition_unmet", f"当前{policy['quantity']}为{actual}，不满足所选招式的条件。")
+                    else:
+                        row["health_condition"] = {"id": condition_id, "qualified": True}
+                if not failure and health and health.declaration.get("knockout_mode") == "track":
+                    required_alive = payload.get("switch_to", cid) if action_type == "action.switch" else cid
+                    if health.states.get(required_alive, {}).get("current_hp") == 0:
+                        failure = ("action", "actor_downed", "本次动作需要的角色已经倒下。请先复苏该角色或换用存活队友。")
                 # 新机制路径必须在发出动作触发前检查施放门槛；旧检查语义不变。
                 if not failure and (observer is not None or automatic_action or capacity_action
                                     or admission_action) and ability.get("energy"):
@@ -1144,7 +1161,7 @@ def _simulate(model, data, expanded, windows, finite_until, ctx, observer=None, 
                                           if cooldown["recovery"] == "sequential"
                                           and queue and prior_tail > start else None)
                         ready = (max([start, *queue]) if cooldown["recovery"] == "sequential" else start) + duration
-                        if automatic_action or capacity_action or admission_action:
+                        if automatic_action or capacity_action or admission_action or ability.get("pool_cost"):
                             deferred_cooldown = (ready, group, prior_tail, prior_entry_id, start, duration)
                         else:
                             entry_id = append_queue(group, ready, ev["run_id"])
@@ -1195,6 +1212,23 @@ def _simulate(model, data, expanded, windows, finite_until, ctx, observer=None, 
                     except admission_audit.AuditLimit as exc:
                         budget_issue = exc.issue
                         failure = ("pending", exc.issue["code"], exc.issue["message"])
+                if not failure and (pool_cost := ability.get("pool_cost")):
+                    pools = getattr(observer, "shared_pools", None)
+                    if pools is None:
+                        failure = ("pending", "action_pool_unverified", "此次施放需要专属资源。请在含 shared_pools 的完整方案中重放。")
+                    else:
+                        from genshin_engine.shared_pools import SharedPoolError
+                        try:
+                            spend = pools.ledger.spend_for_action(pool_cost, actor=cid, event_id=ev["id"],
+                                                                 run_id=ev["run_id"], t_us=time)
+                        except SharedPoolError as exc:
+                            budget_issue = exc.issue
+                            failure = ("pending", exc.issue["code"], exc.issue["message"])
+                        else:
+                            row["action_pool_spend"] = spend
+                            if not spend["qualified"]:
+                                failure = ("action", "insufficient_action_pool",
+                                    f"{ev['id']} 需要 {spend['required']} 点 {pool_cost['pool_id']}，施放前只有 {spend['before']}。")
                 if not failure:
                     if deferred_cooldown is not None:
                         ready, group, prior_tail, prior_entry_id, start, duration = deferred_cooldown
@@ -1445,6 +1479,9 @@ def _simulate(model, data, expanded, windows, finite_until, ctx, observer=None, 
             elif kind == "cooldown_change":
                 group = _key(payload["character"], payload["group"])
                 operation = payload["operation"]
+                row["trigger_verification"] = "executed_parent" if payload.get("resource_cause") else "declared_external"
+                if not payload.get("resource_cause"):
+                    row["trigger_note"] = "此条按显式来源恢复次数。若依赖装备命中，请用 hit/post 规则绑定真实命中后恢复。"
                 active_entry = active_action.get("cooldown_entry") if active_action else None
                 if operation == "reset":
                     queues[group] = []
@@ -1457,6 +1494,7 @@ def _simulate(model, data, expanded, windows, finite_until, ctx, observer=None, 
                     restored_ids = {identity["entry_id"]
                                     for identity in queue_entry_ids[group][:restored_count]}
                     removed = queues[group][:restored_count]
+                    row["charges_restored"] = len(removed)
                     # Rebase the remaining sequential spans; do not replace
                     # them with a guessed shared duration. Parallel timers
                     # are independent and retain their original deadlines.

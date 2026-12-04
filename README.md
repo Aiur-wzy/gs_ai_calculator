@@ -2,9 +2,13 @@
 
 > **[官方下载页](https://aiur-wzy.github.io/gs_ai_calculator/)**
 >
-> 下载 Windows 小安装器或完整离线安装包。
+> [Windows 独立程序](https://aiur-wzy.github.io/gs_ai_calculator/) · [DSH 工作台插件](https://aiur-wzy.github.io/gs_ai_calculator/dsh/)
 
 原神拉表是 Windows 上的队伍排轴、能量与伤害计算工具。Agent 查询资料并整理计算输入，引擎执行计算；GUI 用于查看动作、Buff 和伤害时间轴，人工审核和寻找问题。
+
+## 在 DeepSeek Harness 中使用
+
+**[下载 DSH 插件 0.1.0](https://aiur-wzy.github.io/gs_ai_calculator/dsh/)**。在 DeepSeek Harness 里编辑排轴、看三轴与报告、审核助手改动，并管理计算引擎和数据库。首发在 Windows x64 的 DSH 0.2.2-rc.5 上验收。安装、离线使用与升级步骤见[插件说明](plugins/dsh-genshin/README.md)。游戏资料的来源和使用范围见[数据声明](docs/data-notice.md)。
 
 ## 方案共享库
 

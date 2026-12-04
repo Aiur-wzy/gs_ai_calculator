@@ -65,6 +65,27 @@ def test_unsupported_source_is_pending(benefit_db, kwargs):
     assert query(benefit_db, **kwargs).public_projection["status"] == "pending"
 
 
+def test_optional_parameters_help_only_when_available(benefit_db):
+    import sqlite3
+    from contextlib import closing
+
+    def query_level():
+        return query(benefit_db, constellation=1).public_projection
+
+    original = query_level()
+    assert original["status"] == "pending" and not original.get("selected_parameters")
+    with closing(sqlite3.connect(benefit_db)) as conn, conn:
+        conn.execute("CREATE TABLE skill_param(version_line, proud_skill_group_id, level, param_list, param_desc)")
+        # The selected group is taken from the source fixture, not a release default.
+        group = next(row["raw"]["proudSkillGroupId"] for row in recipe()["fixture_records"]
+                     if row["source_path"].endswith("/AvatarSkillExcelConfigData.json"))
+        conn.execute("INSERT INTO skill_param VALUES ('release', ?, 10, '[1,2]', '[]')", (group,))
+    enriched = query_level()
+    assert enriched["status"] == "pending"
+    assert enriched["selected_parameters"]["selected_value"] == 2
+    assert enriched["selected_parameters"]["binding_state"] == "explicit_rule_required"
+
+
 def test_invalid_request_before_db(tmp_path):
     with pytest.raises(ValueError):
         query(tmp_path / "missing.db", character_id=True)

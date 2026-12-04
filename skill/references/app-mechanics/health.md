@@ -13,7 +13,13 @@
 
 `health_change` 可以触发既有增益／资源规则；条件表可按生命比例、生命之契或累计量设置阈值。`kind=health` 表达式可以读取 owner、recipient 或 team 的当前生命、生命比例、实际累计回血／耗血／变化比例等，并用 current、trigger、event 指定取样时点。team 是已登记生命模型角色的合计；要表示全队，必须登记全队。event 只使用本次动作所属轮次的真实取样，缺失时不会借用上一轮。
 
-最大生命变化按显式 preserve_fraction／preserve_amount 同步；该同步不计为治疗或耗血。当前生命反过来影响最大生命时，需要 trigger 或 event 取样切断反馈，不能要求引擎无限迭代自我增幅。此接口不模拟死亡后的复苏、敌方 AI、护盾碰撞或随机受击。
+最大生命变化按所选 preserve_fraction／preserve_amount 同步。当前生命反过来影响最大生命时，选择 trigger 或 event 取样并说明时点。治疗头、突破治疗加成取施治者面板，受治疗加成取受益者面板。已结算的治疗量可填写最终 `healing_multiplier`。需要按契值和攻击计算时，在 `amount` 中使用明确的基数和 `additional_terms`。可用 `external_heal_to_bond` 按比例将他人的治疗转契。
+
+只有前一次确实溢出才发出的治疗，给后续生命事件填 `after.event_id` 和 `after.outcome=overheal`。两笔使用同一轮次范围，按实际时间或同刻的 `order` 排先后。可选的 `cooldown_group` 和 `cooldown_seconds` 记在来源实际满足条件的时点；同一笔来源可治疗多人。无溢出、冷却未到或前一次未执行时，查看 `health_followup_skipped` 的原因。要以回血、扣血或清契为条件时，分别选 `hp_gained`、`hp_lost` 或 `bond_cleared`。
+
+逐影等监听生命实际升降的效果填 `health_outcome=hp_changed`。只关心实际回血、清契或溢出时分别用 `hp_gained`、`bond_cleared`、`overheal`。在生命账中同时看施治者、受益者、前后生命及各项实际数值。指定招式有生命或契值门槛时，在能力上引用 `health_condition`，用带生命账的完整排轴验证。
+
+题目涉及倒下和复苏时选择 `health_model.knockout_mode=track`，把 `revive` 事件分别绑到实际施放动作、队友和同一冷却组。普通治疗只恢复存活的角色。由题面给出敌方命中、护盾击破等场景事实及来源。
 
 生命归零后，死亡、离场及召唤物后继行为属于尚未实现的范围，计算保留失败前记录并报告待补能力，不会把角色当作仍然存活继续计算。累计量按角色保存；`reset_counters` 同时重置该角色的所有生命累计量。多个不同窗口的机制需要分别设计取样，不要让一个窗口的重置冒充另一个窗口的统计。
 

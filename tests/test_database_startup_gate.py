@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import sqlite3
 from types import SimpleNamespace
 
 import pytest
@@ -258,7 +259,9 @@ def test_exact_pair_seeds_reviewed_local_sidecars_and_reuses_them(
     assert first["can_start"] is True
     assert first["state"] == "current_pair_ready"
     assert first["initialized_sidecars"] is True
-    assert stages == ["control_files", "database_integrity", "ready"]
+    assert stages == ["control_files", "app_integrity", "database_integrity", "ready"]
+    assert first["app_integrity_scope"] == "full_or_source"
+    assert first["startup_timings_seconds"]["total"] >= first["startup_timings_seconds"]["database_admission"]
     assert (data_dir / bootstrap.LIVE_MANIFEST_FILENAME).is_file()
     assert (data_dir / profile.LIVE_RECEIPT_FILENAME).is_file()
     assert (data_dir / bootstrap.LIVE_PAIR_MANIFEST_FILENAME).is_file()
@@ -598,6 +601,104 @@ def test_exact_rejects_changed_app_file_before_database_read(tmp_path, monkeypat
             **_exact_startup_kwargs(resources),
         )
     assert failure.value.reason == "supply_chain_package_manifest_hash_mismatch"
+
+
+@pytest.mark.parametrize(
+    "source", ["legacy", "index", "app_member", "other_db_member", "invalid_app_member"],
+)
+def test_signed_pair_startup_uses_exact_qualified_identity_or_legacy_inspection(
+    tmp_path, monkeypatch, source,
+):
+    from genshin_app import release_pair_update
+    from genshin_db.release_qualification import (
+        QUALIFICATION_CONTRACT,
+        DatabaseInstallQualification,
+    )
+
+    directory = tmp_path / "profile"
+    directory.mkdir()
+    database = directory / "genshin.db"
+    identity = _identity()
+    with sqlite3.connect(database) as connection:
+        connection.executescript(
+            "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);"
+            "CREATE TABLE character (id INTEGER, version_line TEXT);"
+            "INSERT INTO character VALUES (1, 'release');"
+        )
+        connection.executemany("INSERT INTO meta VALUES (?, ?)", [
+            ("upstream_commit:release", identity["upstream_commit"]),
+            ("game_version:release", identity["game_version"]),
+        ])
+    connection.close()
+    identity.update(sha256=hashlib.sha256(database.read_bytes()).hexdigest(),
+                    size_bytes=database.stat().st_size)
+
+    resources = tmp_path / "resources"
+    manifest, pair = _artifacts(resources, identity, policy="exact")
+    (resources / "bundled" / profile.MANIFEST_FILENAME).unlink()
+    (resources / "bundled" / profile.PAIR_MANIFEST_FILENAME).unlink()
+    document = {"database_manifest": manifest}
+    qualified = source in {"index", "app_member"}
+    payload = DatabaseInstallQualification(
+        QUALIFICATION_CONTRACT, manifest["database_release_id"],
+        profile.manifest_fingerprint(manifest), identity["sha256"],
+        identity["size_bytes"], identity["release_core"]["root_sha256"],
+        identity["meta_fingerprint"], identity["mutable_layer_fingerprint"],
+        identity["manual_content_fingerprint"],
+    ).payload()
+    if source == "index":
+        document["database_qualification"] = payload
+    if source.endswith("_member"):
+        if source == "other_db_member":
+            payload["database_release_id"] = "db-another"
+        elif source == "invalid_app_member":
+            payload["meta_fingerprint"] = "f" * 64
+        package = resources / "package"
+        filename = bootstrap.PACKAGED_DATABASE_QUALIFICATION_FILENAME
+        member = json.dumps(payload).encode()
+        (package / filename).write_bytes(member)
+        inventory = _APP_ARTIFACT_MANIFEST + f"{hashlib.sha256(member).hexdigest()}  {filename}\n".encode()
+        (package / "PACKAGE-FILES.sha256").write_bytes(inventory)
+        pair = profile.create_release_pair_manifest(
+            manifest, release_pair_id=RELEASE_PAIR_ID, pair_sequence=1,
+            pair_policy="exact", app_release_id=APP_RELEASE_ID, app_version=APP_VERSION,
+            app_artifact_manifest_sha256=hashlib.sha256(inventory).hexdigest(),
+        )
+
+    _seed_live_profile(directory, identity, manifest, pair)
+    (directory / release_pair_update.LIVE_PAIR_PROOF_FILENAME).touch()
+
+    def trusted_envelope(data_dir, live_pair, live_manifest):
+        assert (data_dir, live_pair, live_manifest) == (directory, pair, manifest)
+        return document
+
+    def legacy_inspection(path):
+        assert not qualified and path == database
+        return identity
+
+    monkeypatch.setattr(release_pair_update, "read_live_product_proof", trusted_envelope)
+    monkeypatch.setattr(profile, "read_database_identity", legacy_inspection)
+    if source == "invalid_app_member":
+        with pytest.raises(
+            bootstrap.DatabaseStartupError, match="database_install_qualification_mismatch",
+        ):
+            bootstrap.prepare_database_startup(directory, **_exact_startup_kwargs(resources))
+        return
+    gate = bootstrap.prepare_database_startup(directory, **_exact_startup_kwargs(resources))
+    assert gate["can_start"] is True
+    assert gate["app_integrity_scope"] == "startup_members"
+    assert (gate["database_integrity_scope"] == "signed_exact_bytes") == qualified
+    if qualified:
+        with database.open("r+b") as stream:
+            stream.seek(-1, 2)
+            original = stream.read(1)
+            stream.seek(-1, 2)
+            stream.write(bytes([original[0] ^ 1]))
+        with pytest.raises(
+            bootstrap.DatabaseStartupError, match="database_live_signed_artifact_mismatch",
+        ) as failure:
+            bootstrap.prepare_database_startup(directory, **_exact_startup_kwargs(resources))
+        assert failure.value.details["reasons"] == ["database_install_qualified_bytes_mismatch"]
 
 
 def test_exact_rejects_self_consistent_locally_rebuilt_live_pair(

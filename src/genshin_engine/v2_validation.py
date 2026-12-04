@@ -100,7 +100,8 @@ def check_v2(t: dict, errors: list[str]) -> None:
         stats = char.get("stats")
         if isinstance(stats, dict):
             _keys(stats, {"atk", "hp", "def", "em", "crit_rate", "crit_dmg", "energy_recharge",
-                          "dmg_bonus", "base_atk", "base_hp", "base_def"}, f"{path}.stats", errors)
+                          "dmg_bonus", "base_atk", "base_hp", "base_def", "healing_bonus",
+                          "incoming_healing_bonus", "static_atk_percent"}, f"{path}.stats", errors)
     for i, switch in _objects(t.get("switches")):
         _keys(switch, {"t", "character", "extensions"}, f"switches[{i}]", errors)
 

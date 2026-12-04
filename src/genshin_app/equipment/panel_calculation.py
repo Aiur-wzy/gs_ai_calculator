@@ -20,6 +20,8 @@ PROP_MAP = {
     "FIGHT_PROP_DEFENSE": ("def", "flat"), "FIGHT_PROP_DEFENSE_PERCENT": ("def", "percent"),
     "FIGHT_PROP_CRITICAL": ("crit_rate", "flat"), "FIGHT_PROP_CRITICAL_HURT": ("crit_dmg", "flat"),
     "FIGHT_PROP_ELEMENT_MASTERY": ("em", "flat"), "FIGHT_PROP_CHARGE_EFFICIENCY": ("energy_recharge", "flat"),
+    "FIGHT_PROP_HEAL_ADD": ("healing_bonus", "flat"),
+    "FIGHT_PROP_HEALED_ADD": ("incoming_healing_bonus", "flat"),
     "FIGHT_PROP_ADD_HURT": ("dmg_bonus:all", "flat"),
     **{f"FIGHT_PROP_{source}_ADD_HURT": (f"dmg_bonus:{element}", "flat") for source, element in (
         ("PHYSICAL", "physical"), ("FIRE", "pyro"), ("WATER", "hydro"), ("ELEC", "electro"),
@@ -61,6 +63,9 @@ def build_character_basis(meta, detail, cid, level, line):
 
 def calculate_static_panel(base, contributions, *, allow_unknown=False):
     out = {s: base[s] for s in STATS}
+    for stat in ("healing_bonus", "incoming_healing_bonus"):
+        if stat in base:
+            out[stat] = base[stat]
     out["dmg_bonus"] = copy.deepcopy(base["dmg_bonus"])
     for stat in ("atk", "hp", "def"):
         unknown = base[stat] is None or any(c["value"] is None for c in contributions if c["stat"] == stat)
@@ -78,8 +83,9 @@ def calculate_static_panel(base, contributions, *, allow_unknown=False):
             out["dmg_bonus"][element] = (None if allow_unknown and (previous is None or c["value"] is None)
                                          else previous + c["value"])
         elif stat not in ("atk", "hp", "def"):
-            out[stat] = (None if allow_unknown and (out[stat] is None or c["value"] is None)
-                         else out[stat] + c["value"])
+            previous = out.get(stat, 0)
+            out[stat] = (None if allow_unknown and (previous is None or c["value"] is None)
+                         else previous + c["value"])
     out.update({f"base_{s}": base[s] for s in ("atk", "hp", "def")})
     if any(not math.isfinite(v) for v in [*out.values(), *out["dmg_bonus"].values()]
            if isinstance(v, (float, int))):

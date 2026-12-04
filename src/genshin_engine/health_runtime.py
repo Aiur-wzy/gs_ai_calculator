@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import math
 import operator
+from collections import defaultdict
 
 from genshin_engine.attribute_ledger import AttributeLedgerError
 
@@ -16,6 +17,13 @@ def health_signature(states):
             for cid,state in states.items()}
 
 
+def health_outcome_matches(outcome, receipt):
+    delta = receipt.get("actual_hp_delta", 0)
+    return {"hp_changed": delta != 0, "hp_gained": delta > 0, "hp_lost": delta < 0,
+            "bond_cleared": receipt.get("bond_absorbed", 0) > 0,
+            "overheal": receipt.get("overheal", 0) > 0}[outcome]
+
+
 def finite(value, label, *, positive=False):
     if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or positive and value == 0:
         raise AttributeLedgerError("health_value_invalid", f"{label}必须为有限{'正' if positive else '非负'}数", label)
@@ -26,6 +34,13 @@ class HealthRuntime:
     def __init__(self, declaration, template):
         self.declaration = copy.deepcopy(declaration)
         self.states, self.trace = {}, []
+        self.revival_cooldowns = {}
+        self.followups = defaultdict(list)
+        self.followup_evidence = {}
+        self.followup_cooldowns = {}
+        for row in declaration["events"]:
+            if cause := row.get("after"):
+                self.followups[cause["event_id"]].append(row)
         chars = {c['id']: c for c in template['characters']}
         for row in declaration['characters']:
             cid = row['id']
@@ -39,8 +54,38 @@ class HealthRuntime:
     def snapshot(self):
         return copy.deepcopy(self.states)
 
-    def boundary(self):
-        return health_signature(self.states)
+    def record_followups(self, parent, receipt, time):
+        for row in self.followups.get(parent["id"], ()):
+            cause = row["after"]
+            matches = health_outcome_matches(cause["outcome"], receipt)
+            reason = "matched" if matches else "condition_not_met"
+            if matches and "cooldown_group" in cause:
+                key = (row.get("source_character",row["character"]), cause["cooldown_group"])
+                ready, original = self.followup_cooldowns.get(key, (0, None))
+                # A single trigger may heal several teammates under the same clock.
+                if time < ready and original != parent["run_id"]:
+                    reason = "cooldown"
+                else:
+                    self.followup_cooldowns[key] = (time + round(cause["cooldown_seconds"]*1_000_000), parent["run_id"])
+            self.followup_evidence[(parent["origin"],row["id"])] = {
+                "parent_event_id": parent["id"], "parent_run_id": parent["run_id"],
+                "outcome": cause["outcome"], "source_time_tick":time, "reason":reason}
+
+    def boundary(self, time=0):
+        state = health_signature(self.states)
+        active = [(key, clock) for key, clock in sorted(self.revival_cooldowns.items()) if clock[0] > time]
+        pending = sorted((rid, value["parent_event_id"], time-value["source_time_tick"]) for
+                         (_,rid),value in self.followup_evidence.items() if value["reason"]=="matched")
+        cooldowns = sorted((actor, group, ready-time) for (actor,group),(ready,_) in self.followup_cooldowns.items() if ready>time)
+        if active or pending or cooldowns:
+            state = {"characters": state, "revival_cooldowns": [
+                {"source": key[0], "group": key[1], "remaining_ticks": clock[0] - time}
+                for key, clock in active]}
+            if pending:
+                state["pending_followups"] = pending
+            if cooldowns:
+                state["followup_cooldowns"] = cooldowns
+        return state
 
     def sync_maximum(self, cid, maximum, *, event_id, time):
         maximum = finite(maximum, f'{cid}.max_hp', positive=True)
@@ -82,8 +127,38 @@ class HealthRuntime:
         before = self.states[cid]
         state = copy.deepcopy(before)
         absorbed, overflow = 0.0, 0.0
-        if operation == 'heal':
-            if before['current_hp'] > 0:
+        details = {}
+        if operation == 'revive':
+            actor, config = event['source_character'], event['revival']
+            key = (actor, config['group'])
+            cast = (event.get('origin', 0), event['action_id'])
+            ready, previous, recipients = self.revival_cooldowns.get(key, (0, None, ()))
+            if self.states[actor]['current_hp'] <= 0:
+                reason = 'source_downed'
+            elif state['current_hp'] > 0:
+                reason = 'already_alive'
+            elif previous == cast and cid in recipients:
+                reason = 'already_revived_this_cast'
+            elif previous != cast and time < ready:
+                reason = 'revival_cooldown'
+            else:
+                reason = 'revived'
+                state['current_hp'] = min(amount, state['max_hp'])
+                if state['current_hp'] <= 0:
+                    raise AttributeLedgerError('revival_amount', '复苏需要正的恢复量', event_id)
+                from genshin_engine.mechanics_validation import _tick
+                if previous != cast:
+                    ready = time + _tick(config['cooldown_seconds'])
+                    recipients = ()
+                self.revival_cooldowns[key] = (ready, cast, (*recipients, cid))
+            details = {'revival_status': reason, 'source_character': actor, 'next_ready_at': ready / 1_000_000}
+        elif operation == 'heal':
+            if (before['current_hp'] > 0 and 'external_heal_to_bond' in event
+                    and event.get('source_character', cid) != cid):
+                converted = amount * event['external_heal_to_bond']
+                state['bond'] += converted
+                details = {'converted_healing_to_bond': converted}
+            elif before['current_hp'] > 0:
                 if not event.get('bypass_bond', False):
                     absorbed = min(state['bond'], amount)
                     state['bond'] -= absorbed
@@ -112,7 +187,7 @@ class HealthRuntime:
         state['hp_lost'] += max(0, -delta)
         state['hp_change_fraction'] += abs(delta)/before['max_hp']
         return self._commit(cid, state, operation, event_id, time, source=event['source'],
-                            requested_amount=amount, actual_hp_delta=delta, bond_absorbed=absorbed, overheal=overflow)
+                            requested_amount=amount, actual_hp_delta=delta, bond_absorbed=absorbed, overheal=overflow, **details)
 
     def _commit(self, cid, state, operation, event_id, time, **details):
         for key, value in state.items():

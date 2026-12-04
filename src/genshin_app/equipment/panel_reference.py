@@ -10,12 +10,12 @@ from genshin_db.validation import version_line as validate_line
 from .files import fingerprint
 from .panel_calculation import PROP_MAP, build_character_basis, calculate_static_panel
 from .roll_feasibility import aggregate_roll_feasibility
-from .schema import ELEMENTS, STATS, PlanError, _check, _json_guard
+from .schema import ELEMENTS, HEALING_STATS, STATS, PlanError, _check, _json_guard
 
 CONTRACT = "genshin-aggregate-panel-reference-v1"
 _NUMBER = {"type": "number", "minimum": 0}
 _PROP = {"type": "string", "enum": sorted(k for k in PROP_MAP if k != "FIGHT_PROP_BASE_ATTACK")}
-_STAT = {"type": "string", "enum": [*STATS, *("dmg_bonus:" + e for e in ELEMENTS)]}
+_STAT = {"type": "string", "enum": [*STATS, *HEALING_STATS, *("dmg_bonus:" + e for e in ELEMENTS)]}
 _COMPARISON_VALUE = {"anyOf": [{"type": "number"}, {"type": "null"}]}
 
 
@@ -42,7 +42,7 @@ REQUEST_SCHEMA = _object({
         "operation": {"enum": ["flat", "percent"]}, "value": {"anyOf": [{"type": "number"}, {"type": "null"}]},
         "source": {"type": "string", "minLength": 1, "maxLength": 4096}}, ("contribution_id", "stat", "operation", "value", "source"))},
     "current_panel": _object({
-        **{stat: _COMPARISON_VALUE for stat in (*STATS, "base_atk", "base_hp", "base_def")},
+        **{stat: _COMPARISON_VALUE for stat in (*STATS, *HEALING_STATS, "base_atk", "base_hp", "base_def")},
         "dmg_bonus": _object({element: _COMPARISON_VALUE for element in ELEMENTS}),
     }),
     "budget": _object({"total": _NUMBER, "crit_total": _NUMBER}),

@@ -1,0 +1,3 @@
+- insert:
+    - id: genshin-calculator
+      name: '@genshin-calc/dsh-genshin'

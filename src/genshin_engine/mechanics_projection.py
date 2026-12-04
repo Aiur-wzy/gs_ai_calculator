@@ -78,6 +78,10 @@ def project_mechanics_inputs(template, rotation, mechanics, issues):
         return t, model, []
     actions = {a["id"]: a for a in model["actions"]}
     abilities = {a["id"]: a for a in model["abilities"]}
+    for source in mechanics.get("vortex_mode_sources", []):
+        for aid in source["action_ids"]:
+            if aid not in actions:
+                issues.append(_issue("vortex_mode_action_reference", "转换风旋的战技动作不存在。", source["id"], action_id=aid))
     projected, runtime, descriptors, _prototypes = project_action_hits(t, model, mechanics, issues)
     elemental = mechanics.get("elemental_model")
     if elemental:
@@ -86,6 +90,10 @@ def project_mechanics_inputs(template, rotation, mechanics, issues):
         targets = target_ids(mechanics)
 
         def check_application(application, path, element=None):
+            for target in (application or {}).get("core_rupture_target_ids", ()):
+                if target not in targets or ("target_scene" in mechanics and
+                        application.get("area_id") not in area_ids(mechanics, target)):
+                    issues.append(_issue("core_rupture_target", "草核爆炸的预期受击者须属于该区域。", path, target_id=target))
             if application is None or application.get("profile_id") not in profiles or application.get("target_id") not in targets:
                 issues.append(_issue("reference", "每个命中/附着事件需要有效档案和明确目标。", path))
             elif element is not None and profiles[application["profile_id"]]["element"] != element:
@@ -110,7 +118,7 @@ def project_mechanics_inputs(template, rotation, mechanics, issues):
                             "order": attempt["order"], "data": {**attempt, "repeat": action["repeat"]}})
         character_ids = {row["id"] for row in t["characters"]}
         for operation in mechanics.get("elemental_state_events", []):
-            if operation["target_id"] != elemental["target"]["id"]:
+            if operation["target_id"] not in targets:
                 issues.append(_issue(
                     "reference", "元素状态操作目标必须与元素运行时目标一致。",
                     operation["id"], target_id=operation["target_id"],
@@ -120,6 +128,13 @@ def project_mechanics_inputs(template, rotation, mechanics, issues):
                     "reference", "元素状态操作角色不在当前队伍。",
                     operation["id"], character=operation["character"]))
             if operation["kind"].startswith("bloom_core_"):
+                if operation["kind"] == "bloom_core_contact":
+                    for target in operation["damage_target_ids"]:
+                        if target not in targets or ("target_scene" in mechanics and
+                                operation["area_id"] not in area_ids(mechanics, target)):
+                            issues.append(_issue("core_contact_target", "草核出伤目标须已登记在指定区域。", operation["id"], target_id=target))
+                    if operation["element"] == "electro" and len(operation["damage_target_ids"]) != 1:
+                        issues.append(_issue("core_contact_target", "每枚超绽放弹需指定一个实际命中目标。", operation["id"]))
                 action = actions.get(operation["action_id"])
                 if (action is None or abilities[action["ability_id"]]["character"] != operation["character"]
                         or action["repeat"] != operation["repeat"]):

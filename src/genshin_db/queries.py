@@ -39,12 +39,15 @@ class NotFoundError(Exception):
 
 def _connect(db_path: Path) -> sqlite3.Connection:
     """查询层默认使用物理只读连接，避免查询意外创建 journal/WAL。"""
-    from genshin_db.equipment_queries import borrow_read_connection
+    from genshin_db.equipment_queries import (
+        borrow_read_connection,
+        readonly_database_uri,
+    )
     borrowed = borrow_read_connection(db_path)
     if borrowed is not None:
         return borrowed
     path = Path(db_path).resolve()
-    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    conn = sqlite3.connect(readonly_database_uri(path), uri=True)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -297,11 +300,16 @@ def get_character_detail(db_path: Path, char_id: int, version_line: str = "relea
         character = _row_to_character(char)
         character["publication"] = publication_by_id(conn, "character", [char_id], version_line,
                                                      detailed=True)[char_id]
+        navigation = {}
+        if selection and "depot_navigation" in selection.get("sections", ()):
+            from genshin_db.depot_navigation import character_depot_navigation
+            navigation["depot_navigation"] = character_depot_navigation(conn, char_id, version_line)
         return project_detail({
             "character": character,
             "skills": skills,
             "talents": talents,
             "extra_info": extra_info,
+            **navigation,
             "annotations": annotations,
         }, "character", selection)
     finally:

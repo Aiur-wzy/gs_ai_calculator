@@ -38,7 +38,8 @@ def normalize_compose_input(plan: dict[str, Any]) -> tuple[dict[str, Any], dict[
     needs_replay_copy = (
         any(plan.get(key) for key in _REPLAY_SENSITIVE_KEYS)
         or plan.get("extensions", {}).get("agent_execution_materialization")
-        or any("upstream_recipe" in binding for binding in plan["effect_bindings"])
+        or any("upstream_recipe" in binding or binding["owner"].get("affix_id") in (2150071, 2150311)
+               for binding in plan["effect_bindings"])
     )
     original_plan = copy.deepcopy(plan) if needs_replay_copy else plan
     return plan, original_plan

@@ -756,15 +756,32 @@ def test_package_manifest_verifier_rejects_reparse_members(tmp_path, monkeypatch
     payload = package / "payload.bin"
     payload.write_bytes(b"payload")
     supply.write_package_file_manifest(package)
-    original = package_integrity._is_reparse_point
+    # Supply Windows metadata on the directory read used by the verifier.
+    # Keep both the production link predicate and its rejection path intact.
+    import contextlib
+    import stat
+    from types import SimpleNamespace
 
-    def fake_reparse(path):
-        return Path(path) == payload or original(path)
+    scan = package_integrity.os.scandir
+    checked = []
 
-    monkeypatch.setattr(package_integrity, "_is_reparse_point", fake_reparse)
+    def reparse_stat(*, follow_symlinks):
+        assert not follow_symlinks
+        checked.append(payload)
+        return SimpleNamespace(st_mode=payload.stat().st_mode,
+                               st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+    @contextlib.contextmanager
+    def listing(root):
+        with scan(root) as entries:
+            yield (SimpleNamespace(name=item.name, path=item.path, stat=reparse_stat)
+                   if Path(item.path) == payload else item for item in entries)
+
+    monkeypatch.setattr(package_integrity.os, "scandir", listing)
     with pytest.raises(supply.SupplyChainError) as raised:
         supply.verify_package_file_manifest(package)
 
+    assert checked == [payload]
     assert raised.value.code == "supply_chain_package_link_unsupported"
 
 

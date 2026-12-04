@@ -15,7 +15,12 @@ window.AppDocumentOpenIntents=GenshinBusinessUI.createDocumentOpenIntents(()=>({
   owner:document.getElementById?.("genshin-legacy-editor"),ownerConnected:document.getElementById?.("genshin-legacy-editor")?.isConnected,
 }));
 window.addEventListener("pagehide",()=>AppDocumentOpenIntents.invalidate());
-PL.currentInputJson = () => PL.inputText(PL.state.plan ? PL.input() : RT.tpl());
+PL.currentInputJson = () => {
+  if(!PL.state.plan)return PL.inputText(RT.tpl());
+  return window.JSONTransport?.stringifyWithoutRootKeys
+    ? JSONTransport.stringifyWithoutRootKeys(PL.state.plan,["resolution","resolved_template"])
+    : PL.inputText(PL.input());
+};
 PL.renameCharacter = (oldId, newId) => {
   const plan=PL.state.plan;if(!plan)return;
   if(plan.equipment_inputs[oldId]){plan.equipment_inputs[newId]=plan.equipment_inputs[oldId];delete plan.equipment_inputs[oldId];}
@@ -93,8 +98,8 @@ PL.requestClose = () => { if(window.AgentWorkbenchApp?.ready)return window.Agent
 PL.replace = (plan, path = "", sha = null, saved = false, summary = null) => {
   PL.state.request++; PL.state.opening = true; PL.state.draft = null;
   PL.state.plan = plan; PL.state.fileSha = sha; PL.state.report = null; EQ.lastReport = null; EQ.busy = false;
-  PL.state.appliedSummary=summary;PL.state.draftInitialJson=null;
-  RT.replaceTemplate(plan.manual_template, path);
+  PL.state.appliedSummary=summary;PL.state.draftInitialJson=null;PL.state.draftBase=null;
+  RT.replaceTemplate(plan?.manual_template ?? null, path);
   PL.state.opening = false; PL.state.savedJson = saved ? PL.currentInputJson() : null;
   EQ.closeView(); PL.renderStatus(); RT.renderAll();
 };
@@ -102,18 +107,27 @@ PL.startNew = async () => { const intent=AppDocumentOpenIntents.begin();if (!awa
   const r = await callApi("new_plan");
   if (!intent.current()) return; if (r.code) { UI.error(r); return; }
   PL.replace(r.data.plan || r.data); setStatus("已创建装备方案，请填写初始面板并选择武器与圣遗物套装"); };
+PL.installDraft = (draft, initial) => {
+  PL.state.draft = draft;
+  PL.state.draftInitialJson = initial;
+  EQ.confirmedGear?.clear();
+  PL.state.draftRevision = 0; PL.state.report = null; EQ.lastReport = null;
+  PL.state.draftBase = {revision:RT.state.revision, epoch:PL.state.sourceEpoch, path:RT.state.path, sha:PL.state.fileSha};
+  PL.state.request++;
+};
 PL.begin = async (characterId) => {
   if (!RT.tpl()) { setStatus("请先新建或打开方案"); return false; }
-  if (PL.state.draft) { EQ.openView(characterId || EQ.characterId); return true; }
+  if (PL.state.draft) {
+    const characters=PL.state.draft.manual_template.characters;
+    const selected=characters.find(c=>c.id===(characterId||EQ.characterId));
+    if(!EQ.showing)EQ.captureContext();
+    EQ.openView(selected?.id||characters[0]?.id);return true; }
   let plan = PL.state.plan;
   if (!plan) { const revision = RT.state.revision; const r = await callApi("new_plan", UI.clone(RT.tpl()));
     if (revision !== RT.state.revision) { setStatus("方案已变化，请重新打开装备编辑"); return false; }
     if (r.code) { UI.error(r); return false; } plan = r.data.plan || r.data; }
-  PL.state.draft = UI.clone(plan); PL.state.draftInitialJson=PL.inputText(PL.input(plan));
-  EQ.confirmedGear?.clear();
-  PL.state.draftRevision = 0; PL.state.report = null; EQ.lastReport = null;
-  PL.state.draftBase = {revision:RT.state.revision, epoch:PL.state.sourceEpoch, path:RT.state.path, sha:PL.state.fileSha};
-  PL.state.request++; EQ.captureContext(); EQ.openView(characterId || plan.manual_template.characters[0]?.id);
+  PL.installDraft(UI.clone(plan),PL.inputText(PL.input(plan)));
+  EQ.captureContext(); EQ.openView(characterId || plan.manual_template.characters[0]?.id);
   PL.renderStatus(); return true;
 };
 PL.touch = () => { PL.state.draftRevision++; PL.state.request++; PL.state.report = null;
@@ -135,8 +149,8 @@ PL.preview = async (update = false) => {
 };
 PL.apply = async () => {
   if (!PL.state.draft) return true;
-  if (PL.state.draftBase.revision !== RT.state.revision) { setStatus("原方案已变化，请返回查看当前输入，再明确放弃旧草稿并重新编辑"); return false; }
   const base=PL.state.draftBase;
+  if (base?.revision !== RT.state.revision) { setStatus("原方案已变化，请返回查看当前输入，再明确放弃旧草稿并重新编辑"); return false; }
   if(base.path&&base.sha){const req=++PL.state.request,draft=PL.state.draft;
     const disk=await callApi("inspect_plan_file",base.path);
     if(req!==PL.state.request||draft!==PL.state.draft)return false;

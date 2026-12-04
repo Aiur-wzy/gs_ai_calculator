@@ -76,6 +76,7 @@ SWIRL_DAMAGE = obj({
 SWIRL_DAMAGE["x-label"] = "普通扩散伤害规则"
 SWIRL_DAMAGE["properties"]["icd"]["x-label"] = "扩散伤害冷却"
 APPLICATION = obj({"profile_id": STRING, "target_id": STRING,
+                   "core_rupture_target_ids": {**arr(STRING), "uniqueItems": True, "maxItems": 32},
                    "landed": {"type": "boolean"},
                    # Spatial and atomic-parent identities are generic queue
                    # metadata.  They let area state machines and one-parent
@@ -136,6 +137,8 @@ ELEMENTAL_SCHEMA = obj({
                                  ["freezable", "resistance", "status", "source"]),
                    **EVIDENCE}, ["id", "kind", "knowledge", "status", "source"]),
     "profiles": arr(PROFILE),
+    "ordinary_reactions": obj({"contract": {"const": "isolated-origin-v1"}, **EVIDENCE},
+                              ["contract", "status", "source"]),
     "swirl_damage": SWIRL_DAMAGE,
     "reference_acceptance": REFERENCE_ACCEPTANCE,
     "contact_profiles": arr(CONTACT_PROFILE),
@@ -166,7 +169,7 @@ def elemental_capabilities():
                       "v4普通火/水/冰/雷扩散、普通结晶晶片/拾取/全队盾与普通绽放核生命周期",
                       "v4与显式星月替换状态机的原子桥接、月感电按owner残量及五秒窗口核验"],
         "unsupported": ["旧v1/v2冻结；参考模式范围外共存底和传播；火扩散仅v3", "多目标空间实体、其他护盾与固有元素", "自动推断未知附着", "非二元 ICD 序列的衰减语义",
-                        "普通超载/感电/超导/燃烧/超绽放/烈绽放/激化系/碎冰状态机与Frozen+火/岩未审交互",
+                        "碎冰、Frozen+火/岩及多种反应同时竞合的未审交互；普通反应的有限场景由ordinary_reactions声明",
                         "原始 elementDurability 到 GU 的未核实转换", "预热后的初始 ICD 状态"],
         "icd_contract": {
             "shared_key": ["actor", "counter_tag", "target_id"],
@@ -231,11 +234,12 @@ def elemental_capabilities():
             "elements": list(MULTI_AURA_ELEMENTS),
             "swirl": "火/水/冰/雷原目标单层扩散；伤害ICD与附着ICD独立",
             "crystallize": "岩接触火/水/冰/雷时执行目标级共享1秒反应门控；成功造片时取样触发者等级/精通。CrystallizeWorldState共享战场晶片上限、到期和唯一全队普通结晶盾；拾取必须走显式状态操作。",
-            "ordinary_bloom": "水草反应生成普通草原核；支持6秒到期、第6核顶替最早核与同owner+target+reaction的0.5秒两段伤害限制。丰穰核、超绽放、烈绽放及真正多目标AoE仍pending。",
+            "ordinary_bloom": "普通核六秒到期，第六核挤出最早核。可声明妮露第三段舞步及丰穰核实测寿命，按实际水草队伍判定。超／烈绽放读取指定核、区域、接触与受击目标，每枚核只消费一次。",
             "special_bridge": "星月替换在普通提案后、普通副作用提交前路由；只提交普通或替换之一，pending整步回滚。各反应可使用独立状态机，但共享proposal/replacement/atomic commit/rollback/trace合同。",
             "lunar_electro": "雷云刷新延长寿命但保留逐目标跳数相位；贡献者为扣除前同元素owner正残量与最近5秒施加的交集，每个水/雷owner记录分别扣0.4U。正残量超过5秒的证据冲突返回pending。",
             "world_boundary": "当前主运行时仍以单目标为执行单位；普通草原核范围伤害、雷云区域实体搜索、星扩散packet目标聚合和月笼空间/弹道需要世界实体协调器。",
-            "unsupported": "Frozen+Pyro/Geo等本轮未接纳组合原子pending；普通感电/超导/超载/燃烧/激化/碎冰、丰穰核、超绽放、烈绽放返回pending；多目标传播未实现",
+            "ordinary_origin": "v4 选择 ordinary_reactions 后追踪单目标普通超载、感电、超导、燃烧、激化及后续伤害。详见 reaction_listeners。自然扩散目标和草核接触几何需由方案指定。",
+            "unsupported": "碎冰及尚未接通的多元素竞合、Frozen+Pyro/Geo 返回具体待补原因。",
         },
         "ordering": "命中前置收益后判定附着，本次增幅交付伤害；命中后置之后派发反应事件。反应收益不追溯修改父命中。",
         "reaction_trigger": "event=elemental_reaction；v2增加swirl、reaction_elements、owner_presence，以及reaction_damage专用post事件。",

@@ -28,5 +28,6 @@ export const projection = (buff:any) => String(buff.id || "").startsWith("mechan
   || buff.source === "声明式机制逐事件投影" || /^机制派生收益/u.test(buff.name || "");
 export const stateName = (status:string) => (({active:"规则有效", exhausted:"次数耗尽", declared:"手工声明"} as Record<string,string>)[status] || "已记录状态");
 export const endReason = (reason:string) => (({refresh:"激活或刷新",layer_expiry:"部分层数到期",quota_change:"次数变化",
-  natural_expiry:"自然到期",execution_limit:"执行检查中断",window_end:"到达轴末"} as Record<string,string>)[reason] || "记录结束");
+  natural_expiry:"自然到期",execution_limit:"执行检查中断",window_end:"到达轴末",
+  condition_ended:"生命条件结束",layers_cleared:"触发清层"} as Record<string,string>)[reason] || "记录结束");
 

@@ -109,7 +109,11 @@ def read_request(path):
 
 
 def _reference_ids(plan):
-    result = {plan["plan_id"]}
+    return reference_ids(input_view(plan), plan["plan_id"])
+
+
+def reference_ids(document, identity):
+    result = {identity}
     def walk(value):
         if isinstance(value, Mapping):
             for key, item in value.items():
@@ -123,7 +127,7 @@ def _reference_ids(plan):
         elif isinstance(value, list):
             for item in value:
                 walk(item)
-    walk(input_view(plan))
+    walk(document)
     return result
 
 
@@ -149,39 +153,44 @@ class ExternalResearchService:
             plan = read_plan(self.plan_path)["plan"]
             context = {"task_id": self.task_id, "candidate_id": plan["plan_id"],
                        "candidate_revision": plan["revision"], "candidate_fingerprint": fingerprint(input_view(plan))}
-            store = self._ledger()
-            if operation == "list":
-                return store.list_external(context=context, offset=offset, limit=limit)
-            if not isinstance(request, Mapping):
-                _fail("研究操作需要JSON请求", "research_external_input")
-            if request.get("candidate_revision") != context["candidate_revision"]:
-                _fail("请求中的候选版本与实际文件不同", "stale_research_binding")
-            _counter(request["candidate_revision"], "candidate_revision")
-            if operation == "append":
-                return store.append_external(context=context, request=request)
-            if operation == "bind":
-                if set(request) != set(_SCHEMAS["bind"]["required"]):
-                    _fail("绑定请求字段不合法", "research_external_input")
-                return store.bind_external(context=context, expected_revision=request["expected_ledger_revision"])
-            if operation == "report":
-                required = set(_SCHEMAS["report"]["required"])
-                if set(request) != required or request["contract"] != REPORT_CONTRACT:
-                    _fail("外部采用报告字段不合法", "research_external_input")
-                allowed = _reference_ids(plan)
-                with file_lock(store.lock_path):
-                    snapshot = store._read_unlocked()
-                    for row in snapshot["entries"]:
-                        allowed.update(row.get("resource_ids", []))
-                    if not isinstance(request["entries"], list):
-                        _fail("采用记录需要列表", "research_external_input")
-                    checked_entries = [_validate_usage(entry) for entry in request["entries"]]
-                    for entry in checked_entries:
-                        if any(ref not in allowed for ref in entry["applied_to"]):
-                            _fail("采用引用不属于当前候选或本任务资料", "research_reference_out_of_scope")
-                        if entry.get("disposition") == "adopted" and not entry["applied_to"]:
-                            _fail("采用条目必须引用当前候选或资料ID", "research_reference_required")
-                    result = store.report_external(context=context,
-                        research_ledger_revision=request["research_ledger_revision"], entries=request["entries"],
-                        complete_for_turn=request["complete_for_turn"])
-                return {**result, "authority": AUTHORITY, "binding": context, "network_execution_verified": False}
-            _fail("未知外部研究操作", "research_external_input")
+            return call_bound_research(self._ledger(), context, lambda: _reference_ids(plan),
+                                       operation, request, offset=offset, limit=limit)
+
+
+def call_bound_research(store, context, references, operation, request=None, *, offset=0, limit=50):
+    """Both CLI and plugin supply an authoritative input under their own read boundary."""
+    if operation == "list":
+        return store.list_external(context=context, offset=offset, limit=limit)
+    if not isinstance(request, Mapping):
+        _fail("研究操作需要JSON请求", "research_external_input")
+    if request.get("candidate_revision") != context["candidate_revision"]:
+        _fail("请求中的候选版本与实际文件不同", "stale_research_binding")
+    _counter(request["candidate_revision"], "candidate_revision")
+    if operation == "append":
+        return store.append_external(context=context, request=request)
+    if operation == "bind":
+        if set(request) != set(_SCHEMAS["bind"]["required"]):
+            _fail("绑定请求字段不合法", "research_external_input")
+        return store.bind_external(context=context, expected_revision=request["expected_ledger_revision"])
+    if operation == "report":
+        required = set(_SCHEMAS["report"]["required"])
+        if set(request) != required or request["contract"] != REPORT_CONTRACT:
+            _fail("外部采用报告字段不合法", "research_external_input")
+        allowed = references()
+        with file_lock(store.lock_path):
+            snapshot = store._read_unlocked()
+            for row in snapshot["entries"]:
+                allowed.update(row.get("resource_ids", []))
+            if not isinstance(request["entries"], list):
+                _fail("采用记录需要列表", "research_external_input")
+            checked_entries = [_validate_usage(entry) for entry in request["entries"]]
+            for entry in checked_entries:
+                if any(ref not in allowed for ref in entry["applied_to"]):
+                    _fail("采用引用不属于当前候选或本任务资料", "research_reference_out_of_scope")
+                if entry.get("disposition") == "adopted" and not entry["applied_to"]:
+                    _fail("采用条目必须引用当前候选或资料ID", "research_reference_required")
+            result = store.report_external(context=context,
+                research_ledger_revision=request["research_ledger_revision"], entries=request["entries"],
+                complete_for_turn=request["complete_for_turn"])
+        return {**result, "authority": AUTHORITY, "binding": context, "network_execution_verified": False}
+    _fail("未知外部研究操作", "research_external_input")

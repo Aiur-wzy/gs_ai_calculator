@@ -1,0 +1,20 @@
+html,body,#genshin-application-root,#genshin-editor-parking {margin:0;width:100%;height:100%;min-height:0;overflow:hidden;display:block}
+#genshin-legacy-editor {height:100%;min-height:0;display:flex;flex-direction:column}
+#dsh-app-root,#agent-page-tab,#agent-chat-toggle,#tab-agent,.desktop-header h1,.desktop-caption {display:none!important}
+#genshin-legacy-editor .workspace-nav {display:flex;flex-direction:row;overflow-x:auto;gap:5px;padding:4px 8px;border-bottom:1px solid var(--border)}
+#genshin-legacy-editor .workspace-nav .tab {flex:0 0 auto;width:auto;min-height:32px}
+.gs-legacy-island .workspace-global-sidebar,.gs-legacy-island .workspace-sidebar-resizer,.gs-legacy-island .workspace-sidebar-scrim,.gs-legacy-island .workspace-sidebar-mobile-toggle {display:none!important}
+.gs-legacy-island .workspace-app-shell {grid-template-columns:minmax(0,1fr)!important}
+.gs-legacy-island .workspace-content-shell {grid-column:1}
+#genshin-legacy-editor .desktop-header {display:flex}
+#genshin-legacy-editor .workspace-nav .tab {white-space:nowrap}
+#app-overlay-root.gs-legacy-portal {display:contents;width:auto;height:auto;overflow:visible}
+#app-overlay-root>* {pointer-events:auto}
+#app-overlay-root:empty {display:none}
+body {font:14px/1.5 "Microsoft YaHei UI",system-ui,sans-serif}
+
+#genshin-legacy-editor .workspace-nav .workspace-sidebar-label {display:inline}
+#genshin-legacy-editor .workspace-nav .tab {justify-content:center;gap:5px}
+#genshin-legacy-editor .workspace-nav .tab.active {border-color:var(--accent);font-weight:600}
+
+.gs-archive .workspace-nav [data-tab="data"],.gs-archive .workspace-nav [data-tab="whiteboard"]{display:none!important}

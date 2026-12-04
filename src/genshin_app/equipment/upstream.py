@@ -242,6 +242,9 @@ def compile_bindings(plan, requirements, db_path, missing, *, resource_compilati
                 # Use this fresh compile's verified canonical keys; raw payloads
                 # may have encoded field names and serialized reports are untrusted.
                 for name in compiled["unique_keys"]:
+                    if (name == "UNIQUE_Relic_TeamAtkupAfterElementalBurst" and any(
+                            rule["stacking"].get("shared_key") == "equipment.15007.4.team_attack" for rule in compiled["rules"])):
+                        continue
                     key = (line, name)
                     for other in plan["effect_bindings"]:
                         if other is binding or other["provider_character_id"] == cid or other["binding_id"] in inactive_ids:

@@ -61,9 +61,14 @@ RC.create = async () => {
     energy_recharge_windows:[],gap_explanations:[],assumptions:[]});
 };
 RC.importModel = async () => {
-  const path=window.prompt("动作与能量模型文件路径（模型或本项目检查／原生方案文件）");if(!path)return;
   const json=RC.currentJson(),epoch=RC.sourceEpoch(),request=++RC.state.request;
-  const r=await callApi("load_rotation_model",path);
+  let selected;
+  try{selected=await WB.pickUserFile({action:"open",document_kind:"native",suggested_name:null});}
+  catch(error){setStatus(error.message||"无法选择动作模型文件");return;}
+  if(!selected||selected.cancelled)return;
+  if(request!==RC.state.request||json!==RC.currentJson()||epoch!==RC.sourceEpoch()||PL.state.draft){
+    setStatus("选择文件期间方案已变化，请回到当前方案重新导入。");return;}
+  const r=await callApi("load_rotation_model",selected.path);
   if(request!==RC.state.request||json!==RC.currentJson()||epoch!==RC.sourceEpoch())return;
   if(r.code){UI.error(r);return;}
   if(RC.model()&&!window.confirm("用文件中的动作与能量模型替换当前模型？装备和伤害事件保留，初始前台与切人轨差异会另行确认。"))return;
@@ -327,8 +332,53 @@ RC.list = (title,items,label,edit,add) => {
     line.append(UI.el("span",label(row,index)),more);RC.bindCommandMenu(line,`${title}操作`,()=>RC.definitionMenuItems(title,items,index,edit));box.append(line);});
   return box;
 };
+// A long rotation can have hundreds of hits and actions. Build labels once per
+// visible page and leave the collapsed section empty. Preserve the page only
+// while editing the same model, including when RC.touch rebuilds this panel.
+RC.hitLinks = (model, previous) => {
+  const section=UI.el("details",null,"result-block rc-hit-links");
+  const content=UI.el("div"), pageSize=40;
+  const state={model,page:previous?.model===model ? previous.page : 0};
+  section.linkState=state;
+  section.append(UI.el("summary","伤害与动作关联"),content);
+  function render(){
+    content.replaceChildren();
+    if(!section.open)return;
+    const template=RT.tpl(), hits=template?.hits||[];
+    const pages=Math.max(1,Math.ceil(hits.length/pageSize));
+    state.page=Math.max(0,Math.min(state.page,pages-1));
+    if(pages>1){
+      const back=UI.button("上一页",()=>{state.page--;render();});
+      const next=UI.button("下一页",()=>{state.page++;render();});
+      back.disabled=state.page===0;
+      next.disabled=state.page===pages-1;
+      content.append(back,UI.el("span",` 第 ${state.page+1} / ${pages} 页 · 共 ${hits.length} 次命中 `),next);
+    }
+    // Preserve the previous first-match behavior even for unfinished drafts.
+    const abilities=new Map(),links=new Map();
+    for(const a of model.abilities)if(!abilities.has(a.id))abilities.set(a.id,a);
+    for(const link of model.action_hit_links||[])if(!links.has(link.hit_id))links.set(link.hit_id,link.action_id);
+    const choices=[{value:"",label:"尚未关联"},...model.actions.map(a=>({
+      value:a.id,label:`${a.start} 秒 · ${RC.abilityName(abilities.get(a.ability_id)||{})}`
+    }))];
+    const start=state.page*pageSize;
+    for(let i=start;i<Math.min(start+pageSize,hits.length);i++){
+      const hit=hits[i];
+      content.append(UI.field(`${hit.t} 秒 · ${DS.hit(hit,i,template)}`,UI.select(choices,links.get(hit.id)||"",value=>{
+        model.action_hit_links=(model.action_hit_links||[]).filter(link=>link.hit_id!==hit.id);
+        if(value)model.action_hit_links.push({action_id:value,hit_id:hit.id});
+        RC.touch();
+      })));
+    }
+  }
+  section.addEventListener("toggle",render);
+  if(previous?.model===model)section.open=true;
+  return section;
+};
 RC.render = () => {
-  const box=$("#rotation-checks");if(!box)return;box.innerHTML="";
+  const box=$("#rotation-checks");if(!box)return;
+  const previous=box.querySelector?.(".rc-hit-links[open]")?.linkState;
+  box.innerHTML="";
   box.classList.toggle("hidden",!RC.shown||!!window.EQ?.showing);
   if(!RC.shown||window.EQ?.showing)return;
   const bar=UI.el("div",null,"eq-toolbar"),more=UI.el("details",null,"rc-toolbar-more");more.append(UI.el("summary","更多"),UI.button("导入动作模型",RC.importModel));
@@ -355,14 +405,8 @@ RC.render = () => {
   box.append(RC.list("施放动作",model.actions,a=>`${a.start??"?"}–${a.occupation_end??"?"} 秒 · ${RC.abilityName(model.abilities.find(b=>b.id===a.ability_id)||{})}`,RC.editAction,()=>RC.editAction()));
   const eventBox=RC.list("能量事件",model.events,e=>`${e.credit_at??e.t??"?"} 秒 · ${RC.eventName(e.type)}`,RC.editEvent),eventAdd=UI.el("details",null,"rc-event-add");eventAdd.append(UI.el("summary","添加能量事件"));
   for(const type of (RC.caps?.event_types||[]))eventAdd.append(UI.button(`添加${RC.eventName(type)}`,()=>RC.editEvent(undefined,type)));eventBox.append(eventAdd);box.append(eventBox);
-  const links=UI.el("details",null,"result-block");links.append(UI.el("summary","伤害与动作关联"));
-  for(const [i,h] of (RT.tpl()?.hits||[]).entries()){
-    const link=model.action_hit_links?.find(l=>l.hit_id===h.id);
-    links.append(UI.field(`${h.t} 秒 · ${DS.hit(h,i,RT.tpl())}`,UI.select([{value:"",label:"尚未关联"},...model.actions.map(a=>({value:a.id,label:`${a.start} 秒 · ${RC.abilityName(model.abilities.find(b=>b.id===a.ability_id)||{})}`}))],link?.action_id||"",v=>{
-      model.action_hit_links=(model.action_hit_links||[]).filter(l=>l.hit_id!==h.id);if(v)model.action_hit_links.push({action_id:v,hit_id:h.id});RC.touch();
-    })));
-  }box.append(links);
-  if(RC.state.inputJson===RC.currentJson()&&RC.state.sourceEpoch===RC.sourceEpoch()&&RC.state.result)box.append(RC.renderResult(RC.state.result,RT.tpl()));
+  box.append(RC.hitLinks(model,previous));
+  if(RC.state.result&&RC.state.sourceEpoch===RC.sourceEpoch()&&RC.state.inputJson===RC.currentJson())box.append(RC.renderResult(RC.state.result,RT.tpl()));
   box.append(DS.raw("完整动作与能量模型（复杂触发、跨轮延迟等由 Agent 文件维护）",model));
 };
 RC.renderResult = (check,template) => {

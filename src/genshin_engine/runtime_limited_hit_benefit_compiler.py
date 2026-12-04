@@ -86,7 +86,7 @@ def limited_hit_benefit_compiler_caps():
             "accepted_scenario_values": copy.deepcopy(_SCENE), "reference_contract": copy.deepcopy(reference_contract()),
             "whole_source_status": "partial", "gameplay_interpretation": "reference_adapted_not_decoded",
             "template_requires": ["id", "owner", "source_id", "trigger.action_ids", "initial_rule.rule_id"],
-            "supported": ["C0有效10级固定长按E", "独立每角色额度重置", "普通单目标逐命中提供者当前攻击力平值"],
+            "supported": ["按所选来源认证的C0点按或长按E，有效等级取自已核实的参数行", "独立每角色额度重置", "普通单目标逐命中提供者当前攻击力平值"],
             "unsupported": ["混合点长按", "命座分支", "聚合多命中", "多目标", "未建模取消和空间移除",
                             "复杂提供者攻击力依赖", "原文任意程序执行"]}
 
@@ -95,19 +95,20 @@ def _parent(parent, bundle, rebuilt):
     code = "limited_hit_benefit_parent_unsupported"
     _require(isinstance(parent, dict) and set(parent) == _PARENT_KEYS, code, "parent_semantics", "父语义字段缺失或未知")
     candidate, bridge = rebuilt["candidate"], rebuilt["parent_bridge"]
-    _require(candidate["status"] == "ready" and candidate["variant"] == bridge["variant"] == "hold"
-             and parent["kind"] == "calibrated_single_contact_v1" and parent["variant"] == "hold", code,
-             "parent_semantics.variant", "只接受来源桥认证的单次长按E父档案")
+    _require(candidate["status"] == "ready" and candidate["variant"] in ("tap", "hold")
+             and candidate["variant"] == bridge["variant"] == parent["variant"]
+             and parent["kind"] == "calibrated_single_contact_v1", code,
+             "parent_semantics.variant", "点按或长按须与该次施放已审核的技能分支一致")
     selection = parent["selection"]
     _require(isinstance(selection, dict) and set(selection) == _SELECTION_KEYS
              and all(type(selection[k]) is int for k in _SELECTION_KEYS), code, "parent_semantics.selection", "父选择必须是明确整数身份")
     _require(all(selection[k] > 0 for k in ("character_id", "skill_depot_id", "skill_id"))
-             and selection["constellation"] == 0 and selection["talent_level"] == 10, code,
-             "parent_semantics.selection", "首片仅C0、有效10级技能来源")
+             and selection["constellation"] == 0 and 1 <= selection["talent_level"] <= 15, code,
+             "parent_semantics.selection", "此来源适用 C0，需给出有效技能等级")
     source_selection = bundle["selection"]
     _require(all(_same_json(selection[k], source_selection[k]) for k in
                  ("character_id", "skill_depot_id", "skill_id", "constellation"))
-             and type(bundle["level"]["effective_level"]) is int and bundle["level"]["effective_level"] == 10,
+             and type(bundle["level"]["effective_level"]) is int and bundle["level"]["effective_level"] == selection["talent_level"],
              code, "parent_semantics.selection", "父选择与新鲜源身份不一致")
     _require(type(parent["param_index"]) is int and _same_json(parent["param_index"], bundle["param_index"]),
              code, "parent_semantics.param_index", "直接攻击参数与认证父桥不一致")
@@ -162,7 +163,7 @@ def _templates(rebuilt, scenario, calibration, ticks):
                          "filter": copy.deepcopy(consume)}],
             "status": "assumed", "source": "受限冰翎参考；" + scenario["source"] + "；" + calibration["source"]}
     certificate = {"candidate_id": rebuilt["candidate"]["candidate_id"], "family_id": rebuilt["candidate"]["family_id"],
-        "variant": "hold", "coefficient": factor, "duration_seconds": duration, "capacity": int(capacity),
+        "variant": rebuilt["candidate"]["variant"], "coefficient": factor, "duration_seconds": duration, "capacity": int(capacity),
         "activation": {"event": "action_start", "phase": "pre", "offset_ticks": ticks["activation_offset_seconds"],
                        "precision_ticks": ticks["precision_seconds"], "ordering": "actual_queue_key_before_initial_hit",
                        "admission": "successful_cast", "initial_hit_landed_required": False},

@@ -21,7 +21,7 @@ from genshin_engine.constants import ENEMY_ZONES
 from genshin_engine.core import _consumes_effect
 from genshin_engine.damage_report_window import CONTRACT as DAMAGE_REPORT_CONTRACT
 from genshin_engine.elemental import ElementalPending
-from genshin_engine.mechanics_component_quota import UNIT
+from genshin_engine.mechanics_component_quota import UNIT, ordinary_quota, commit_component_quota
 from genshin_engine.mechanics_execution_port import MechanicsExecutionPort
 from genshin_engine.mechanics_snapshot_execution import capture_live_attribute_frame
 from genshin_engine.mechanics_validation import _freeze_reference, _selector
@@ -89,7 +89,7 @@ def ordinary_runtime_panel(self: MechanicsExecutionPort, cid, snapshot, *, defer
                 info = BENEFIT_TYPES.get(effect["benefit_type_id"], {"zone": "energy_recharge", "stat": "all"})
                 zone = info.get('zone')
                 output_stat = 'em' if zone == 'em' else 'energy_recharge' if zone == 'energy_recharge' else info.get('stat')
-                if zone not in ('em', 'energy_recharge', 'stat_add', 'stat_pct') or output_stat in deferred:
+                if zone not in ('em', 'energy_recharge', 'stat_add', 'stat_pct', 'base_stat_add') or output_stat in deferred:
                     continue
                 value = effect['value']
                 if health_value:
@@ -108,9 +108,16 @@ def ordinary_runtime_panel(self: MechanicsExecutionPort, cid, snapshot, *, defer
                     contributions.append((info.get("zone"), info.get("stat"), value*len(inst["expires"]),
                                           {"rule_id": rid, "effect_id": effect["id"], "layers": len(inst["expires"])}))
     stat_terms = {}
+    base_delta = math.fsum(value for zone, stat, value, _ in contributions
+                           if zone == "base_stat_add" and stat == "atk" and stat not in deferred)
+    if base_delta:
+        if "base_atk" not in stats or "static_atk_percent" not in stats:
+            raise AttributeLedgerError("base_attack_composition_missing",
+                "请提供角色基础攻击和面板已包含的攻击百分比，再重算此状态。", cid, status="pending")
+        stats["base_atk"] += base_delta
     for zone, stat, value, ref in contributions:
         output_stat = "em" if zone == "em" else "energy_recharge" if zone == "energy_recharge" else stat
-        if output_stat in deferred and zone in ("em", "energy_recharge", "stat_add", "stat_pct"):
+        if output_stat in deferred and zone in ("em", "energy_recharge", "stat_add", "stat_pct", "base_stat_add"):
             continue
         if defer_em and (zone == "em" or (zone in ("stat_add", "stat_pct") and stat == "em")):
             continue
@@ -120,6 +127,8 @@ def ordinary_runtime_panel(self: MechanicsExecutionPort, cid, snapshot, *, defer
             key, amount = "em", value
         elif zone == "energy_recharge":
             key, amount = "energy_recharge", value
+        elif zone == "base_stat_add":
+            key, amount = "atk", value * (1 + stats.get("static_atk_percent", 0))
         elif zone == "stat_add":
             key, amount = stat, value
         elif zone == "stat_pct":
@@ -142,6 +151,15 @@ def sample_effect_value(self: MechanicsExecutionPort, effect, rule, inst, cid, e
     expr = effect["value"]
     if isinstance(expr, (int, float)):
         return expr
+    if expr.get("kind") == "action_resource":
+        receipt = self.action_pool_samples.get((event["origin"], event.get("action_id")))
+        if not receipt:
+            raise AttributeLedgerError("action_pool_sample_missing", "此击没有对应施放的专属资源扣除记录。", effect["id"], status="pending")
+        value = min(expr.get("max", math.inf), max(expr.get("min", -math.inf),
+                    receipt["damage_quantity"] * expr["factor"] + expr.get("add", 0)))
+        self.samples.append({"rule_id": rule["id"], "effect_id": effect["id"], "event_id": event["id"],
+                             "cycle": event["origin"], "t": self.time/TICKS, "action_resource": receipt["id"], "value": value})
+        return value
     if expr.get('kind') == 'health':
         from genshin_engine.health_mechanics import read_health_expression
         value = read_health_expression(self, expr, rule['owner'], cid, instance=inst, snapshot=snapshot, event=event)
@@ -277,6 +295,8 @@ def execute_hit(self: MechanicsExecutionPort, event, payload):
     reaction_damage = event["event"] == "reaction_damage"
     if event.get("simulated_reaction", {}).get("type") in ("vaporize", "melt"):
         hit["reaction"] = {"type": "amplify", "factor": event["simulated_reaction"]["factor"]}
+    elif event.get("simulated_reaction", {}).get("type") in ("aggravate", "spread"):
+        hit["reaction"] = {"type": event["simulated_reaction"]["type"]}
     target_id = self.elemental.target if self.elemental else None
     if self.target_scene:
         target_id = event.get("target_id") or hit.get("extensions", {}).get("elemental", {}).get("target_id")
@@ -316,6 +336,9 @@ def execute_hit(self: MechanicsExecutionPort, event, payload):
     ) if graph else None
     condition_start = len(self.target_condition_trace)
     receipts = dict(event.get("component_quota_receipts", {}))
+    classic_quota, classic_plan = ordinary_quota(self, event, hit, descriptor.get("report", True)) if self.component_quota_rules else ({}, [])
+    receipts.update(classic_quota)
+    quota_trace_start = len(self.trace)
     effects = self.fixed_effects(event, hit, descriptor.get("report", True))
     condition_jobs = []
     if self.attribute_runtime and self.attribute_runtime.five_stats:
@@ -328,6 +351,14 @@ def execute_hit(self: MechanicsExecutionPort, event, payload):
                 condition_jobs.append({'condition': True, 'effect': effect, 'stat': output['stat'],
                                        'condition_trace_index': applied_conditions[effect['id']]})
     effects.extend(self.stellar_superconduct_effects(hit, event))
+    if event.get("ordinary_superconduct") and hit["damage_system"] == "classic" and hit["element"] == "physical":
+        effect_id = "ordinary:superconduct:" + hit["id"]
+        info = BENEFIT_TYPES["benefit.res_shred.physical"]
+        effects.append({"id": effect_id, "benefit_type_id": "benefit.res_shred.physical",
+                        "zone": info["zone"], "stat": info["stat"], "value": .4,
+                        "applies_to": {"mode": "hits", "hit_ids": [hit["id"]]}})
+        self.trace.append({"type": "ordinary_reaction_effect", "event_id": hit["id"], "t": self.time/TICKS,
+                           "effect_id": effect_id, "parent": event["ordinary_superconduct"]["parent"], "value": .4})
     pool_gates = self.shared_pools.consume(self, event, hit) if self.shared_pools else {}
     for rid, state in self.state.items():
         rule, quota = self.rules[rid], self.rules[rid].get("quota")
@@ -368,7 +399,8 @@ def execute_hit(self: MechanicsExecutionPort, event, payload):
                 reason = None
                 quota = rule.get("quota")
                 if quota and quota.get("unit") == UNIT:
-                    if not receipts.get((rule["id"], inst["instance_id"]), False):
+                    branch = "benefit.base_add.all" if event["event"] == "hit" else "benefit.reaction_flat.all"
+                    if effect["benefit_type_id"] != branch or not receipts.get((rule["id"], inst["instance_id"]), False):
                         reason = "no_consumption_receipt"
                 elif effect["domain"] != "enemy" and cid not in inst["beneficiaries"]:
                     reason = "recipient_mismatch"
@@ -516,6 +548,16 @@ def execute_hit(self: MechanicsExecutionPort, event, payload):
                 comparison_em = self.attribute_runtime.read(cid, 'total', current_attribute_snapshot, stat='em')['value']
             if sampled_em != comparison_em:
                 raise AttributeLedgerError("attribute_projection_mismatch", "扩散生成时取样与实际出伤投影的精通不一致", cid)
+    if not reaction_damage and cid in self.damage_trigger_actors:
+        from genshin_engine.core import calculate
+        # Projected effects already contain the applicable manual and runtime effects.
+        # Evaluate this contact once, even outside the requested damage report window.
+        current = {**hit, "t": 0, "snapshot": False}
+        current.pop("cast_t", None)
+        single = {**self.template, "hits":[current], "switches":[], "loop_duration":1,
+                  "buffs":[{"id":"hit-check", "start":0, "end":1, "scope":"team", "target":cid,
+                            "effects":effects}] if effects else []}
+        event["positive_damage"] = calculate(single, include_damage_explanations=False)["hits"][0]["expected"] > 0
     reported = descriptor.get("report", True)
     action = self.data["actions"].get(event.get("action_id"), {})
     self.trace.append({"type": "reaction_damage" if reaction_damage else "hit", "event_id": hit["id"], "cycle": event["origin"], "t": self.time/TICKS,
@@ -529,6 +571,8 @@ def execute_hit(self: MechanicsExecutionPort, event, payload):
                            "outside_input_window" if not in_reportable_input_window else
                            "reporting_disabled" if not reported else "included_before_report_cutoff"),
                        **(copy.deepcopy(hit["extensions"]["elemental"]) if reaction_damage else {})})
+    if classic_plan:
+        commit_component_quota(self, (event["origin"], hit["id"], event.get("target_id")), classic_plan, quota_trace_start)
     if event["origin"] == 0 and in_reportable_input_window and reported:
         hit["snapshot"] = False
         hit.pop("cast_t", None)

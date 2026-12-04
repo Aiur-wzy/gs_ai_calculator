@@ -1,0 +1,12 @@
+{
+  "770b88c8baccce9ff8923f5fbc95978671342232": {
+    "recipe_version": 3,
+    "fields": {
+      "FPHCIKGGOAC": "CLGIKOPIKBC",
+      "NJKBEJGINBO": "talentType",
+      "LAICLEELMAK": "extraLevel",
+      "OPBCOCMJANP": "talentIndex"
+    },
+    "types": {"ANHOGGCJPNI": "AddTalentExtraLevel"}
+  }
+}

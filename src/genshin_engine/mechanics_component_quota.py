@@ -50,7 +50,7 @@ def plan_component_quota(runtime, request, events, rules, target):
         consume = rule["quota"]["consume"]
         # Rule-independent filters still determine whether this component
         # participates. Determine per-contributor eligibility only once.
-        effect = rule["effects"][0]
+        effect = next(item for item in rule["effects"] if item["benefit_type_id"] == "benefit.reaction_flat.all")
         for instance in runtime.state[rid]["instances"]:
             eligible = []
             for event in events:
@@ -98,3 +98,32 @@ def commit_component_quota(runtime, identity, planned, trace_start):
         balance["team"] = row["after"]
     runtime.committed_component_ids.add(identity)
     runtime.trace[trace_start:trace_start] = [row for _, row in planned]
+
+
+def ordinary_quota(runtime, event, hit, reported):
+    receipts, planned = {}, []
+    if event["event"] != "hit" or hit["damage_system"] != "classic" or hit["element"] not in ("cryo", "hydro"):
+        return receipts, planned
+    for rule in runtime.component_quota_rules:
+        selector = rule["quota"].get("ordinary_consume")
+        if not selector or not runtime.filter(selector, event, rule["id"]):
+            continue
+        effect = next(item for item in rule["effects"] if item["benefit_type_id"] == "benefit.base_add.all")
+        override = runtime.match_effect(rule["id"], effect["id"], hit["id"])
+        if override == "exclude" or override != "include" and effect.get("filter") and not runtime.filter(effect["filter"], event, rule["id"]):
+            continue
+        for instance in runtime.state[rule["id"]]["instances"]:
+            if not effective_recipient(rule, instance, hit["character"], runtime.frontline):
+                continue
+            key = rule["id"], instance["instance_id"]
+            balance = instance["quota"]
+            before = balance["team"]
+            consumed = before > 0
+            receipts[key] = consumed
+            planned.append((balance, {"type": "quota", "unit": UNIT, "pool": "team", "t": runtime.time/TICKS,
+                "cycle": event["origin"], "event_id": hit["id"], "target_id": event.get("target_id"),
+                "rule_id": key[0], "instance_id": key[1], "source_id": rule["source_id"],
+                "before": before, "after": before - int(consumed), "consumed": consumed,
+                "reason": "consumed" if consumed else "empty", "reported_damage": reported,
+                "component": "classic_" + hit["element"], "beneficiaries": [hit["character"]] if consumed else []}))
+    return receipts, planned

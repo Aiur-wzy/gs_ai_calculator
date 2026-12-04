@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+from genshin_engine.reaction_event_capabilities import OBSERVABLE_REACTION_TYPES
 
 from genshin_engine.rotation_schema import ACTION_TYPES, ELEMENTS, arr, obj
 
@@ -23,7 +24,7 @@ SELECTOR = obj({
     "action_type_ids": arr({"enum": list(ACTION_TYPES)}),
     "damage_type_ids": arr(ID),
     "elements": arr({"enum": [*ELEMENTS, "physical"]}),
-    "reaction_types": arr({"enum": ["vaporize", "melt", "swirl", "freeze"]}),
+    "reaction_types": arr({"enum": list(OBSERVABLE_REACTION_TYPES)}),
     "reaction_elements": arr({"enum": ELEMENTS}), "condition": ID,
     "owner_presence": {"enum": ["frontline", "any"]},
 }, ["event", "phase"])

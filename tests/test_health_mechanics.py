@@ -118,6 +118,28 @@ def test_health_attack_graph_uses_real_current_trigger_or_event_sample(sample,ex
     assert [h['attribute_inputs']['scaling'] for h in out['result']['hits']] == expected
 
 
+def test_continuous_attack_in_attribute_graph_uses_the_captured_health_state():
+    from test_attribute_graph_runtime import classify
+    from test_attribute_multistat_runtime import setup
+    t, r, m = setup((.2, .205, .4))
+    for action in r["actions"]:
+        action["repeat"] = {"mode":"once"}
+    _, _, health_model = health_fixture()
+    health = m["health_model"] = health_model["health_model"]
+    t["characters"][0]["stats"].update(hp=10000, base_hp=10000)
+    health["characters"][0].update(initial_hp_fraction=.4, initial_bond_fraction=0)
+    health["conditions"] = [{"id":"low", "character":"a", "quantity":"hp_fraction", "operator":"lt", "threshold":.5, **EVIDENCE}]
+    health["events"] = [operation("heal", .203, "heal", 2000)]
+    add(m, rule("hp_atk", "benefit.stat_add.atk", expression("max_hp", factor=.01),
+                beneficiaries={"mode":"self", "scope":"locked"},
+                trigger={"event":"health_state", "phase":"pre", "condition":"low"}, duration=0))
+    classify(m, "hp_atk", "a", "excluded")
+    m["hit_events"][-1]["self_snapshot_event"] = "cast"
+    output = execute_mechanics(t, r, m)
+    assert not output["issues"], output["issues"]
+    assert [hit["attribute_inputs"]["scaling"] for hit in output["result"]["hits"]] == [200,100,200]
+
+
 @pytest.mark.parametrize('mutation,code', [
     (lambda m:m['health_model']['events'].append(operation('x',.1,'heal',1,status='pending')), 'health_source_pending'),
     (lambda m:m['health_model']['events'].append(operation('x',.1,'heal',1,character='absent')), 'health_binding_invalid'),

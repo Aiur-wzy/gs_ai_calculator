@@ -41,8 +41,9 @@ from .provisional_entities import ENTITY_REF_SCHEMA, PROVISIONAL_ENTITIES_SCHEMA
 
 SLOTS = ("EQUIP_BRACER", "EQUIP_NECKLACE", "EQUIP_SHOES", "EQUIP_RING", "EQUIP_DRESS")
 STATS = ("atk", "hp", "def", "crit_rate", "crit_dmg", "em", "energy_recharge")
+HEALING_STATS = ("healing_bonus", "incoming_healing_bonus")
 ELEMENTS = ("all", "physical", "pyro", "hydro", "electro", "cryo", "anemo", "geo", "dendro")
-PANEL_STATS = (*STATS, *(f"dmg_bonus:{e}" for e in ELEMENTS))
+PANEL_STATS = (*STATS, *HEALING_STATS, *(f"dmg_bonus:{e}" for e in ELEMENTS))
 COMPOSER_VERSION = "1.33.0"
 
 
@@ -149,7 +150,7 @@ TEMPLATE = obj({"version": enum(2), "form": enum("resolved"), "id_registry_versi
         "resistance": {"type": "object", "additionalProperties": NUMBER},
         "defense_reduction": NUMBER, "defense_ignore": NUMBER}, ["level"]),
     "characters": arr(obj({**DISPLAY_TEXT, "id": TEXT, "level": POS_INT,
-        "stats": obj({**{s: {"type": "number", "minimum": 0} for s in (*STATS, "base_atk", "base_hp", "base_def")},
+        "stats": obj({**{s: {"type": "number", "minimum": 0} for s in (*STATS, *HEALING_STATS, "base_atk", "base_hp", "base_def", "static_atk_percent")},
                       "dmg_bonus": obj({e: NUMBER for e in ELEMENTS}, [])}, []),
         "extensions": EXTENSIONS}, ["id", "level", "stats"])),
     "switches": arr(obj({"t": NUMBER, "character": TEXT})), "buffs": arr(BUFF), "hits": arr(HIT),
@@ -185,6 +186,7 @@ CONDITION = obj({"condition_id": TEXT, "description": TEXT, "state": enum("confi
     "scope": enum("always", "intervals"), "intervals": arr(obj({"start": NUMBER, "end": NUMBER})),
     "evidence": SOURCES})
 PART = obj({"part_id": TEXT, "label": TEXT, "state": enum("resolved", "pending", "excluded"),
+    "reviewed_branches": {**arr(TEXT), "minItems": 1, "uniqueItems": True},
     "rule": nullable(RULE), "delivery": nullable(DELIVERY), "conditions": arr(CONDITION),
     "dependencies": obj({"mode": enum("source_only", "stat_rule", "manual_context"),
                          "context_fingerprint": nullable(TEXT), "note": TEXT}),

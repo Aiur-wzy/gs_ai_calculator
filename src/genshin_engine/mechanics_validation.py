@@ -112,6 +112,14 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
               or any("application" in h for h in [*model["hit_events"], *model["hit_patterns"]])):
             issues.append(_issue("missing_information", "元素附着或状态操作需要启用 elemental_model。", "mechanics_model"))
         issues.extend(validate_scene(model))
+        sources = model.get("vortex_mode_sources", [])
+        mode_ids = {source["id"] for source in sources}
+        if (len(mode_ids) != len(sources) or sources and not model.get("special_reaction_model", {}).get(
+                "replacements", {}).get("stellar_swirl", {}).get("enabled")):
+            issues.append(_issue("vortex_mode_source", "每个模式来源须有独立 ID 并启用星扩散风旋。", "vortex_mode_sources"))
+        for source in sources:
+            if source["status"] == "pending" or not source["source"].strip():
+                issues.append(_issue("vortex_mode_source_pending", "请注明战技转换、持续和引爆后窗口的来源。", source["id"], severity="pending"))
         if "special_reaction_model" in model:
             issues.extend(
                 _issue(
@@ -183,11 +191,23 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
         initial_ids = [x["rule_id"] for x in model["initial_state"]["rules"]]
         if len(set(initial_ids)) != len(initial_ids) or set(initial_ids) != set(ids):
             issues.append(_issue("initial_state", "每条规则须恰好声明一次初态（允许空实例）。", "mechanics_model.initial_state"))
+        initial_shared = {}
         for initial in model["initial_state"]["rules"]:
             rule = next((r for r in rules if r["id"] == initial["rule_id"]), None)
             if rule is None:
                 continue
             for inst in initial["instances"]:
+                shared = rule["stacking"].get("shared_key")
+                if shared and any(t > 0 for t in inst["remaining"]):
+                    for actor in inst["beneficiaries"]:
+                        prior = initial_shared.get((shared, actor))
+                        if prior is not None:
+                            issues.append(_issue("shared_buff_initial_source",
+                                "这名受益者在开场被两份互斥的共享效果同时覆盖。请保留实际生效来源及剩余时间。",
+                                "initial_state."+rule["id"], severity="pending", shared_key=shared, character=actor,
+                                rule_ids=[prior,rule["id"]]))
+                        else:
+                            initial_shared[shared,actor] = rule["id"]
                 if len(inst["remaining"]) > rule["stacking"]["max"] or not inst["remaining"] or not inst["beneficiaries"]:
                     issues.append(_issue("initial_state", "初始实例需要受益者和不超过上限的活跃层。", initial["rule_id"]))
                 quota = rule.get("quota")
@@ -197,6 +217,7 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                         issues.append(_issue("initial_state", "初始次数必须逐池明确，且为不超过容量的整数。", initial["rule_id"]))
                 if any(isinstance(e["value"], dict) and e["value"]["sample"] == "trigger" for e in rule["effects"]):
                     issues.append(_issue("unsupported", "一期不接受已有 trigger 冻结值的初始活跃实例。", initial["rule_id"]))
+        shared_positions = {}
         for rule in rules:
             path = f"mechanics_model.rules.{rule['id']}"
             if rule.get('resource_damage'):
@@ -223,7 +244,11 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                                                  event_id=manual['id']))
             selectors = [*([rule["trigger"]] if "event" in rule["trigger"] else []), *([rule["quota"]["consume"]] if rule.get("quota") else []),
                          *[e["filter"] for e in rule["effects"] if "filter" in e]]
+            if "ordinary_consume" in (rule.get("quota") or {}):
+                selectors.append(rule["quota"]["ordinary_consume"])
             for selector in selectors:
+                if selector.get("vortex_mode", {}).get("source_id") not in (None, *mode_ids):
+                    issues.append(_issue("vortex_mode_reference", "此处选择的流荡风旋来源尚未声明。", path))
                 resource_fields = set(selector) & {'resource_operations','resource_every','resource_modes'}
                 if selector['event']=='resource_change':
                     config=model.get('special_reaction_model',{}).get('replacements',{}).get('stellar_superconduct',{})
@@ -242,11 +267,11 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                     issues.append(_issue("action_admission_scope",
                         "动作接纳筛选只允许用于含明确动作ID的action_start规则触发。", path))
                 if selector["event"] == "elemental_reaction":
-                    if not reaction_event_available(model, selector["event"]) or not reaction_listener_phase_supported(selector):
-                        issues.append(_issue("unsupported", "自动反应触发需要元素模拟，且只支持反应后置相位。", path))
+                    if not reaction_event_available(model, selector["event"], selector.get("reaction_types", ())) or not reaction_listener_phase_supported(selector):
+                        issues.append(_issue("unsupported", "请提供对应的元素模型并使用 post。普通超载等来源需要 v4 的 ordinary_reactions 和真实元素接触。", path))
                 elif selector["event"] == "reaction_damage":
-                    if not reaction_event_available(model, selector["event"]):
-                        issues.append(_issue("unsupported", "reaction_damage需要普通扩散v2。", path))
+                    if not reaction_event_available(model, selector["event"], selector.get("reaction_types", ())):
+                        issues.append(_issue("unsupported", "所选来源尚未提供出伤。剧变反应请检查 v4 ordinary_reactions，原激化仅产生状态。", path))
                 elif "reaction_types" in selector:
                     issues.append(_issue("unused_field", "reaction_types 只能筛选自动反应事件。", path))
                 if "reaction_elements" in selector:
@@ -255,8 +280,13 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                         issues.append(_issue("unused_field", "reaction_elements仅用于v2反应或反应伤害。", path))
                     if not values or len(set(values)) != len(values):
                         issues.append(_issue("reference", "reaction_elements必须非空且不重复。", path))
-                if "owner_presence" in selector and (not _swirl_v2(model) or selector is not rule["trigger"]):
-                    issues.append(_issue("unused_field", "owner_presence仅用于v2规则触发，不撤销已激活收益。", path))
+                if "owner_presence" in selector and selector is not rule["trigger"]:
+                    issues.append(_issue("unused_field", "owner_presence用于规则触发，不撤销已激活收益。", path))
+                if "critical_outcome" in selector and (selector.get("event"), selector.get("phase")) != ("hit", "post"):
+                    issues.append(_issue("critical_outcome_phase", "暴击情景须在真实命中的 post 阶段读取。", path))
+                if "positive_damage" in selector and (selector is not rule["trigger"]
+                        or (selector.get("event"), selector.get("phase")) != ("hit", "post")):
+                    issues.append(_issue("hit_damage_outcome_phase", "实际伤害条件须在真实命中的 post 阶段作为触发条件读取。", path))
                 if "freeze" in selector.get("reaction_types", []) and not _freeze_reference(model):
                     issues.append(_issue("unsupported", "冻结筛选需要冻结参考模型。", path))
                 if "swirl" in selector.get("reaction_types", []) and not _swirl_v2(model):
@@ -267,8 +297,13 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                 issues.append(_issue(code, message, path + ".beneficiaries"))
             if rule["beneficiaries"]["mode"] == "characters" and not rule["beneficiaries"].get("characters"):
                 issues.append(_issue("missing_information", "明确角色模式需要非空角色列表。", path))
-            if rule["timing"]["duration"] <= 0 and rule["effects"]:
+            if rule["timing"]["duration"] <= 0 and rule["effects"] and rule["trigger"].get("event") != "health_state":
                 issues.append(_issue("value", "有收益的规则持续时间必须大于 0。", path))
+            if shared := rule["stacking"].get("shared_key"):
+                position = rule["beneficiaries"]["scope"]
+                if (rule["stacking"]["max"] != 1 or rule["stacking"]["policy"] not in ("refresh", "replace")
+                        or rule.get("quota") or shared_positions.setdefault(shared, position) != position):
+                    issues.append(_issue("shared_buff_scope", "共用刷新需要单层、相同的前后台取样范围及 refresh 或 replace。独立次数使用次数池。", path + ".stacking"))
             if rule["stacking"]["add"] > rule["stacking"]["max"]:
                 issues.append(_issue("value", "新增层数不可超过上限。", path))
             effect_ids = [e["id"] for e in rule["effects"]]
@@ -283,16 +318,24 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                     and rule["beneficiaries"]["mode"] not in ("team", "characters", "self")):
                 issues.append(_issue("offfield_beneficiary_mode", "后台筛选需要全队、自身或显式角色名单。", path + ".beneficiaries"))
             quota = rule.get("quota")
+            if quota and "ordinary_consume" in quota:
+                ordinary = quota["ordinary_consume"]
+                if (quota.get("unit") != "damage_component_target" or ordinary["event"] != "hit"
+                        or ordinary["phase"] != "pre" or not ordinary.get("elements")
+                        or not set(ordinary["elements"]) <= {"cryo", "hydro"}):
+                    issues.append(_issue("ordinary_component_quota", "共池普通分支需要水／冰普通命中 hit/pre。", path + ".quota.ordinary_consume"))
             if quota and quota.get("unit") == "damage_component_target":
                 consume = quota["consume"]
+                expected_effects = ["benefit.reaction_flat.all"]
+                if "ordinary_consume" in quota:
+                    expected_effects.append("benefit.base_add.all")
                 if (quota["scope"] != "team" or consume["event"] != "reaction_damage"
                         or consume.get("reaction_types") != ["stellar_swirl"]
                         or rule["beneficiaries"]["scope"] not in ("current_frontline", "current_offfield")
                         or rule["beneficiaries"]["mode"] not in ("team", "characters", "self")
                         or rule["trigger"].get("event") not in ("action_start", "action_end", "switch")
                         or rule["stacking"]["max"] != 1 or rule.get("resources") or rule.get("resource_gate")
-                        or len(rule["effects"]) != 1
-                        or rule["effects"][0]["benefit_type_id"] != "benefit.reaction_flat.all"):
+                        or sorted(effect["benefit_type_id"] for effect in rule["effects"]) != sorted(expected_effects)):
                     issues.append(_issue("damage_component_quota_scope",
                         "星扩散按段与目标扣层需要动作或切换激活、单层团队实例、前台或后台受益范围及一份反应基础加值。",
                         path + ".quota"))
@@ -331,12 +374,17 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                     if value.get("min", float("-inf")) > value.get("max", float("inf")):
                         issues.append(_issue("value", "表达式下限不可大于上限。", path))
             for resource in rule.get("resources", []):
-                required = ["amounts"] if resource["kind"] == "energy_direct" else ["count", "particle_type", "element", "travel_time"]
+                fields = {"energy_direct": {"amounts"}, "particles": {"count", "particle_type", "element", "travel_time"},
+                          "cooldown_restore": {"character", "group", "operation", "charges"}}
+                required = sorted(fields[resource["kind"]])
                 if any(k not in resource for k in required):
                     issues.append(_issue("missing_information", "资源声明缺少 " + ",".join(required), path))
                 if resource["kind"] == "energy_direct" and not resource.get("amounts"):
                     issues.append(_issue("missing_information", "固定回能需要明确目标和数值。", path))
-                inapplicable = (set(resource) & {"count", "element", "particle_type", "travel_time", *PARTICLE_MODE_FIELDS}) if resource["kind"] == "energy_direct" else (set(resource) & {"amounts"})
+                allowed = fields[resource["kind"]] | (set(PARTICLE_MODE_FIELDS) if resource["kind"] == "particles" else set())
+                inapplicable = set(resource) - allowed - {"id", "kind", "delay", "source_part"}
+                if resource["kind"] == "cooldown_restore" and (rule["trigger"].get("event"), rule["trigger"].get("phase")) != ("hit", "post"):
+                    issues.append(_issue("cooldown_restore_trigger", "命中恢复次数需要实际 hit/post 触发。独立恢复可在动作轴声明。", path))
                 if inapplicable:
                     issues.append(_issue("unused_field", "资源声明包含不适用于本类型的字段。", path, fields=sorted(inapplicable)))
                 if resource["kind"] == "particles" and (problem := quantity_model_issue(resource)):
@@ -371,6 +419,8 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                 if event["kind"] == "bloom_core_conversion_open":
                     _tick(event["duration_seconds"])
                     _tick(event["replacement_lifetime_seconds"])
+                if event["kind"] == "bloom_core_bounty_open":
+                    _tick(event["core_lifetime_seconds"])
             except ValueError as exc:
                 issues.append(_issue("time_precision", str(exc), event["id"]))
             repeat = event["repeat"]
@@ -392,7 +442,9 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
                     event["id"]))
             if event["kind"].startswith("bloom_core_") and not _multi_aura_v4(model):
                 issues.append(_issue("bloom_conversion_ruleset", "草原核转化与吸收需要gauge-multi-aura-v4。", event["id"]))
-            elif event["kind"].startswith("bloom_core_") and not (
+            elif event["kind"] in ("bloom_core_contact", "bloom_core_bounty_open") and not model.get("elemental_model", {}).get("ordinary_reactions"):
+                issues.append(_issue("ordinary_core_authority_required", "需要在元素模型启用有来源的 ordinary_reactions。", event["id"]))
+            elif event["kind"] in ("bloom_core_absorb", "bloom_core_conversion_open") and not (
                 model.get("special_reaction_model", {}).get("replacements", {}).get("lunar_bloom") or {}
             ).get("enabled"):
                 issues.append(_issue("special_switch_disabled", "草原核转化与吸收需要启用月绽放的草原核运行时。", event["id"]))
@@ -442,6 +494,14 @@ def validate_mechanics_model(model, *, attribute_author=False, attribute_limits=
 def _selector(selector, event):
     if selector.get("event") != event["event"]:
         return False
+    if "critical_outcome" in selector and selector["critical_outcome"] != event.get("critical_outcome"):
+        return False
+    if "positive_damage" in selector and selector["positive_damage"] != event.get("positive_damage"):
+        return False
+    if "health_outcome" in selector:
+        from genshin_engine.health_runtime import health_outcome_matches
+        if not health_outcome_matches(selector["health_outcome"], event.get("health_receipt", {})):
+            return False
     if 'resource_operations' in selector and event.get('resource_operation') not in selector['resource_operations']:
         return False
     if 'resource_modes' in selector and event.get('resource_mode') not in selector['resource_modes']:

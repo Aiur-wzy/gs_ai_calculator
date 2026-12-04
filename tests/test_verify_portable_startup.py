@@ -11,9 +11,14 @@ from scripts import verify_portable_startup as probe
 from tests.test_portable_layout import make_portable
 
 
-def test_default_path_probe_has_no_data_override_and_reads_back_real_identity(tmp_path, monkeypatch):
+@pytest.mark.parametrize("special_outcome", [None, "verified", "not_executed", "review_mismatch"])
+def test_default_path_probe_has_no_data_override_and_reads_back_real_identity(tmp_path, monkeypatch, special_outcome):
     root, app = make_portable(tmp_path)
     report = tmp_path / "reports/portable.json"
+    plan = None
+    if special_outcome is not None:
+        plan = tmp_path / "special.plan.json"
+        plan.write_text("{}", encoding="utf-8")
     expected = probe.sha(app / "_internal/bundled/genshin.db")
     monkeypatch.setattr(probe, "load_database_release_manifest", lambda _:
                         {"database": {"sha256": expected}})
@@ -27,17 +32,36 @@ def test_default_path_probe_has_no_data_override_and_reads_back_real_identity(tm
             shutil.copy2(app / "_internal/bundled/genshin.db", root / "data/genshin.db")
             shutil.copy2(app / "_internal/bundled/release-pair-manifest.json", root / "data/release-pair-live-manifest.json")
             data = {}
-        else:
-            assert command[1:3] == ["db", "catalog"]
+        elif command[1:3] == ["db", "catalog"]:
             assert json.loads(Path(command[-1]).read_text("utf-8"))["query"] == "凯亚"
             data = {"items": [{"id": 10000015, "name": "凯亚", "publication": {"entity_status": "released"}}]}
+        elif command[1:3] == ["equipment", "calc"]:
+            assert Path(command[command.index("--plan") + 1]) == plan
+            Path(command[command.index("--output") + 1]).write_text("saved", encoding="utf-8")
+            data = {"task_admission": "accepted", "summary": {"total_damage": 100},
+                "validation_scope": {"special_reactions": {"execution_observed": special_outcome != "not_executed",
+                    "trace_event_count": 1}}}
+        else:
+            assert command[1:3] == ["equipment", "review"]
+            assert Path(command[-1]).read_text("utf-8") == "saved"
+            data = {"validation": "saved_result_fingerprint",
+                    "calculation_totals": {"total_damage": 101 if special_outcome == "review_mismatch" else 100}}
         return SimpleNamespace(returncode=0, stdout=json.dumps({"code": 0, "data": data}).encode(), stderr=b"")
     monkeypatch.setattr(probe.subprocess, "run", frozen_cli)
-    result = probe.qualify(app, report)
+    if special_outcome in {"not_executed", "review_mismatch"}:
+        with pytest.raises(ValueError, match="Portable .*did not"):
+            probe.qualify(app, report, calculation_plan=plan)
+        assert json.loads(report.read_text("utf-8"))["status"] == "failed"
+        return
+    result = probe.qualify(app, report, calculation_plan=plan)
     assert result["status"] == "verified" and result["database_sha256"] == expected
     assert (root / "data/genshin.db").exists()
     assert json.loads(report.read_text("utf-8"))["explicit_data_dir"] is False
-    assert set(result["command_seconds"]) == {"initialization", "catalog_first", "catalog_warm"}
+    expected_commands = {"initialization", "catalog_first", "catalog_warm"}
+    if special_outcome == "verified":
+        expected_commands.update({"special_calculation", "special_review"})
+        assert result["special_calculation"]["cold_review"] == "verified"
+    assert set(result["command_seconds"]) == expected_commands
 
 
 def test_probe_never_clears_existing_profile(tmp_path, monkeypatch):

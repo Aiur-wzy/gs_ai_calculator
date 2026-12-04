@@ -50584,8 +50584,8 @@
     "dist/assets/legacy-foundation-CglzCLGW.js.map": "384f558fd011f726eacc9b10a45afad66f18fc404f0e56d7dc2ab5be4c3cd327",
     "dist/assets/store-6rdbn6Kr.js": "da85dd350130e3e58807c5696b2ba887cbcf46038fe997c8ab228a36ba93fd53",
     "dist/assets/store-6rdbn6Kr.js.map": "665e5f66aa514f8794beb8c6824fecbb3417385efe7d1878b17a9beec0476e74",
-    "dist/business/business-ui.js": "6b36502f00f52f96909dfd53fa54e1b3deeac6a06c0f6a16045341ecee4bb994",
-    "dist/business/business-ui.js.map": "e33d76bb15dec1b8d812747fd7767adb9908fa7b16a035e5de84544e70a41ffe",
+    "dist/business/business-ui.js": "183ddb558eb783591589a306511ca8ca95dce585e9d7e6e001c1aabf48feecc0",
+    "dist/business/business-ui.js.map": "1c747a6da9787cbb4caf3ba24eed31d64980e7853f723b5de84707b3c6bdf62d",
     "dist/index.html": "eb8b519e77ce57f763546a2c8d5913588402a3cb0ae522e0c2712d50db160bb5",
     "dist/legacy/gui-foundation-v2.js": "612068983cf2d628ce91713d65db08a2ae1bcd742663536b2ee5ec850a344aaf",
     "dist/legacy/gui-foundation-v2.js.map": "112cdbec5b072fdb34e3be428d737ef98e9bf61e98dbadf3a3860340febef783",
@@ -50603,9 +50603,9 @@
     "packages/dsh-client-domain/package.json": "536ed127b0df4a984b249fad156010879d215004b139d79d9e1d01f353b39cfb",
     "pnpm-lock.yaml": "9601930796fe641de1356570c6c634131541de3685578a07530647a55b053274"
   },
-  "asset_closure_hash": "6a08ca4987a3eb0e005f93edd2055a8789430310f2613d0d9d3cf2dd278059f0",
+  "asset_closure_hash": "54454042e943933e4eb50e40f9af263b4145dfe1492ac7753dba234c0c839df5",
   "client_composition_hash": "ddbc955cfc025752fd15fafa2728739fad8fe4151bd05ebde52b1ff50de80cbd",
   "client_accepted_hash": "03f7c9e336a7a2c24e403f112b9bbfac42fb12f1991f23d4b7c24fc79ca78f4e",
   "client_accepted_semantic_hash": "33ad4a3f049f4f123c8dbe6c5f5a16fde7310db0dc2cfdcfe5a5613e35cc640e",
-  "manifest_hash": "ef651d8e5cb3b8d77c788b8f11f7d251ff3511fea4109829d94d433e84c62449"
+  "manifest_hash": "a67c6b4c40a82ac97eb71f4d108dc0fd049f4433e059a8592f4ee5b9d51ea92d"
 }

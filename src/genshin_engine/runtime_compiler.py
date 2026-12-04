@@ -13,6 +13,7 @@ import math
 import re
 from decimal import Decimal
 
+from genshin_runtime.equipment_effect_snapshots import burst_mapping, recipe as equipment_recipe
 from genshin_runtime.normalization import for_commit, verify_receipt
 
 PROFILE_ID = "equipment-effects-fixed-single-player"
@@ -54,10 +55,11 @@ def compiler_caps():
                     "profile_version": {"const": PROFILE_VERSION},
                     "accepted_assumptions_fingerprint": {"type": ["string", "null"]},
                     **{name: {"const": True} for name in _SCENARIO_FLAGS},
+                    "single_unique_provider": {"type": "boolean"},
                     "max_party_distance": {"type": "number", "minimum": 0, "maximum": 40},
                     "static_policy": {"enum": ["execute", "included"]}}},
             "supported": ["单一零初值参数装配", "分类静态增伤", "成功爆发触发全队基础攻击加成"],
-            "unsupported": ["动作/命中自动生成", "多提供者唯一效果冲突", "一般全局变量/实体/反应",
+            "unsupported": ["动作/命中自动生成", "没有已核实共享规则的多提供者唯一效果冲突", "一般全局变量/实体/反应",
                             "未知字段或不同哨兵值", "无分类承载的已含静态增伤"],
             "gameplay_semantics": "仅在明确采用的适配假设和场景范围内执行，非完整游戏验证"}
 
@@ -245,9 +247,13 @@ class _Compiler:
         for key, value in _DEFAULT_CONTAINER.items():
             self.exact(mod[key], value, mp + "/" + key,
                        "仅按精确默认值采用受限适配，不将modifier耐久作为攻击附着量。")
+        shared_team = bool(equipment_recipe(self.bundle, "burst_team_attack")
+                           and names[0] == "UNIQUE_Relic_TeamAtkupAfterElementalBurst")
+        unique_scope = ("同队多位提供者触发后刷新一份攻击加成；每次爆发保留各自来源。"
+                        if shared_team else "常量参数、单一提供者、无恢复/死亡/离队/形态或装备变化；不复现一般重应用与争抢语义。")
         for key in ("reApplyModifierOnStateChange", "isUnique"):
             self.exact(mod[key], True, mp + "/" + key,
-                       "常量参数、单一提供者、无恢复/死亡/离队/形态或装备变化；不复现一般重应用与争抢语义。")
+                       unique_scope)
         self.exact(mod["buffID"], 10001, mp + "/buffID",
                    "固定状态标识不参与本模型伤害运算；没有监听该状态的其它未知来源。")
         self.exact(mod["state"], "AttackUp", mp + "/state",
@@ -265,6 +271,8 @@ class _Compiler:
                 "effects": [{"id": "value", "benefit_type_id": "benefit.stat_pct.atk", "value": amount, "domain": "self"}],
                 "status": "assumed", "source": "上游结构编译；明确适配profile下的成功爆发语义"}
         self.kind = "burst_team_attack"
+        if shared_team:
+            rule["stacking"]["shared_key"] = "equipment.15007.4.team_attack"
         self.rules.append(rule)
         self.initial.append({"rule_id": rid, "cooldown_remaining": 0, "instances": []})
         self.parts.append(self.part({"kind": "mechanics", "rule_id": rid}, {"kind": "mechanics"}, "上游爆发触发全队攻击加成"))
@@ -391,6 +399,9 @@ class _Compiler:
         self.exact(self.scenario["profile_id"], PROFILE_ID, "/scenario/profile_id")
         self.exact(self.scenario["profile_version"], PROFILE_VERSION, "/scenario/profile_version")
         for key in _SCENARIO_FLAGS:
+            if key == "single_unique_provider" and self.scenario[key] is False and (
+                    self.kind == "static_damage" or self.rules and all(r["stacking"].get("shared_key") for r in self.rules)):
+                continue
             self.exact(self.scenario[key], True, "/scenario/" + key)
         distance = self.scalar(self.scenario["max_party_distance"], "/scenario/max_party_distance")
         if not 0 <= distance <= 40:
@@ -424,6 +435,7 @@ def compile_source(bundle, owner, source_id, scenario, period):
         if expected_profile is not None or isinstance(bundle, dict) and "normalization" in bundle:
             try:
                 normalization = verify_receipt(bundle.get("normalization"), commit=commit)
+                normalization = burst_mapping(bundle, normalization, _hash)
                 view = copy.deepcopy(bundle)
                 talent = view.get("talent")
                 if isinstance(talent, dict) and "operations" in talent:
@@ -479,6 +491,8 @@ def compile_source(bundle, owner, source_id, scenario, period):
             pass
         except (TypeError, ValueError, KeyError) as exc:
             c.issues.append({"code": "invalid_scenario", "path": "/scenario", "message": str(exc), "severity": "error"})
+    if c.issues and all(issue["path"] == "/scenario/accepted_assumptions_fingerprint" for issue in c.issues):
+        out["required_confirmation"] = {"accepted_assumptions_fingerprint": assumption_fp}
     invalid = any(i.get("severity") == "error" for i in c.issues)
     status = "invalid" if invalid else "pending" if c.issues else "ready"
     out.update(status=status, execution_status=status,
