@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>原神拉表 · DSH 工作台插件</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+    body { max-width: 43rem; padding: 2rem 1rem; margin: auto; line-height: 1.65; }
+    h1, h2 { line-height: 1.25; }
+    h2 { margin-top: 1.75rem; }
+    a { text-underline-offset: .16em; }
+    li + li { margin-top: .35rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="项目下载"><a href="../">原神拉表下载首页</a></nav>
+    <h1>原神拉表 · DSH 工作台插件</h1>
+    <p><strong>版本 0.1.0</strong> · Windows x64 · 实测 DeepSeek Harness 0.2.2-rc.5</p>
+    <p>在 DSH 中编队、编辑排轴、查看动作、效果和伤害三轴，审核助手提交的方案并保存计算报告。</p>
+    <h2>下载</h2>
+    <ul>
+      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.1.0/genshin-calc-dsh-genshin-0.1.0.tgz">下载插件</a>。在工作台内联网安装引擎和数据库。</li>
+      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.1.0/GenshinCalc-DSH-0.1.0-windows-x64-offline.zip">下载完整离线包</a>。包含插件、引擎和数据库，使用前需安装 DSH。</li>
+      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.1.0/SHA256SUMS.txt">校验下载文件</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/tag/dsh-plugin-v0.1.0">发行说明</a></li>
+    </ul>
+    <h2>安装与更新</h2>
+    <ol>
+      <li>在 <a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5">DeepSeek Harness</a> 中打开「插件 → 添加插件」，填入下载的 <code>.tgz</code> 文件完整路径，安装后点「立即启用」。离线包请先解压，再填写其中的 <code>plugin.tgz</code> 路径。具体过程见<a href="https://github.com/Aiur-wzy/gs_ai_calculator/blob/dsh-plugin-v0.1.0/plugins/dsh-genshin/README.md">插件安装说明</a>。</li>
+      <li>从 DSH 侧栏进入「原神拉表 → 组件更新」。联网安装时点「检查更新」。离线安装时解压完整包，选择其中的 <code>components/index.json</code>。</li>
+      <li>核对安装位置和版本，再确认安装。完成后可以在「快速看轴」打开内置样例试算。</li>
+    </ol>
+    <p>后续在「组件更新」查看引擎、数据库和插件版本。插件本身由 DSH 插件管理器安装和升级。桌面聊天使用可调宽的同窗分栏。</p>
+    <h2>资料来源与反馈</h2>
+    <p>本项目与游戏及 DSH 官方无隶属关系。游戏资料来自公开上游，仅供学习参考。使用未上线或状态未知的资料前需确认。Windows 可执行工件的来源和校验值见发行附件。</p>
+    <p><a href="https://github.com/Aiur-wzy/gs_ai_calculator">源代码</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/issues">反馈问题</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/blob/main/docs/data-notice.md">游戏数据声明</a></p>
+  </main>
+</body>
+</html>
