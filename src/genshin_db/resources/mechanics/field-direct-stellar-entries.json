@@ -1,0 +1,92 @@
+{
+  "compatible_catalog_hashes": [
+    "4295ec106fe279b69f188d18c85dcec028fef503a46cb7cac113da4ea6efc7b8"
+  ],
+  "entries": [
+    {
+      "character_id": 10000058,
+      "display_name": "八重神子（强化）",
+      "required_skill_depot_id": 5801,
+      "form_selection_required": false,
+      "capability_tags": [
+        "native_direct_damage.stellar_superconduct.in_field"
+      ],
+      "runtime_profile_id": "native.direct-stellar.in-field.v1",
+      "runtime_support_status": "supported",
+      "evidence": {
+        "proud_skill_group_id": 5851,
+        "proud_skill_id": 585101,
+        "desc_text_map_hash": "4187582787"
+      },
+      "entry_fingerprint": "4d041e988ebda8fbc0c968d9dd15e6bac2aa8ec585137142388b6c23507745dc"
+    },
+    {
+      "character_id": 10000035,
+      "display_name": "七七（强化）",
+      "required_skill_depot_id": 3501,
+      "form_selection_required": false,
+      "capability_tags": [
+        "native_direct_damage.stellar_superconduct.in_field"
+      ],
+      "runtime_profile_id": "native.direct-stellar.in-field.v1",
+      "runtime_support_status": "supported",
+      "evidence": {
+        "proud_skill_group_id": 3551,
+        "proud_skill_id": 355101,
+        "desc_text_map_hash": "2312833323"
+      },
+      "entry_fingerprint": "11eb9a8e8deabfd825ac673d699ab8e450e4716ba76f4d782f758a1307d4bfc5"
+    },
+    {
+      "character_id": 10000071,
+      "display_name": "赛诺（强化）",
+      "required_skill_depot_id": 7101,
+      "form_selection_required": false,
+      "capability_tags": [
+        "native_direct_damage.stellar_superconduct.in_field"
+      ],
+      "runtime_profile_id": "native.direct-stellar.in-field.v1",
+      "runtime_support_status": "supported",
+      "evidence": {
+        "proud_skill_group_id": 7124,
+        "proud_skill_id": 712401,
+        "desc_text_map_hash": "3199222859"
+      },
+      "entry_fingerprint": "456e86e7f4143c6255a860f6e10f86f218df499441957536e658e343cd6c0245"
+    },
+    {
+      "character_id": 10000086,
+      "display_name": "莱欧斯利（强化）",
+      "required_skill_depot_id": 8601,
+      "form_selection_required": false,
+      "capability_tags": [
+        "native_direct_damage.stellar_superconduct.in_field"
+      ],
+      "runtime_profile_id": "native.direct-stellar.in-field.v1",
+      "runtime_support_status": "supported",
+      "evidence": {
+        "proud_skill_group_id": 8651,
+        "proud_skill_id": 865101,
+        "desc_text_map_hash": "351616235"
+      },
+      "entry_fingerprint": "53e0936de8ec54c5ac476054e1bd77d8e75e5d6175f1a1016d09873b1f407428"
+    },
+    {
+      "character_id": 10000109,
+      "display_name": "梦见月瑞希（强化）",
+      "required_skill_depot_id": 10901,
+      "form_selection_required": false,
+      "capability_tags": [
+        "native_direct_damage.stellar_swirl.after_trigger"
+      ],
+      "runtime_profile_id": "native.direct-stellar.after-swirl.v1",
+      "runtime_support_status": "supported",
+      "evidence": {
+        "proud_skill_group_id": 10951,
+        "proud_skill_id": 1095101,
+        "desc_text_map_hash": "4100779307"
+      },
+      "entry_fingerprint": "8795c129a0f6089f4505f5297ea952c40c6a7814fe12b9f27737427e9dcaf0e0"
+    }
+  ]
+}

@@ -22,6 +22,22 @@ REQUIRED_CAPABILITY_TAGS = {
     for reaction_type in SPECIAL_REACTION_TYPES
 }
 
+# A qualified party can enable the reaction even when the hit owner cannot.
+FIELD_DIRECT_STELLAR_TAG = "native_direct_damage.stellar_superconduct.in_field"
+SWIRL_DIRECT_STELLAR_TAG = "native_direct_damage.stellar_swirl.after_trigger"
+SWIRL_DIRECT_WINDOW_SECONDS = 8
+DIRECT_ONLY_TAGS = {
+    "stellar_superconduct": FIELD_DIRECT_STELLAR_TAG,
+    "stellar_swirl": SWIRL_DIRECT_STELLAR_TAG,
+}
+PARTY_CAPABILITY_TAGS = frozenset((*REQUIRED_CAPABILITY_TAGS.values(), *DIRECT_ONLY_TAGS.values()))
+
+
+def supports_direct_damage(tags, reaction_type):
+    return (REQUIRED_CAPABILITY_TAGS.get(reaction_type) in tags
+            or reaction_type in DIRECT_ONLY_TAGS and DIRECT_ONLY_TAGS[reaction_type] in tags)
+
+
 _STELLAR_SWIRL_REACTION_TYPES = (
     "stellar_swirl_anemo",
     "stellar_swirl_cryo_lv2",

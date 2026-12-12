@@ -53,7 +53,7 @@ class MultiAuraContact:
         self.freeze_child = state.freeze_state
         frozen_active = bool(self.freeze_child and self.freeze_child.frozen)
         self.non_freeze_auras = [name for name in state.auras if name not in ("hydro", "cryo")]
-        if frozen_active and (element not in ("hydro", "cryo", "anemo") or self.non_freeze_auras):
+        if frozen_active and (element not in ("hydro", "cryo", "anemo", "electro") or self.non_freeze_auras):
             raise self.pending_error(
                 "unsupported_frozen_reaction",
                 "Frozen与本次元素/共存底的交互尚未纳入v4；事件已原子回滚。",

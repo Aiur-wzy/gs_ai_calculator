@@ -15,6 +15,7 @@ from genshin_engine.special_reaction_actual import (
     validate_direct_stellar_damage_profile,
     validate_special_reaction_model,
 )
+from genshin_engine.special_reaction_contracts import supports_direct_damage
 from genshin_engine.special_reaction_capabilities import (
     load_reviewed_special_reaction_capabilities,
     special_reaction_capability_entry,
@@ -387,8 +388,7 @@ def validate_special_reaction_bindings(
                     ability_binding=copy.deepcopy(binding),
                     action_binding=copy.deepcopy(actual),
                 ))
-            elif REQUIRED_CAPABILITY_TAGS.get(stellar_type) not in tags_by_character.get(
-                    binding["character_id"], set()):
+            elif not supports_direct_damage(tags_by_character.get(binding["character_id"], ()), stellar_type):
                 issues.append(_issue(
                     "direct_special_owner_capability_unproven",
                     "星烁能力直伤角色本人缺少对应反应的数据库能力标签。", path,

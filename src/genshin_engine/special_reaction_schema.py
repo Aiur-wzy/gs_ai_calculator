@@ -19,8 +19,13 @@ from genshin_engine.special_reaction_capabilities import (
     SPECIAL_CAPABILITY_SNAPSHOT_MATCH,
     SPECIAL_CAPABILITY_VERSION_LINE,
     special_reaction_capability_catalog,
+    effective_capability_entries,
 )
 from genshin_engine.special_reaction_contracts import (
+    FIELD_DIRECT_STELLAR_TAG,
+    PARTY_CAPABILITY_TAGS,
+    SWIRL_DIRECT_STELLAR_TAG,
+    SWIRL_DIRECT_WINDOW_SECONDS,
     DIRECT_ABILITY_BINDING_KEYS,
     DIRECT_LUNAR_ELEMENTS,
     DIRECT_LUNAR_SCALING_STATS,
@@ -79,9 +84,9 @@ PARTY_CAPABILITY_SCHEMA = obj({
     "db_character_id": {"type": "integer", "minimum": 1},
     "skill_depot_id": {"type": "integer", "minimum": 1},
     "capability_tags": {
-        **arr({"enum": sorted(REQUIRED_CAPABILITY_TAGS.values())}),
+        **arr({"enum": sorted(PARTY_CAPABILITY_TAGS)}),
         "minItems": 1,
-        "maxItems": len(SPECIAL_REACTION_TYPES),
+        "maxItems": len(PARTY_CAPABILITY_TAGS),
         "uniqueItems": True,
     },
     "version_line": {"const": SPECIAL_CAPABILITY_VERSION_LINE},
@@ -321,6 +326,18 @@ def special_reaction_input_capabilities() -> dict:
             "registry": special_handler_registry_capabilities(),
         },
         "required_capability_tags": dict(REQUIRED_CAPABILITY_TAGS),
+        "field_direct_damage": {"tag": FIELD_DIRECT_STELLAR_TAG, "family": "stellar_superconduct",
+                              "requires_active_field": True, "can_enable_replacement": False},
+        "after_swirl_direct_damage": {
+            "tag": SWIRL_DIRECT_STELLAR_TAG, "family": "stellar_swirl",
+            "requires_same_area_trigger": True, "window_seconds": SWIRL_DIRECT_WINDOW_SECONDS,
+            "end_exclusive": True, "can_enable_replacement": False,
+        },
+        "direct_only_characters": [
+            {key: row[key] for key in ("character_id", "display_name", "capability_tags", "runtime_support_status")}
+            for row in effective_capability_entries(catalog)
+            if any(tag.startswith("native_direct_damage.") for tag in row["capability_tags"])
+        ],
         "capability_catalog": {
             "catalog_id": catalog["collection_id"],
             "revision": catalog["revision"],
@@ -329,7 +346,8 @@ def special_reaction_input_capabilities() -> dict:
             "catalog_track": SPECIAL_CAPABILITY_CATALOG_TRACK,
             "source_upstream_commit": catalog["source_upstream_commit"],
             "source_target_version": catalog["source_target_version"],
-            "entry_count": len(catalog["entries"]),
+            "entry_count": len(effective_capability_entries(catalog)),
+            "database_entry_count": len(catalog["entries"]),
         },
         "operations": [
             "stellar_resource_operation", "lunar_bloom_consume", "lunar_bloom_reserve_grant", "direct_lunar_damage", "direct_stellar_damage"],

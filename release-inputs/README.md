@@ -1,5 +1,7 @@
 # 发行构建输入
 
+1.0.6 的前代是正式安装版 1.0.5 配对 13。构建使用 `accepted-1.0.5/release-pair-manifest.json` 和 `accepted-1.0.5/database-release-manifest.json`。数据库仍为 7.2.54-r1。
+
 1.0.5 使用已签名的安装版配对 12 作为直接前代。清单保存在 `accepted-1.0.4-r2/release-pair-manifest.json`，来自正式 v3 索引。数据库继续使用 `1.0.4-r2/database-release-manifest.json`。便携包单独验收。
 
 App **1.0.4-r2** 构建使用 `accepted-1.0.4/release-pair-manifest.json` 作为上一份已验收的便携候选配对；它不构成公开更新路径。公开 1.0.3 的升级起点由 `accepted-1.0.3/stable-latest.json` 保留。本次精确数据库清单是 `1.0.4-r2/database-release-manifest.json`。构建须保留三个文件的原始字节。

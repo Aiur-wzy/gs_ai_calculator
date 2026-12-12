@@ -8,6 +8,10 @@ from genshin_db.capability_catalog_build import (
     CATALOG_META_KEY,
     CATALOG_REVIEW_META_KEY,
     _SOURCES,
+    _binding,
+    _changes,
+    _discovered,
+    _evidence_source,
     _fingerprint,
     publish_capability_catalog,
 )
@@ -83,3 +87,30 @@ def test_capability_catalog_comes_from_matching_source_evidence(tmp_path, descri
         row = catalog["entries"][0]
         assert row["runtime_support_status"] == status
         assert row["evidence"]["desc_text_map_hash"] == ("7002" if present else "7001")
+
+
+def test_enhanced_damage_discovery_and_carry_forward_check_the_actual_burst(tmp_path):
+    with closing(_database(tmp_path / "upgrade.db", BASE)) as conn:
+        def put(table, data):
+            conn.execute("INSERT OR REPLACE INTO raw_table VALUES (?, ?)", (table, json.dumps(data)))
+
+        put("AvatarSkillDepotExcelConfigData", [{
+            "id": 20, "energySkill": 42, "specialProudSkillOpens": [{"proudSkillGroupId": 30}],
+        }])
+        put("AvatarSkillExcelConfigData", [{"id": 42, "uniqueDescTextMapHash": 7002}])
+        texts = {"7001": "处于极星辉域时，进入辉映·星超导状态。",
+                 "7002": "额外造成一次视为{LINK#N10}星超导{/LINK}反应伤害的冰元素伤害。"}
+        put("TextMap_MediumCHS", texts)
+        source = _evidence_source(conn)
+        candidate, = _discovered(source, set())
+        assert candidate["kind"] == "enhanced_direct_damage" and candidate["status"] == "pending"
+        assert candidate["phrases"] == ["星超导"]
+        entry = {"character_id": 10, "required_skill_depot_id": 20, "form_selection_required": False,
+                 "runtime_profile_id": "native.direct-stellar.in-field.v1",
+                 "evidence": {"proud_skill_id": 31, "proud_skill_group_id": 30, "desc_text_map_hash": "7001"}}
+        before = _binding(source, entry)
+        assert before and _changes(before, before, entry) is None
+        put("TextMap_MediumCHS", {**texts, "7002": "使星超导反应伤害提高50%。"})
+        changed = _evidence_source(conn)
+        assert _discovered(changed, set()) == []
+        assert _changes(before, _binding(changed, entry), entry) == "target_binding_missing"

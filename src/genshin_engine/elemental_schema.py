@@ -225,6 +225,7 @@ def elemental_capabilities():
             "unfreezable_resolution": "仅freezable=false时生效；省略默认coexist（default_scenario），Agent显式选择记为manual_override。旧mode仅作legacy_mode_migration",
             "freezable_boundary": "freezable=true的运行时水冰接触进入reviewed FreezeState；无法确定先后顺序的水冰共存初态仍pending，不会把共存冒充冻结",
             "freezable_state": "状态公开frozen、freeze_history_seconds、freeze_decay_gu_per_second；首次冻结、续冻max刷新、底层较强余量、自然衰减和history恢复均由同一子状态机负责",
+            "freezable_electro": "雷打冻结：按先底层冰后冻结层的参考顺序合计一次超导；使用已登记星超导替换，保留底层水。",
             "freezable_anemo": "固定先消费底层ordinary Hydro/Cryo，再消费Frozen层；候选逐层报告rank/status/skip_reason与trigger GU余量，同元素层可聚合为一次扩散反应",
             "deadline": "ElementalRuntime.next_state_deadline统一向事件队列提供自然到期点；旧deadline在刷新/消费后按revision失效",
             "selection": "外来元素使用版本化固定反应优先路由，不按剩余GU大小选底；未受审多底组合pending",

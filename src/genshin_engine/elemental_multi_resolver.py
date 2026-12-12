@@ -14,6 +14,7 @@ from genshin_engine.elemental_resolver_crystallize import resolve_geo
 from genshin_engine.elemental_resolver_freeze import (
     resolve_freezable_contact,
     resolve_frozen_anemo,
+    resolve_frozen_electro,
 )
 from genshin_engine.elemental_resolver_swirl import resolve_anemo
 
@@ -21,6 +22,8 @@ from genshin_engine.elemental_resolver_swirl import resolve_anemo
 def apply_multi_contact(contact: MultiAuraContact):
     contact.validate()
     state, element = contact.state, contact.element
+    if contact.element == "electro" and contact.freeze_child and contact.freeze_child.frozen:
+        return resolve_frozen_electro(contact)
     if contact.runtime.model.get("ordinary_reactions"):
         from .ordinary_reactions import resolve
         if resolve(contact):

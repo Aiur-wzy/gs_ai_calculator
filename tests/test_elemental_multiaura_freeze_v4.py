@@ -175,3 +175,14 @@ def test_real_queue_projects_underlying_hydro_then_frozen_cryo_swirl_damage():
         "h1:reaction_damage:swirl:hydro",
         "h1:reaction_damage:swirl:cryo",
     ]
+
+@pytest.mark.parametrize("underlying,initial,expected_frozen,expected_under", [
+    ("hydro", .5, 0, 0), ("hydro", 1.4, 1, .4), ("cryo", 1.4, 1.4, 0),
+])
+def test_electro_hits_frozen_once_and_preserves_hidden_hydro(underlying,initial,expected_frozen,expected_under):
+    runtime = ElementalRuntime(model([aura(underlying, initial, "old")]))
+    attempt(runtime, "cryo" if underlying == "hydro" else "hydro", event_id="freeze")
+    row = attempt(runtime, "electro", actor="turret", event_id="strike")
+    assert [r["type"] for r in row["reactions"]] == ["superconduct"]
+    assert (row["after"]["frozen"] or {}).get("remaining_gu", 0) == pytest.approx(expected_frozen)
+    assert by_element(row["after"]).get(underlying, {}).get("remaining_gu", 0) == pytest.approx(expected_under)

@@ -23,6 +23,8 @@ _LEGACY = {
 }
 _LINK = re.compile(r"\{LINK#[^{}]+\}|\{/LINK\}")
 _STYLE = re.compile(r"</?(?:color|i|b)(?:=[^>]+)?>")
+_DIRECT_PROFILES = {"native.direct-stellar.in-field.v1", "native.direct-stellar.after-swirl.v1"}
+_DIRECT_CLAIM = re.compile(r"视为(星超导|星扩散)反应(?:造成的)?伤害")
 _REPLACEMENT_PHRASES = (
     "转化为月感电", "转化为月绽放", "转化为月结晶", "转化为星扩散", "转化为星超导",
     "转为月感电", "转为月绽放", "转为月结晶", "转为星扩散", "转为星超导",
@@ -92,9 +94,36 @@ def _rows(conn, path, key=None):
 
 
 def _evidence_source(conn):
-    return tuple(_rows(conn, path, key) for path, key in zip(
+    avatars, depots, proud, texts = (_rows(conn, path, key) for path, key in zip(
         _SOURCES, ("id", "id", "proudSkillId", None), strict=True,
     ))
+    # Some upgrades grant the state in a special passive but put the actual
+    # damage in the enhanced burst, ascension passive or constellation.
+    skills = _rows(conn, "ExcelBinOutput/AvatarSkillExcelConfigData.json", "id")
+    talents = _rows(conn, "ExcelBinOutput/AvatarTalentExcelConfigData.json", "talentId")
+    enhanced_passives = {}
+    for skill in proud.values():
+        if skill.get("uniqueDescTextMapHash"):
+            enhanced_passives.setdefault(skill.get("proudSkillGroupId"), []).append(skill)
+    for depot in depots.values():
+        if not depot.get("specialProudSkillOpens"):
+            continue
+        rows = [skills.get(i, {}) for i in [depot.get("energySkill"), *(depot.get("skills") or []),
+                                          *(depot.get("subSkills") or [])]]
+        rows.extend(talents.get(i, {}) for i in depot.get("talents") or [])
+        for opening in depot.get("inherentProudSkillOpens") or []:
+            if isinstance(opening, dict):
+                rows.extend(enhanced_passives.get(opening.get("proudSkillGroupId"), ()))
+        claims = {}
+        for row in rows:
+            text = texts.get(str(row.get("uniqueDescTextMapHash")))
+            if isinstance(text, str):
+                plain = _STYLE.sub("", _LINK.sub("", text))
+                if _DIRECT_CLAIM.search(plain):
+                    key = next(k for k in ("id", "talentId", "proudSkillId") if k in row)
+                    claims[f"{key}:{row[key]}"] = plain
+        depot["_enhanced_direct_claims"] = claims
+    return avatars, depots, proud, texts
 
 
 def _binding(source, entry):
@@ -111,7 +140,10 @@ def _binding(source, entry):
     evidence = entry["evidence"]
     group_id = evidence["proud_skill_group_id"]
     skill = proud_skills.get(evidence["proud_skill_id"], {})
-    openings = [row for row in (depot.get("inherentProudSkillOpens") or [])
+    enhanced = entry["runtime_profile_id"] in _DIRECT_PROFILES
+    opening_field = ("specialProudSkillOpens" if enhanced
+                     else "inherentProudSkillOpens")
+    openings = [row for row in (depot.get(opening_field) or [])
                 if isinstance(row, dict) and row.get("proudSkillGroupId") == group_id]
     if len(openings) != 1 or skill.get("proudSkillGroupId") != group_id:
         return None
@@ -119,7 +151,15 @@ def _binding(source, entry):
     description = text_map.get(description_hash)
     if not isinstance(description, str) or not description.strip() or not description_hash.isdigit():
         return None
+    if enhanced:
+        claims = depot.get("_enhanced_direct_claims", {})
+        family = ("星扩散" if entry["runtime_profile_id"] == "native.direct-stellar.after-swirl.v1"
+                  else "星超导")
+        descriptions = [_STYLE.sub("", _LINK.sub("", description)), *claims.values()]
+        if not any(family in _DIRECT_CLAIM.findall(text) for text in descriptions):
+            return None
     return {"opening": openings[0], "open_config": skill.get("openConfig"),
+            "enhanced_claims": claims if enhanced else {},
             "proud_skill_type": skill.get("proudSkillType"),
             "description": _LINK.sub("", description),
             "description_hash": description_hash}
@@ -140,7 +180,9 @@ def _changes(before, after, entry):
 def _discovered(source, known_ids):
     avatars, depots, proud_skills, text_map = source
     groups = {}
+    special_groups = {}
     for skill in proud_skills.values():
+        special_groups.setdefault(skill.get("proudSkillGroupId"), []).append(skill)
         text = text_map.get(str(skill.get("descTextMapHash")))
         plain = _STYLE.sub("", _LINK.sub("", text)) if isinstance(text, str) else ""
         phrases = [phrase for phrase in _REPLACEMENT_PHRASES if phrase in plain]
@@ -155,6 +197,22 @@ def _discovered(source, known_ids):
             continue
         depots_for_avatar = {avatar.get("skillDepotId"), *(avatar.get("candSkillDepotIds") or [])}
         for depot_id in sorted(d for d in depots_for_avatar if type(d) is int):
+            depot = depots.get(depot_id, {})
+            for opening in depot.get("specialProudSkillOpens") or []:
+                if not isinstance(opening, dict) or not opening.get("proudSkillGroupId"):
+                    continue
+                for skill in special_groups.get(opening["proudSkillGroupId"], ()):
+                    desc_hash = str(skill.get("descTextMapHash"))
+                    text = text_map.get(desc_hash)
+                    if not isinstance(text, str):
+                        continue
+                    descriptions = [_STYLE.sub("", _LINK.sub("", text)),
+                                    *depot.get("_enhanced_direct_claims", {}).values()]
+                    families = sorted({f for t in descriptions for f in _DIRECT_CLAIM.findall(t)})
+                    if families:
+                        found.append({"character_id": character_id, "skill_depot_id": depot_id,
+                                      "proud_skill_id": skill["proudSkillId"], "description_hash": desc_hash,
+                                      "kind": "enhanced_direct_damage", "phrases": families, "status": "pending"})
             for opening in depots.get(depot_id, {}).get("inherentProudSkillOpens") or []:
                 if not isinstance(opening, dict):
                     continue
@@ -190,7 +248,13 @@ def publish_capability_catalog(conn, base_db, target_version, source_files):
     entries = []
     evidence = []
     if seed is not None and all(path in source_files for path in _SOURCES):
-        for previous in seed["entries"]:
+        previous_rows = list(seed["entries"])
+        supplement = json.loads(resources.files("genshin_db").joinpath(
+            "resources", "mechanics", "field-direct-stellar-entries.json").read_bytes())
+        if seed["content_hash"] in supplement["compatible_catalog_hashes"]:
+            known = {row["character_id"] for row in previous_rows}
+            previous_rows.extend(row for row in supplement["entries"] if row["character_id"] not in known)
+        for previous in previous_rows:
             old = _binding(base_source, previous)
             new = _binding(target_source, previous)
             issue = _changes(old, new, previous)

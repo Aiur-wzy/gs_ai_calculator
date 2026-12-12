@@ -16,7 +16,7 @@ from functools import lru_cache
 from importlib import resources
 from typing import Any
 
-from genshin_engine.special_reaction_contracts import REQUIRED_CAPABILITY_TAGS
+from genshin_engine.special_reaction_contracts import PARTY_CAPABILITY_TAGS
 
 SPECIAL_CAPABILITY_CATALOG_ID = "native.special-reaction-capabilities.v1"
 SPECIAL_CAPABILITY_CATALOG_REVISION = 6
@@ -35,7 +35,7 @@ _PENDING_SNAPSHOT_REASONS = {
 _AUTHORITY = ContextVar("reviewed_special_reaction_catalog", default=None)
 _SHA1 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-_VALID_TAGS = frozenset(REQUIRED_CAPABILITY_TAGS.values())
+_VALID_TAGS = PARTY_CAPABILITY_TAGS
 _TOP_LEVEL_FIELDS = frozenset({
     "schema_version", "collection_id", "revision", "status", "version_line",
     "source_upstream_commit", "source_target_version", "source_files",
@@ -105,7 +105,11 @@ def validate_reviewed_special_reaction_catalog(data, *, upstream_commit=None, ex
         raise RuntimeError("星月反应角色资格目录身份无效。")
     if data.get("content_hash") != _catalog_hash(data):
         raise RuntimeError("星月反应角色资格目录内容哈希不匹配。")
-    entries = data.get("entries")
+    _validate_entries(data.get("entries"))
+    return data
+
+
+def _validate_entries(entries):
     if not isinstance(entries, list) or not 1 <= len(entries) <= 10000:
         raise RuntimeError("星月反应角色资格目录必须包含受审条目。")
     seen: set[int] = set()
@@ -146,7 +150,6 @@ def validate_reviewed_special_reaction_catalog(data, *, upstream_commit=None, ex
                 or row.get("entry_fingerprint") != entry_fingerprint):
             raise RuntimeError("星月反应角色资格条目内容无效。")
         seen.add(cid)
-    return data
 
 
 @contextmanager
@@ -184,9 +187,28 @@ def special_reaction_capability_catalog() -> dict[str, Any]:
     return load_reviewed_special_reaction_capabilities()
 
 
+@lru_cache(maxsize=1)
+def _field_direct_supplement():
+    path = resources.files("genshin_db").joinpath("resources", "mechanics", "field-direct-stellar-entries.json")
+    data = json.loads(path.read_bytes())
+    _validate_entries(data["entries"])
+    return data
+
+
+def effective_capability_entries(catalog):
+    # The shipped r1 manifest remains byte-for-byte verifiable during offline
+    # replay. The reviewed supplement only interprets that exact database.
+    supplement = _field_direct_supplement()
+    if catalog["content_hash"] not in supplement["compatible_catalog_hashes"]:
+        return catalog["entries"]
+    existing = {e["character_id"] for e in catalog["entries"]}
+    return [*catalog["entries"], *(copy.deepcopy(e) for e in supplement["entries"]
+                                   if e["character_id"] not in existing)]
+
+
 def special_reaction_capability_entry(db_character_id: int, commit=None) -> dict[str, Any] | None:
     catalog = _catalog_for_commit(commit)
-    for row in catalog["entries"]:
+    for row in effective_capability_entries(catalog):
         if row["character_id"] == db_character_id:
             return copy.deepcopy(row)
     return None
@@ -246,7 +268,7 @@ def project_special_reaction_party_capabilities_detailed(
                if isinstance(item, dict) and isinstance(item.get("data_version"), dict)]
     selected = next((commit for commit in _CATALOGS if commit in commits), _UPSTREAM_7252)
     catalog = _catalog_for_commit(selected)
-    entries = {entry["character_id"]: entry for entry in catalog["entries"]}
+    entries = {entry["character_id"]: entry for entry in effective_capability_entries(catalog)}
     rows: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []
     for actor_id in sorted(set(equipment_inputs) | set(actor_ids or ())):
@@ -323,6 +345,8 @@ def project_special_reaction_party_capabilities_detailed(
                 f"目录兼容资料线={catalog['version_line']!r}，"
                 f"目录来源提交={catalog['source_upstream_commit']}"
             )
+        if entry not in catalog["entries"]:
+            source += "。条件直伤资格来自当前开发版针对该数据库快照核对的强化天赋补充。"
         rows.append({
             "character_id": actor_id,
             "db_character_id": entry["character_id"],

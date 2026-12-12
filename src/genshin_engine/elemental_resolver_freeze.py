@@ -107,3 +107,58 @@ def resolve_frozen_anemo(contact: MultiAuraContact):
     if not reactions:
         row["outcome"] = "anemo_without_aura"
 
+
+def resolve_frozen_electro(contact: MultiAuraContact):
+    """One superconduct proposal. Spend Electro on ordinary Cryo, then Frozen.
+
+    This follows gcsim's TryFrozenSuperconduct assumption for the layer order.
+    Underlying Hydro survives this hit, including when Frozen is exhausted.
+    """
+    state = contact.state
+    frozen = contact.freeze_child.frozen
+    remaining = float(contact.gu)
+    layers = []
+    owners = []
+    for name, layer in (("cryo", state.auras.get("cryo")), ("frozen", frozen)):
+        if not layer or remaining <= contact.epsilon:
+            continue
+        before = layer["remaining_gu"]
+        amount = min(remaining, before)
+        layers.append(dict(layer=name, before_gu=before, consumed_gu=amount,
+                           after_gu=before-amount, trigger_gu_before=remaining,
+                           remaining_trigger_gu=remaining-amount))
+        owners.extend(layer.get("contributor_ids", []) or
+                      ([layer["source_owner"]] if layer.get("source_owner") else []))
+        remaining -= amount
+    owners = list(dict.fromkeys(owners))
+    proposal = contact.runtime.multi_proposal(
+        contact.row, "superconduct", "cryo", contact.gu-remaining, contact.gu,
+        aura={"contributor_ids": owners, **({"source_owner": owners[0]} if len(owners) == 1 else {})},
+        trigger_gu_before=contact.gu, trigger_gu_after=remaining)
+    reaction = contact.runtime.route_special_proposal(proposal, contact.row)
+    for entry in layers:
+        if entry["layer"] == "cryo":
+            state.consume("cryo", entry["consumed_gu"])
+        else:
+            frozen["remaining_gu"] = entry["after_gu"]
+            if frozen["remaining_gu"] <= contact.epsilon:
+                contact.freeze_child.frozen = None
+            contact.freeze_child.revision += 1
+    contact.row["layer_consumptions"] = layers
+    contact.row["reaction_priority"] = {
+        "policy": "electro_underlying_cryo_then_frozen_v1",
+        "route_id": "electro:" + ">".join(entry["layer"] for entry in layers),
+        "trigger_element": "electro",
+        "route": [entry["layer"] for entry in layers],
+        "ranked_candidates": [
+            dict(entry, rank=i, status="reacted", skip_reason=None)
+            for i, entry in enumerate(layers, 1)
+        ],
+        "unused_trigger_gu": remaining,
+        "freeze_scenario_fingerprint": state.freeze_contract["fingerprint"],
+    }
+    reaction["layers"] = copy.deepcopy(layers)
+    if contact.runtime.model.get("ordinary_reactions") and reaction["type"] == "superconduct":
+        from .ordinary_reactions import committed
+        committed(contact, reaction)
+    contact.publish([reaction])

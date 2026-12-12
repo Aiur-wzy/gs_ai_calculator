@@ -23,6 +23,10 @@ from genshin_engine import special_periodic_resource as periodic_resource
 from genshin_engine import special_reaction_contracts as _special_contracts
 from genshin_engine import special_reaction_profiles as _special_profiles
 from genshin_engine import special_reaction_validation as _special_validation
+from genshin_engine.special_reaction_contracts import (
+    FIELD_DIRECT_STELLAR_TAG, SWIRL_DIRECT_STELLAR_TAG, SWIRL_DIRECT_WINDOW_SECONDS,
+    supports_direct_damage,
+)
 from genshin_engine.constants import (
     LUNAR_FACTOR,
     STELLAR_FACTOR,
@@ -1188,7 +1192,7 @@ class SpecialReactionRuntime:
             cloud["lunar_electro_phase_by_target"][target_id]["next_tick_index"] = next_index
         self.scheduled.extend(transition.scheduled_requests)
 
-    def _commit_stellar_swirl_transition(self, vortex, transition):
+    def _commit_stellar_swirl_transition(self, vortex, transition, *, triggered_at=None):
         if not isinstance(transition, StellarSwirlTransition):
             raise TypeError("星扩散handler必须返回强类型风旋变更计划。")
         if replacement_state_fingerprint(vortex) != transition.expected_prestate_fingerprint:
@@ -1202,6 +1206,11 @@ class SpecialReactionRuntime:
             stellar_swirl_anemo_trigger_ids=transition.anemo_trigger_ids,
             stellar_swirl_cryo_applier_ids=transition.cryo_applier_ids,
         )
+        # A successful replacement refreshes the window even when the vortex
+        # detonates on this hit. A scheduled detonation alone never refreshes it.
+        if triggered_at is not None and any(
+                SWIRL_DIRECT_STELLAR_TAG in tags for tags in self.party_capability_tags.values()):
+            vortex["last_stellar_swirl_trigger_at"] = triggered_at
         if transition.initial_upgrade_ready_at is not None:
             vortex["stellar_swirl_initial_upgrade_ready_at"] = transition.initial_upgrade_ready_at
             self.party_state["stellar_swirl_initial_upgrade_ready_at"] = transition.initial_upgrade_ready_at
@@ -1361,7 +1370,7 @@ class SpecialReactionRuntime:
                     damage_request=self._damage_request,
                     detonate=self._stellar_swirl_detonation,
                 ))
-                self._commit_stellar_swirl_transition(vortex, transition)
+                self._commit_stellar_swirl_transition(vortex, transition, triggered_at=time)
                 generated.extend(transition.generated_events)
             elif reaction_type == "lunar_electro":
                 area_id = (reaction.get("area_id") or (payload or {}).get("area_id")
@@ -1578,7 +1587,7 @@ class SpecialReactionRuntime:
                 seconds_to_ticks=_seconds_to_ticks, merge_roles=self._merge_stellar_swirl_roles,
                 detonate=self._stellar_swirl_detonation,
             ))
-            self._commit_stellar_swirl_transition(vortex, transition)
+            self._commit_stellar_swirl_transition(vortex, transition, triggered_at=time)
             generated.extend(transition.generated_events)
             self.trace.extend(copy.deepcopy(decisions))
             self.trace.extend(copy.deepcopy(generated[len(due):]))
@@ -1872,7 +1881,7 @@ class SpecialReactionRuntime:
                  "ability_binding": copy.deepcopy(binding)},
             )
         required_tag = REQUIRED_CAPABILITY_TAGS[reaction_type]
-        if required_tag not in self.party_capability_tags.get(actor, ()):
+        if not supports_direct_damage(self.party_capability_tags.get(actor, ()), reaction_type):
             raise SpecialReactionPending(
                 "direct_special_owner_capability_unproven",
                 "直伤星月角色本人缺少对应的数据库能力标签。",
@@ -2097,6 +2106,21 @@ class SpecialReactionRuntime:
             # Area membership was checked before advance.  Expiry clears the
             # state in place, so this read cannot create a typo bucket.
             snapshot = self.direct_stellar_snapshot(reaction_type, area_id, event_id=event_id)
+            owner_tags = self.party_capability_tags.get(actor, ())
+            if (reaction_type == "stellar_swirl" and SWIRL_DIRECT_STELLAR_TAG in owner_tags
+                    and REQUIRED_CAPABILITY_TAGS[reaction_type] not in owner_tags):
+                last = self.vortex_by_area.get(area_id, {}).get("last_stellar_swirl_trigger_at")
+                if last is None or not 0 <= time - last < SWIRL_DIRECT_WINDOW_SECONDS * TICKS:
+                    raise SpecialReactionPending(
+                        "direct_stellar_recent_swirl_required",
+                        "本角色需要队伍在同一区域触发星扩散后 8 秒内打出辉映直伤。请核对反应时点和区域。",
+                        event_id, {"area_id": area_id, "last_trigger_tick": last, "hit_tick": time})
+                snapshot["last_stellar_swirl_trigger_at"] = last
+            if (reaction_type == "stellar_superconduct" and FIELD_DIRECT_STELLAR_TAG in owner_tags
+                    and REQUIRED_CAPABILITY_TAGS[reaction_type] not in owner_tags
+                    and not self.stellar_field_by_area[area_id]["stellar_superconduct_active"]):
+                raise SpecialReactionPending(
+                    "direct_stellar_active_field_required", "本角色的辉映直伤需要当前区域存在极星辉域。", event_id)
             request = {
                 "type": "special_reaction_damage_request",
                 "event_id": event_id,

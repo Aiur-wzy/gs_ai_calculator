@@ -20,6 +20,12 @@ App 原生从 `capability_index` 的 `/special_reactions` 取真实资源及指�
 
 ## 直接能力伤害
 
+先查 `input_contract.direct_only_characters`，再核对强化任务是否完成、技能或命座是否满足。强化角色的直伤资格只供该角色提交对应能力伤害，队伍还需要实际的反应转换角色。建模时查强化天赋以及技能、突破天赋、命座的 `uniqueDescTextMapHash`，按对应动作显式填写直伤。
+
+- 七七的强化 Q、赛诺的渡荒之雷·星偕、莱欧斯利的强化拳和冰锥、八重神子的强化落雷和额外雷击，都要核对命中时同一区域的极星辉域是否有效。
+- 梦见月瑞希在队伍于同一区域触发星扩散后的 8 秒内可打星扩散直伤。再次触发刷新窗口，风旋引爆和直伤本身均不刷新。单独核对梦浮、强化攻击及一命的触发条件。
+- 北斗的斫雷强化、迪奥娜的协同猫爪及增益按各自原文处理。仅凭进入辉映状态不能把每次攻击改为星烁伤害。
+
 使用`direct_stellar_damage`或`direct_lunar_damage`专用事件；实际支持的reaction types从schema和`engine_catalog/damage`读取。1.0.2 的星烁能力直伤支持 `stellar_superconduct`（冰／雷）与 `stellar_swirl`（冰／风）。星超导取该区域已生效领域增益；能力星扩散使用能力自己的倍率，不读取自然风旋等级、不生成风旋。反应型星扩散仍由其状态机产生，两类分量不能互相代填。
 
 常规极星辉域每 4 秒结算一次。仅当方案要求模拟稳定的 384 快帧时，在星超导 mechanics 同时指定 status=assumed、settlement_clock=experimental_384f、settlement_interval_seconds=3.340596 和 override_reason。保留实测来源或估算依据。这个选项只改变领域结算和对应层数增益的到期时间，领域刷新保留已经排好的下一次结算。技能冷却、信标和角色动画分别建模。

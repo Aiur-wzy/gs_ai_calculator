@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-APP_VERSION = "1.0.5"
+APP_VERSION = "1.0.6"
 UPDATE_MANIFEST_URL = ""  # 更新渠道确定后在此配置
 APP_DIR_NAME = 'GenshinCalcStable'
 
@@ -24,13 +24,13 @@ APP_DIR_NAME = 'GenshinCalcStable'
 # Advance the database ID/sequence only when database content or its own
 # release contract changes.  App compatibility is declared by PairManifest,
 # not by minting a duplicate database release.
-APP_RELEASE_ID = 'app-1.0.5'
-RELEASE_PAIR_ID = 'pair-1.0.5-db-7.2.54-r1'
+APP_RELEASE_ID = 'app-1.0.6'
+RELEASE_PAIR_ID = 'pair-1.0.6-db-7.2.54-r1'
 # APP_VERSION is the feature version; each release ID identifies one immutable
 # package and may never be reused for a different rebuild.
-RELEASE_PAIR_SEQUENCE = 13
-# Pair 12 is the signed installed release. The same database advances directly.
-ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = '47148c9bffe23c9ac18b8e0b56f4c3252027d5318a445ad771b3e8df0c73ea42'
+RELEASE_PAIR_SEQUENCE = 14
+# Pair 13 is the signed installed release. The same database advances directly.
+ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = 'a696220572f9a80019f73dc9083f425e72abd9212de6fa54884e5cf873f1e0b8'
 DATABASE_PAIR_POLICY = "exact"
 DATABASE_RELEASE_ID = "db-7.2.54-r1"
 DATABASE_RELEASE_SEQUENCE = 10
@@ -53,7 +53,7 @@ NATIVE_AGENT_RUNTIME_GENERATION = "dsh_client_shell"
 # pins belong to historical release evidence, not executable fallback paths.
 # Set after the final runtime + frontend cohort has been reviewed together.
 NATIVE_AGENT_DSH_SHELL_MANIFEST_SHA256 = (
-    "70c93ed8b415de1ae8c96fc42781f389e3b0f55458891a5816b57b36704f5d77"
+    "eb335ae33b713234dda594ced92750e837f222dd3814b9c69d3ed17c67c9a094"
 )
 NATIVE_AGENT_NODE_VERSION = "24.19.0"
 NATIVE_AGENT_NODE_BINARY_SHA256 = (
