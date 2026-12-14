@@ -1,7 +1,7 @@
 {
   "contract": "genshin-native-dsh-client-shell-manifest-v1",
   "phase": "dsh_client_shell",
-  "app_version": "1.0.6",
+  "app_version": "1.0.7",
   "runtime_generation": "dsh_client_shell",
   "entry": "src/native-dsh-runtime-entry.mjs",
   "node_version": "24.19.0",
@@ -50607,5 +50607,5 @@
   "client_composition_hash": "ddbc955cfc025752fd15fafa2728739fad8fe4151bd05ebde52b1ff50de80cbd",
   "client_accepted_hash": "a7714798a8d9ec6b4dd3f63c73ef0d7626ecaa912194f7eb146d2a33d23f377c",
   "client_accepted_semantic_hash": "bcc4a03932fd239ca8b63ea91b55d8a580123b295e71f69389ba04e75a237196",
-  "manifest_hash": "cfd8ee0855fd0a2840af490658ef9634eb154bd3bf48656c8fffef647ae8c6e4"
+  "manifest_hash": "cd937967f10dce9bf97df87b63ad038e6641340e1c3165b9333218adab2ef363"
 }

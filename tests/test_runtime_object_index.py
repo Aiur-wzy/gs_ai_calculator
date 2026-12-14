@@ -149,6 +149,25 @@ def test_deep_rejects_forged_object_relationship(object_db, field, value):
         store.validate_runtime(conn, "release", deep=True)
 
 
+@pytest.mark.parametrize("path", ["BinOutput/Gadget/EmptyScene.json", "BinOutput/Talent/EquipTalents/Empty.json"])
+def test_empty_placeholder_is_preserved_without_definitions(tmp_path, object_repo, path):
+    write(object_repo, path, [])
+    db = tmp_path / "empty-scene.db"
+    build(db, object_repo)
+    with closing(sqlite3.connect(db)) as conn:
+        assert conn.execute("SELECT json_root_type, indexed_definition_count FROM runtime_source "
+                            "WHERE source_path=?", (path,)).fetchone() == ("list", 0)
+        assert conn.execute("SELECT count(*) FROM runtime_definition WHERE source_path=?", (path,)).fetchone() == (0,)
+        store.validate_runtime(conn, "release", deep=True)
+
+
+@pytest.mark.parametrize("data", [[{}], [1], None, False, ""])
+@pytest.mark.parametrize("family", ["gadget", "talent"])
+def test_malformed_placeholders_are_rejected(data, family):
+    with pytest.raises(catalog.RuntimeConfigError, match="根"):
+        catalog.extract_definitions("empty.json", family, data, "snapshot")
+
+
 def test_normalized_gadget_scope_keeps_dynamic_names_and_raw_pointers():
     from genshin_runtime.normalization import Profile
     profile = Profile("test", ("a" * 40,), {"OPAQUEARRAY": "abilities", "OPAQUENAME": "abilityName"}, {})

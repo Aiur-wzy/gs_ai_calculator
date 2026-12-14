@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 UPDATE_MANIFEST_URL = ""  # 更新渠道确定后在此配置
 APP_DIR_NAME = 'GenshinCalcStable'
 
@@ -24,16 +24,16 @@ APP_DIR_NAME = 'GenshinCalcStable'
 # Advance the database ID/sequence only when database content or its own
 # release contract changes.  App compatibility is declared by PairManifest,
 # not by minting a duplicate database release.
-APP_RELEASE_ID = 'app-1.0.6'
-RELEASE_PAIR_ID = 'pair-1.0.6-db-7.2.54-r1'
+APP_RELEASE_ID = 'app-1.0.7'
+RELEASE_PAIR_ID = 'pair-1.0.7-db-7.3.50-r1'
 # APP_VERSION is the feature version; each release ID identifies one immutable
 # package and may never be reused for a different rebuild.
-RELEASE_PAIR_SEQUENCE = 14
-# Pair 13 is the signed installed release. The same database advances directly.
-ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = 'a696220572f9a80019f73dc9083f425e72abd9212de6fa54884e5cf873f1e0b8'
+RELEASE_PAIR_SEQUENCE = 15
+# Pair 14 is the signed installed predecessor for this joint update.
+ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = '2ce74870273c267edff437ee8d88b20f8f4a767d335f2342d1dca1d83ced36ba'
 DATABASE_PAIR_POLICY = "exact"
-DATABASE_RELEASE_ID = "db-7.2.54-r1"
-DATABASE_RELEASE_SEQUENCE = 10
+DATABASE_RELEASE_ID = "db-7.3.50-r1"
+DATABASE_RELEASE_SEQUENCE = 11
 DATABASE_RELEASE_CHANNEL = "stable"
 DATABASE_RELEASE_MANIFEST_URL = 'https://aiur-wzy.github.io/gs_ai_calculator/stable/v3/latest.json'
 # Public verification keys are release inputs, not user preferences.  Each
@@ -53,7 +53,7 @@ NATIVE_AGENT_RUNTIME_GENERATION = "dsh_client_shell"
 # pins belong to historical release evidence, not executable fallback paths.
 # Set after the final runtime + frontend cohort has been reviewed together.
 NATIVE_AGENT_DSH_SHELL_MANIFEST_SHA256 = (
-    "eb335ae33b713234dda594ced92750e837f222dd3814b9c69d3ed17c67c9a094"
+    "ad5b0ec5dccf1686d86c8e28f704d98f17733987dc60c5eb5462319acd28e3bb"
 )
 NATIVE_AGENT_NODE_VERSION = "24.19.0"
 NATIVE_AGENT_NODE_BINARY_SHA256 = (

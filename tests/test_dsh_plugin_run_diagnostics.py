@@ -8,7 +8,7 @@ from genshin_app.dsh_plugin_worker import jobs
 from genshin_app.dsh_plugin_worker.run_diagnostics import MAX_ISSUES, describe_failure
 from genshin_app.dsh_plugin_worker.service import Worker
 from genshin_app.equipment.schema import PlanError
-from tests.test_dsh_plugin_worker import PLAN, ROOT, bind, call, req, wait_for, worker
+from tests.test_dsh_plugin_worker import PLAN, bind, call, req, reviewed_plan_path, wait_for, worker
 
 
 def submit(runtime, scope, plan, old):
@@ -18,14 +18,15 @@ def submit(runtime, scope, plan, old):
     return wait_for(runtime, scope, receipt["run_id"])
 
 
-def test_failed_field_survives_restart_and_repair(tmp_path):
-    database = ROOT / "data/genshin.db"
+def test_failed_field_survives_restart_and_repair(tmp_path, accepted_source_database):
+    database = accepted_source_database
     if not database.is_file():
         pytest.skip("local release database not available")
+    plan_path = reviewed_plan_path(database)
     state = tmp_path / "state"
     runtime = Worker(database, state)
     try:
-        plan = json.loads(PLAN.read_bytes())
+        plan = json.loads(plan_path.read_bytes())
         plan["equipment_inputs"]["a"]["character_ref"]["db_character_id"] = 10009999
         failed = submit(runtime, bind(runtime), plan, 0)
         assert failed["state"] == "failed" and failed["input_revision"] == 1
@@ -51,7 +52,7 @@ def test_failed_field_survives_restart_and_repair(tmp_path):
         assert diagnostic["result"]["data"]["error"] == failed["error"]
         assert not diagnostic["writes"] and diagnostic["revision"] == 1
         assert error(view="assistance") == "diagnostic_result_unavailable"
-        fixed = submit(runtime, owner, json.loads(PLAN.read_bytes()), 1)
+        fixed = submit(runtime, owner, json.loads(plan_path.read_bytes()), 1)
         assert fixed["state"] == "settled" and fixed["qualification"]["can_accept"]
         assert fixed["input_revision"] == 2 and fixed["input_sha256"] != failed["input_sha256"]
         query = {"run_id": failed["run_id"]}

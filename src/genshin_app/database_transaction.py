@@ -126,11 +126,14 @@ def write_startup_diagnostic(data_dir: Path, *, attempt_id: str, stage: str,
                              details: Mapping | None = None) -> dict:
     """Bounded, public release facts only; failure to log is never authority."""
     from genshin_app.version import APP_RELEASE_ID, DATABASE_RELEASE_ID, RELEASE_PAIR_ID
+    from genshin_app.development_database import PREVIEW_PAIR, local_preview
+    preview = local_preview(Path(data_dir))
     payload = {"contract": "genshin-database-startup-diagnostic-v1",
                "attempt_id": attempt_id, "recorded_at": datetime.now(UTC).isoformat(),
                "stage": stage, "status": status, "reason": reason,
-               "app_release_id": APP_RELEASE_ID, "database_release_id": DATABASE_RELEASE_ID,
-               "release_pair_id": RELEASE_PAIR_ID, "data_dir": str(Path(data_dir).resolve())}
+               "app_release_id": APP_RELEASE_ID,
+               "database_release_id": preview["database_release_id"] if preview else DATABASE_RELEASE_ID,
+               "release_pair_id": PREVIEW_PAIR if preview else RELEASE_PAIR_ID, "data_dir": str(Path(data_dir).resolve())}
     allowed = {"current_database_release_id", "target_database_release_id", "current_pair_id",
                "target_pair_id", "confirmation_digest", "activation_state", "migration_reason"}
     payload["details"] = {k: v for k, v in (details or {}).items() if k in allowed

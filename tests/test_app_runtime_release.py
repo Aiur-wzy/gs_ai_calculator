@@ -208,19 +208,20 @@ def test_worker_inventory_requires_reachable_modules_only(tmp_path):
 
 
 def _current_predecessor_path():
-    return ROOT / "release-inputs/accepted-1.0.5/release-pair-manifest.json"
+    return ROOT / "release-inputs/accepted-1.0.6/release-pair-manifest.json"
 
 
-def test_same_database_after_signed_105():
+def test_joint_update_after_signed_106():
     raw = _current_predecessor_path().read_bytes()
     prior = json.loads(raw)
     assert hashlib.sha256(raw).hexdigest() == version.ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256
-    assert (prior["pair_sequence"], version.RELEASE_PAIR_SEQUENCE) == (13, 14)
-    assert prior["database"]["database_release_id"] == version.DATABASE_RELEASE_ID == "db-7.2.54-r1"
-    assert version.DATABASE_RELEASE_SEQUENCE == 10
-    assert version.APP_VERSION == "1.0.6"
-    assert version.APP_RELEASE_ID == "app-1.0.6"
-    assert version.RELEASE_PAIR_ID == "pair-1.0.6-db-7.2.54-r1"
+    assert (prior["pair_sequence"], version.RELEASE_PAIR_SEQUENCE) == (14, 15)
+    assert prior["database"]["database_release_id"] == "db-7.2.54-r1"
+    assert version.DATABASE_RELEASE_ID == "db-7.3.50-r1"
+    assert version.DATABASE_RELEASE_SEQUENCE == 11
+    assert version.APP_VERSION == "1.0.7"
+    assert version.APP_RELEASE_ID == "app-1.0.7"
+    assert version.RELEASE_PAIR_ID == "pair-1.0.7-db-7.3.50-r1"
     assert version.NATIVE_AGENT_PACKAGE_MANAGER == "pnpm@11.25.0"
     for relative in ("agent-runtime/package.json", "frontend/package.json"):
         assert json.loads((ROOT / relative).read_text(encoding="utf-8"))["packageManager"] == version.NATIVE_AGENT_PACKAGE_MANAGER
@@ -240,8 +241,8 @@ def test_historical_r17_identity_reused_database_and_pinned_accepted_r16_predece
     assert historical_r17["database"] == prior["database"]
 
 
-def test_real_build_predecessor_admission_accepts_signed_105_predecessor():
-    directory = _current_predecessor_path().parents[1] / "accepted-1.0.5"
+def test_real_build_predecessor_admission_accepts_signed_106_predecessor():
+    directory = _current_predecessor_path().parents[1] / "1.0.7"
     database = load_database_release_manifest(directory / "database-release-manifest.json")
     # Only a prospective in-memory App artifact contract; no final package
     # manifest or runtime pin is published by this structure test.
@@ -251,16 +252,16 @@ def test_real_build_predecessor_admission_accepts_signed_105_predecessor():
         app_artifact_manifest_sha256="a" * 64, released_at="2026-11-14T00:00:00+00:00")
     predecessor = _current_predecessor_path()
     prior = build_dist._load_accepted_predecessor_pair(predecessor,
-        workspace_root=ROOT, build_root=ROOT / "build", dist_root=ROOT / "dist/release-1.0.6",
+        workspace_root=ROOT, build_root=ROOT / "build", dist_root=ROOT / "dist/release-1.0.7",
         pair_manifest=pair, database_manifest=database,
         expected_sha256=version.ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256, allow_database_upgrade=True)
-    assert prior["pair_sequence"] == 13
-    assert pair["pair_sequence"] == 14
+    assert prior["pair_sequence"] == 14
+    assert pair["pair_sequence"] == 15
     assert pair["database"]["database_release_id"] == database["database_release_id"]
-    assert prior["database"]["database_release_id"] == version.DATABASE_RELEASE_ID
+    assert prior["database"]["database_release_id"] == "db-7.2.54-r1"
     assert pair["database"]["database_release_id"] == version.DATABASE_RELEASE_ID
-    assert prior["database"]["release_core_sha256"] == pair["database"]["release_core_sha256"]
-    assert database["release_sequence"] == version.DATABASE_RELEASE_SEQUENCE == 10
+    assert prior["database"]["release_core_sha256"] != pair["database"]["release_core_sha256"]
+    assert database["release_sequence"] == version.DATABASE_RELEASE_SEQUENCE == 11
 
 
 def test_historical_r17_to_r18_database_upgrade_remains_supported():

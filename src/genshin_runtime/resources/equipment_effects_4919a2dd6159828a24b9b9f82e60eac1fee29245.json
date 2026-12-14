@@ -1,0 +1,120 @@
+{
+  "target_state": {
+    "fields": {
+      "GNJKOJOFIBJ": "LKLPDIMKLKI",
+      "HFJLMOLDCEN": "IAKPBCLBNKF",
+      "JEPAGEOLHAB": "CLGIKOPIKBC"
+    },
+    "types": {
+      "OFLMGIAJAEN": "MDCFKDGKJOL"
+    },
+    "nodes": {
+      "ability": {
+        "source_path": "BinOutput/Ability/Temp/EquipAbilities/ConfigAbility_Relic.json",
+        "source_sha256": "a19799d794fc51b89d8159ad2aca35ab05c0342100018e9d9fb73eb85d8aa287",
+        "json_pointer": "/20/Default",
+        "node_sha256": "50de66e0951ee8743ecd3c05dda80bfb4888a26ffd90803fc128ee7be4771838"
+      },
+      "talent": {
+        "source_path": "BinOutput/Talent/RelicTalents/ConfigAffix_Relic.json",
+        "source_sha256": "707884af96b70f9c880ae1cb752c79624a54f682824ddff26c129c9ff1bb1532",
+        "json_pointer": "/Relic_CriticUpAgainstIceAndFrozen",
+        "node_sha256": "dc1c9538458a8559b47f08282a3256c34f166685a77efd8ae786809574beac68"
+      },
+      "affix": {
+        "source_path": "ExcelBinOutput/EquipAffixExcelConfigData.json",
+        "source_sha256": "c69f1b2f98794a46082eaed3d9ee71da4e5d64eca100890eb1261f6bd9828d9c",
+        "json_pointer": "/1324",
+        "node_sha256": "875f11b1ac667d6a0157a7c48697b52f09bd9f5cb5b2bcbffee281d189ffcf03"
+      }
+    },
+    "equivalent_fixture": "runtime_target_state_blizzard_current",
+    "raw_modifiers": "modifiers",
+    "raw_mixins": "modifierMixins"
+  },
+  "reaction_benefit": {
+    "fields": {
+      "GNJKOJOFIBJ": "LKLPDIMKLKI",
+      "HFJLMOLDCEN": "IAKPBCLBNKF",
+      "JEPAGEOLHAB": "CLGIKOPIKBC"
+    },
+    "types": {},
+    "nodes": {
+      "ability": {
+        "source_path": "BinOutput/Ability/Temp/EquipAbilities/ConfigAbility_Relic.json",
+        "source_sha256": "a19799d794fc51b89d8159ad2aca35ab05c0342100018e9d9fb73eb85d8aa287",
+        "json_pointer": "/25/Default",
+        "node_sha256": "69083ad0334bb36693eb6285b26353327ddeca02c5ff24ab7620bfb4caa2e3d0"
+      },
+      "talent": {
+        "source_path": "BinOutput/Talent/RelicTalents/ConfigAffix_Relic.json",
+        "source_sha256": "707884af96b70f9c880ae1cb752c79624a54f682824ddff26c129c9ff1bb1532",
+        "json_pointer": "/Relic_ReactionWindEnhance",
+        "node_sha256": "15697671a9ad1857dfcbbeba83efe0e9ddc9e40a2bc84d6c91a6ffbb7bbf6d96"
+      },
+      "affix": {
+        "source_path": "ExcelBinOutput/EquipAffixExcelConfigData.json",
+        "source_sha256": "c69f1b2f98794a46082eaed3d9ee71da4e5d64eca100890eb1261f6bd9828d9c",
+        "json_pointer": "/1334",
+        "node_sha256": "f3bc6dcb4b4f775da82eafc0f70a3794d5645b8ffa200b2c8fb3623e839db650"
+      }
+    },
+    "equivalent_fixture": "runtime_reaction_benefit_vv_current"
+  },
+  "burst_damage": {
+    "fields": {
+      "GNJKOJOFIBJ": "LKLPDIMKLKI",
+      "HFJLMOLDCEN": "IAKPBCLBNKF",
+      "JEPAGEOLHAB": "CLGIKOPIKBC"
+    },
+    "types": {},
+    "nodes": {
+      "ability": {
+        "source_path": "BinOutput/Ability/Temp/EquipAbilities/ConfigAbility_Relic.json",
+        "source_sha256": "a19799d794fc51b89d8159ad2aca35ab05c0342100018e9d9fb73eb85d8aa287",
+        "json_pointer": "/30/Default",
+        "node_sha256": "987af02d5659a1cd23bf209903c8857c97c0bf515929ec94553d5a12c3ae8df9"
+      },
+      "talent": {
+        "source_path": "BinOutput/Talent/RelicTalents/ConfigAffix_Relic.json",
+        "source_sha256": "707884af96b70f9c880ae1cb752c79624a54f682824ddff26c129c9ff1bb1532",
+        "json_pointer": "/Relic_ElementalBurstUp",
+        "node_sha256": "c064fbdbb0d5f4a62833c8e52c582ddf5c4a68dc77faec6ea77238be7e422f2c"
+      },
+      "affix": {
+        "source_path": "ExcelBinOutput/EquipAffixExcelConfigData.json",
+        "source_sha256": "c69f1b2f98794a46082eaed3d9ee71da4e5d64eca100890eb1261f6bd9828d9c",
+        "json_pointer": "/1343",
+        "node_sha256": "5abde663dc9701f1c722c4763251904a21479f5a74a2caec7a677c8fbd6e62c7"
+      }
+    }
+  },
+  "burst_team_attack": {
+    "fields": {
+      "GNJKOJOFIBJ": "LKLPDIMKLKI",
+      "HFJLMOLDCEN": "IAKPBCLBNKF",
+      "JEPAGEOLHAB": "CLGIKOPIKBC"
+    },
+    "types": {},
+    "nodes": {
+      "ability": {
+        "source_path": "BinOutput/Ability/Temp/EquipAbilities/ConfigAbility_Relic.json",
+        "source_sha256": "a19799d794fc51b89d8159ad2aca35ab05c0342100018e9d9fb73eb85d8aa287",
+        "json_pointer": "/31/Default",
+        "node_sha256": "523e0a842dfef03159296320d84cd61e00aad7e6f5b857d8040d91255ca14f4c"
+      },
+      "talent": {
+        "source_path": "BinOutput/Talent/RelicTalents/ConfigAffix_Relic.json",
+        "source_sha256": "707884af96b70f9c880ae1cb752c79624a54f682824ddff26c129c9ff1bb1532",
+        "json_pointer": "/Relic_TeamAtkupAfterElementalBurst",
+        "node_sha256": "3a294a54153271cf03e28241b050aab29917567cf50bd0fe90487d785b2b656b"
+      },
+      "affix": {
+        "source_path": "ExcelBinOutput/EquipAffixExcelConfigData.json",
+        "source_sha256": "c69f1b2f98794a46082eaed3d9ee71da4e5d64eca100890eb1261f6bd9828d9c",
+        "json_pointer": "/1344",
+        "node_sha256": "88e42441041b7b426ed74e6475bac5eaf8b488e72478107b97d85866bfb0c6c8"
+      }
+    }
+  }
+}

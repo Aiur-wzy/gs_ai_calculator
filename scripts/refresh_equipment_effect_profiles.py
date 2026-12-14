@@ -14,6 +14,7 @@ import sys
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 from genshin_db.equipment_queries import equipment_read_session
 from genshin_db.runtime_catalog import fingerprint
@@ -23,6 +24,7 @@ from genshin_engine.runtime_target_state_compiler import compile_target_state_so
 from genshin_engine.runtime_reaction_benefit_compiler import compile_reaction_benefit_source, reaction_benefit_compiler_caps
 from genshin_runtime import equipment_effect_snapshots as profiles
 from genshin_runtime.normalization import verify_receipt
+from scripts import review_effects_7350 as readable
 
 
 def nodes(bundle):
@@ -47,6 +49,9 @@ def compare_source(name, old, new):
         verify_receipt(bundle["normalization"], commit=bundle["source"]["upstream_commit"])
     previous, current = nodes(old), nodes(new)
     candidate = copy.deepcopy(reviewed)
+    transition = readable.applies(old["source"], new["source"])
+    if transition:
+        candidate.update(readable.equipment_rules(name))
     for kind, (source, field) in previous.items():
         old_value = source[field]
         new_source = current[kind][0]
@@ -64,6 +69,9 @@ def compare_source(name, old, new):
                 raise ValueError("参数数量、类型或数据库投影变化。")
             if old_value != {**new_value, "paramList": before}:
                 raise ValueError("被动身份、分支或说明来源变化。")
+        elif transition:
+            if readable.canonical_node(old, reviewed, kind) != readable.canonical_node(new, candidate, kind):
+                raise ValueError("字段对齐后完整节点仍发生变化：" + kind)
         elif old_value != new_value:
             raise ValueError("触发、受益者、字段或时钟所在的完整节点发生变化：" + kind)
     return candidate

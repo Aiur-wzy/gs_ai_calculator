@@ -1,0 +1,39 @@
+{
+  "recipe_id": "ordinary-swirl-origin-source-4919a2dd-v3",
+  "recipe_version": 3,
+  "commit": "4919a2dd6159828a24b9b9f82e60eac1fee29245",
+  "source_path": "BinOutput/Ability/Temp/ConfigAbility_Element.json",
+  "evidence_reference": {
+    "old_commit": "770b88c8baccce9ff8923f5fbc95978671342232",
+    "old_source_sha256": "c4e3bba12c9d3a45b9c085144b685f0b495d3f936882cbf6b82f8f5ae38798a8",
+    "reviewed_source_sha256": "5a8a2390c194da85ead7e75d2913ff2b925ef0fdfa5994d62d1854fea42249e2",
+    "method": "Readable keys. Unique full nodes, same scalar leaves and tree shape ignoring key and type names. Matched ordinary attack, attacker presence, attenuation group, expressions and specials for water, ice and fire."
+  },
+  "elements": {
+    "hydro": {
+      "ability_name": "ElementAbility_Swirl_Water",
+      "modifier_name": "Swirl_Water",
+      "expected_node_sha256": "e12061d34156086807eaa21f0caba33ed92ffad9242dddc1fc0220d07f5bfefc",
+      "old_ability_pointer": "/31/Default",
+      "reviewed_ability_pointer": "/31/Default"
+    },
+    "cryo": {
+      "ability_name": "ElementAbility_Swirl_Ice",
+      "modifier_name": "Swirl_Ice",
+      "expected_node_sha256": "cd7c7834136a0c21ca7e6cba1de42abacbb565400f0f3b510bfdbe487d24c6be",
+      "old_ability_pointer": "/32/Default",
+      "reviewed_ability_pointer": "/32/Default"
+    },
+    "pyro": {
+      "ability_name": "ElementAbility_Swirl_Fire",
+      "modifier_name": "Swirl_Fire",
+      "expected_node_sha256": "caaa37ca11aae7f0bfd445b305c19cabe3136481ea77277a8dfeaef42402a8a1",
+      "old_ability_pointer": "/29/Default",
+      "reviewed_ability_pointer": "/29/Default"
+    }
+  },
+  "fields": {},
+  "types": {},
+  "field_evidence": [],
+  "type_evidence": []
+}

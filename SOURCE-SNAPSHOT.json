@@ -1,7 +1,7 @@
 {
   "contract": "genshin-public-source-snapshot-v1",
   "repository": "main",
-  "source_revision": "84b24642b17a79fe05f63df24aa62ca63eb7bf07",
+  "source_revision": "834e59d3e507fa4f13d26fd7afc13e41a5fe2fa7",
   "rules_sha256": "9e5880ec862ae4211a52ee4ea436069123a63c9011458b937444c463570eceec",
   "files": [
     {
@@ -34,8 +34,8 @@
     {
       "path": "CHANGELOG.md",
       "source_path": "docs/publication/public-main/CHANGELOG.md",
-      "sha256": "721ed96a3b73cd7ac1f0b18ab87312a67f21b291a5e6917c6cbf61aa23b5b1b0",
-      "bytes": 11072,
+      "sha256": "9eaa5127371ab7849b1e22bccdfa5c0e6f4cb9b2abcd82482eb90417808c72a9",
+      "bytes": 11685,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -61,8 +61,8 @@
     {
       "path": "README.md",
       "source_path": "docs/publication/public-main/README.md",
-      "sha256": "5393dbfb9fe87f5caa5f63db72dd4856fef459da5f9065f2f8a6b1e3e37bed74",
-      "bytes": 4348,
+      "sha256": "13605a38da32be7fabab32966f12734efa6c70a8f00c1098753136ba4a9ba06a",
+      "bytes": 4323,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -115,7 +115,7 @@
     {
       "path": "agent-runtime/dsh-client-shell-runtime-manifest.json",
       "source_path": "agent-runtime/dsh-client-shell-runtime-manifest.json",
-      "sha256": "eb335ae33b713234dda594ced92750e837f222dd3814b9c69d3ed17c67c9a094",
+      "sha256": "ad5b0ec5dccf1686d86c8e28f704d98f17733987dc60c5eb5462319acd28e3bb",
       "bytes": 6580990,
       "origin": "generated",
       "selection": "allowlist",
@@ -1204,8 +1204,8 @@
     {
       "path": "docs/build.md",
       "source_path": "docs/publication/public-main/docs/build.md",
-      "sha256": "480277ab3df3ae8c18fc8283d791797f264a7691017035d8a357ee7ea4b6ade3",
-      "bytes": 5908,
+      "sha256": "55e59f7a8ba2339837a7043070fc7427eaec33d0015241d2fe0290f5bcabd252",
+      "bytes": 6254,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -1213,7 +1213,7 @@
     {
       "path": "docs/cli-workflow.md",
       "source_path": "docs/publication/public-main/docs/cli-workflow.md",
-      "sha256": "34c38574ac78e5167582b112727c240218284473c468fbb304c284dfb1921a46",
+      "sha256": "e0fa87be27141c4735689ead368567db78c8a974320afc278134d95d99efed53",
       "bytes": 3998,
       "origin": "untracked",
       "selection": "curated_overlay",
@@ -1231,8 +1231,8 @@
     {
       "path": "docs/install.md",
       "source_path": "docs/publication/public-main/docs/install.md",
-      "sha256": "37b6ceee38c41bfbccf7ce80c5641ee7cf47a2b5aaca6c30e13f1f3e4897f917",
-      "bytes": 5404,
+      "sha256": "8a6d42a1756a2535c61414d3eeb75d80c0667c503005a4bb27870792e8c86545",
+      "bytes": 5476,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -4703,10 +4703,19 @@
       "review": []
     },
     {
+      "path": "release-inputs/1.0.7/database-release-manifest.json",
+      "source_path": "release-inputs/1.0.7/database-release-manifest.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "a95f5d3944d51b3a88a7b72c01fccac606635a64a85554245655bd69d176326e",
+      "bytes": 18752
+    },
+    {
       "path": "release-inputs/README.md",
       "source_path": "docs/publication/public-main/release-inputs/README.md",
-      "sha256": "8deefe60b65b34a8c4d7605f544a5ab2e69cf04cbf1eb83709244118e415c259",
-      "bytes": 2552,
+      "sha256": "9c27be4e6ae8b9d173a01e7b77abfd3fa85529b4e9646c6ccb8a2de76aa5fb30",
+      "bytes": 2809,
       "origin": "untracked",
       "selection": "curated_overlay",
       "review": []
@@ -4754,6 +4763,24 @@
       "selection": "allowlist",
       "review": [],
       "sha256": "a696220572f9a80019f73dc9083f425e72abd9212de6fa54884e5cf873f1e0b8",
+      "bytes": 1007
+    },
+    {
+      "path": "release-inputs/accepted-1.0.6/database-release-manifest.json",
+      "source_path": "release-inputs/accepted-1.0.6/database-release-manifest.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "f452b7a924e21929390855189c53de5e96fe4a68d077600b0b9760e28a5745d8",
+      "bytes": 18760
+    },
+    {
+      "path": "release-inputs/accepted-1.0.6/release-pair-manifest.json",
+      "source_path": "release-inputs/accepted-1.0.6/release-pair-manifest.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "2ce74870273c267edff437ee8d88b20f8f4a767d335f2342d1dca1d83ced36ba",
       "bytes": 1007
     },
     {
@@ -4822,7 +4849,7 @@
     {
       "path": "scripts/build_dist.py",
       "source_path": "scripts/build_dist.py",
-      "sha256": "c72a97bd1fa991a573481d6579bbf31d0c87a943c640f05025810867c9d127ee",
+      "sha256": "11105f3e136d077c9adef1b013248ed0620eebca8c766828cb268d9ca9eb9b14",
       "bytes": 68787,
       "origin": "tracked",
       "selection": "allowlist",
@@ -5029,8 +5056,8 @@
     {
       "path": "scripts/refresh_character_effect_profiles.py",
       "source_path": "scripts/refresh_character_effect_profiles.py",
-      "sha256": "1089cbf6435c2a3696d5a5877a75e907187d64115c492a45dcd55ffeb0db3c76",
-      "bytes": 15775,
+      "sha256": "ef55c52d669efe91d63a967302d92d40b86dbd50d2fff8f4cb2b2e2782e2b9d1",
+      "bytes": 16626,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -5038,8 +5065,8 @@
     {
       "path": "scripts/refresh_equipment_effect_profiles.py",
       "source_path": "scripts/refresh_equipment_effect_profiles.py",
-      "sha256": "ded424b796f972579cb4e787229548ef4a9442b8bfbb1cd12084a3b905d4f6fd",
-      "bytes": 8478,
+      "sha256": "7c1791de5ab465b08a1245827e1ea8b1d16ccfc6c0b969aede7d3f1fa2a6f66b",
+      "bytes": 8924,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -5070,6 +5097,15 @@
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
+    },
+    {
+      "path": "scripts/review_effects_7350.py",
+      "source_path": "scripts/review_effects_7350.py",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "dc05a7e0971034c1524e2742ee3c4385ad434ccbffcc3c81b538c0a86f18e40f",
+      "bytes": 2644
     },
     {
       "path": "scripts/review_static_inclusion_profile.py",
@@ -5839,8 +5875,8 @@
     {
       "path": "skill/references/data/database-readme.md",
       "source_path": "skill/references/data/database-readme.md",
-      "sha256": "b20e2de5b2cabe21e818eab5da957d27a4aff2a7b3f52179b996b088b3ccba53",
-      "bytes": 30550,
+      "sha256": "de9dc8c33e1aece222b0e369ce89cbd305ff76993fe1bad4932e368b07b39fe6",
+      "bytes": 30439,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -6649,8 +6685,8 @@
     {
       "path": "src/genshin_app/agent_chat/native_compatibility_identity.py",
       "source_path": "src/genshin_app/agent_chat/native_compatibility_identity.py",
-      "sha256": "b0d2328b14bc46a0d03b19530e4ade93f49156043a7a83b31f9fcfdd49c3ad68",
-      "bytes": 10135,
+      "sha256": "5634b450cb9a9b8b113e6db3b2c43ce16bdfbb516313716d499c8ec3cb070d62",
+      "bytes": 10638,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7648,8 +7684,8 @@
     {
       "path": "src/genshin_app/database_bootstrap.py",
       "source_path": "src/genshin_app/database_bootstrap.py",
-      "sha256": "863a3d3182543e39a8ed5275fb4ad8f065cb337fc69ee0ca9adacf381be071b9",
-      "bytes": 36758,
+      "sha256": "6de209d69b8d155b8bdc15a13111288f1bc1bc8673f54e03f2600d1d105c0743",
+      "bytes": 37046,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7693,8 +7729,8 @@
     {
       "path": "src/genshin_app/database_transaction.py",
       "source_path": "src/genshin_app/database_transaction.py",
-      "sha256": "703c454ab83ad4ddde84bc5b1dfa1dee060fd8ce185d9755cd8c6f854dbb8d31",
-      "bytes": 6934,
+      "sha256": "5c821af507b90d64431ad6a4d58afa46292bf259e1e9e9b9042ded3035819518",
+      "bytes": 7146,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -7716,6 +7752,15 @@
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
+    },
+    {
+      "path": "src/genshin_app/development_database.py",
+      "source_path": "src/genshin_app/development_database.py",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "5c1a3fd78258de88867c4cad5e5bd07fed310ee11ce63541fa2b84a47d832e65",
+      "bytes": 1275
     },
     {
       "path": "src/genshin_app/diagnostic_facts.py",
@@ -9187,8 +9232,8 @@
     {
       "path": "src/genshin_app/equipment/reviewed_effects.py",
       "source_path": "src/genshin_app/equipment/reviewed_effects.py",
-      "sha256": "91bb328e131a7d53fc741b931644eef29a541afc480bbd3f766b6de5f1830f74",
-      "bytes": 14447,
+      "sha256": "1e1157403d939f27a250e8873ce9e3ac7492126830eadf6b1e842fdd2066a635",
+      "bytes": 14621,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -9304,8 +9349,8 @@
     {
       "path": "src/genshin_app/equipment/static_inclusion_profiles.py",
       "source_path": "src/genshin_app/equipment/static_inclusion_profiles.py",
-      "sha256": "541f1844322158978ecc822ab6911b81da3a7336f4d9d5abf6dba904049a5eca",
-      "bytes": 26633,
+      "sha256": "a417398944ed458c4f1cb1c6c45a82f12ae022c5c724819cc48a1b134bb23798",
+      "bytes": 31623,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11158,8 +11203,8 @@
     {
       "path": "src/genshin_app/version.py",
       "source_path": "src/genshin_app/version.py",
-      "sha256": "2b8c965d8cdd39ab9a203b92b3bc6d895c3acc4fd0da79838166e044ea7911ca",
-      "bytes": 5295,
+      "sha256": "d8b4bb3b078db12bcdbe3fb3aaad2d09c3e0c66bef97b1dccf21a15d2baa97eb",
+      "bytes": 5284,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -11392,8 +11437,8 @@
     {
       "path": "src/genshin_db/capability_catalog_build.py",
       "source_path": "src/genshin_db/capability_catalog_build.py",
-      "sha256": "9063deeaca28534d5b9f6edd04363fdecc450e2a8270df3646823c4215387f0e",
-      "bytes": 14868,
+      "sha256": "fbbf60192cb228a1c8a4c25dab4d573aff444b8ddabfa8420312ffe8cf227197",
+      "bytes": 16086,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -11905,8 +11950,8 @@
     {
       "path": "src/genshin_db/runtime_catalog.py",
       "source_path": "src/genshin_db/runtime_catalog.py",
-      "sha256": "8b444094fe9096470d65e15ac270af8b8d19bef590cf6381dde1077d7fb603af",
-      "bytes": 33729,
+      "sha256": "556411aea6431c7b2eb56d89e706a92cc1153c537e871adf66c3684d6e7344d9",
+      "bytes": 34010,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -12031,8 +12076,8 @@
     {
       "path": "src/genshin_db/runtime_reaction_damage.py",
       "source_path": "src/genshin_db/runtime_reaction_damage.py",
-      "sha256": "1755d03efac5fc75d0f2c7335d45787895a136612262e7f83a731a4cb8e34efd",
-      "bytes": 12610,
+      "sha256": "7a2ccba308a2d8b19aab7a883d15246a40d629311c8288f8126ab7c6d135faef",
+      "bytes": 12699,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14119,8 +14164,8 @@
     {
       "path": "src/genshin_runtime/equipment_effect_snapshots.py",
       "source_path": "src/genshin_runtime/equipment_effect_snapshots.py",
-      "sha256": "f7668eade74e8b189a24ecc101f94040e13d83ec8766078d42bfc2952328a071",
-      "bytes": 4022,
+      "sha256": "5f75e72b2dcf88eb145ef293175d80eb60af4c1e5513461d51166300f50f4ec8",
+      "bytes": 4102,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -14137,8 +14182,8 @@
     {
       "path": "src/genshin_runtime/limited_hit_benefit_snapshot.py",
       "source_path": "src/genshin_runtime/limited_hit_benefit_snapshot.py",
-      "sha256": "1d2708c35d3a92acd269a0285fe5e5e5fc76a4cc003d07fde3ebe61504fc147d",
-      "bytes": 6137,
+      "sha256": "d7a0652cb58aa886c4dc3323746ee35386de7ba18543606c1429572265e10663",
+      "bytes": 6518,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -14234,6 +14279,15 @@
       "review": []
     },
     {
+      "path": "src/genshin_runtime/resources/character_effects_4919a2dd6159828a24b9b9f82e60eac1fee29245.json",
+      "source_path": "src/genshin_runtime/resources/character_effects_4919a2dd6159828a24b9b9f82e60eac1fee29245.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "7ba2787e028a624c6703f6d1e40546e934c88719dde0895813e873a02e1d8636",
+      "bytes": 4737
+    },
+    {
       "path": "src/genshin_runtime/resources/energy_generation_profiles.json",
       "source_path": "src/genshin_runtime/resources/energy_generation_profiles.json",
       "sha256": "53c52d1063a39e7a338d23af761a973f588b0321b3c50b1628d886d7fe90adc7",
@@ -14250,6 +14304,15 @@
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
+    },
+    {
+      "path": "src/genshin_runtime/resources/equipment_effects_4919a2dd6159828a24b9b9f82e60eac1fee29245.json",
+      "source_path": "src/genshin_runtime/resources/equipment_effects_4919a2dd6159828a24b9b9f82e60eac1fee29245.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "69bbdfaf44a8e92085175e0a3af15076aadfb5a30fb578c5507b5f11098f76e0",
+      "bytes": 5140
     },
     {
       "path": "src/genshin_runtime/resources/equipment_effects_7254.json",
@@ -14317,8 +14380,8 @@
     {
       "path": "src/genshin_runtime/resources/profiles.json",
       "source_path": "src/genshin_runtime/resources/profiles.json",
-      "sha256": "7b22f1f86f077f32758166435563c6b247326c7c5aebf88740bffc74ad277294",
-      "bytes": 10507,
+      "sha256": "46bc8798c314f08338900c067e54e22495901c39bc63a4ef26adcb821376702e",
+      "bytes": 10697,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -14331,6 +14394,15 @@
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
+    },
+    {
+      "path": "src/genshin_runtime/resources/reaction_damage_4919a2dd_profile.json",
+      "source_path": "src/genshin_runtime/resources/reaction_damage_4919a2dd_profile.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "5d6ff74261d29fda201b83bdce0bcc3288c49bc0266c8ab480d2d673c4c8647a",
+      "bytes": 1756
     },
     {
       "path": "src/genshin_runtime/resources/reaction_damage_f11cf545_profile.json",
@@ -14666,6 +14738,15 @@
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
+    },
+    {
+      "path": "tests/fixtures/dsh_plugin/two-noblesse-7.3.50.plan.json",
+      "source_path": "tests/fixtures/dsh_plugin/two-noblesse-7.3.50.plan.json",
+      "origin": "tracked",
+      "selection": "allowlist",
+      "review": [],
+      "sha256": "000265b842a8dbe57818ec564595c3bc6b6804132bd4081493605494416be60d",
+      "bytes": 18530
     },
     {
       "path": "tests/fixtures/energy_cache/cold-calculated.json.gz",
@@ -17709,8 +17790,8 @@
     {
       "path": "tests/test_app_runtime_release.py",
       "source_path": "tests/test_app_runtime_release.py",
-      "sha256": "de06d2e4d25f2849076cafd708906d84f347bcaa825b0ad9a4bcda84249623d1",
-      "bytes": 15613,
+      "sha256": "d350da5bf08d5c7a34362bc0f40f29d8b0c60bbaa2f0a14fc7015ac45b432d0f",
+      "bytes": 15616,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -19194,8 +19275,8 @@
     {
       "path": "tests/test_database_capability_catalog_build.py",
       "source_path": "tests/test_database_capability_catalog_build.py",
-      "sha256": "37dbb6635bf024666115658a5aa5cf28fa8eda1290d46721573d1a28e6a16e76",
-      "bytes": 6227,
+      "sha256": "027a32ed7a6f0449a1734a060cdf90ce02e132088eade81b0ec67342d0846d19",
+      "bytes": 7764,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -19221,8 +19302,8 @@
     {
       "path": "tests/test_database_readme_contract.py",
       "source_path": "tests/test_database_readme_contract.py",
-      "sha256": "6a64200bdaba30dafa85d31459642ddbe3ca4bcc34c9dce5a38c33dea9c896f4",
-      "bytes": 5706,
+      "sha256": "fb27e53d74a3a2127d1b304a032fc5377d848f08576996f05661dd223f6615ba",
+      "bytes": 5698,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -19464,8 +19545,8 @@
     {
       "path": "tests/test_dsh_plugin_run_diagnostics.py",
       "source_path": "tests/test_dsh_plugin_run_diagnostics.py",
-      "sha256": "f9873386a009e183696ae7b09ce06055b1e2a426aa5600461c580733efe76638",
-      "bytes": 8152,
+      "sha256": "707062afa9c346510b3a3747c5bdac894a00eab0fb8dd929c053c27ad8aeb6b5",
+      "bytes": 8247,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -19473,8 +19554,8 @@
     {
       "path": "tests/test_dsh_plugin_worker.py",
       "source_path": "tests/test_dsh_plugin_worker.py",
-      "sha256": "1dd0c007cc5833ee6b38ad7b43fb872dee44b35dabc13be6414b2e253a9470de",
-      "bytes": 11973,
+      "sha256": "ca5e05d71082a5c43a735ff2017b6217829a028dbc24418815327bbcfb52e43f",
+      "bytes": 12807,
       "origin": "untracked",
       "selection": "allowlist",
       "review": []
@@ -24771,8 +24852,8 @@
     {
       "path": "tests/test_runtime_object_index.py",
       "source_path": "tests/test_runtime_object_index.py",
-      "sha256": "eb6626412a12eeceb5ff0ecc6b370c6699d4a1c734ad9f1e7cd2dc4ece5f63cc",
-      "bytes": 12869,
+      "sha256": "8603534285c817aa7842648d5fa6dbe0f9ced54da856a248db04f6c487caa86b",
+      "bytes": 13906,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -25617,8 +25698,8 @@
     {
       "path": "tests/test_static_inclusion_indexer7.py",
       "source_path": "tests/test_static_inclusion_indexer7.py",
-      "sha256": "6224a75d2ce39b8d768841ddd90177b9a6d732bf4f08e46421300b6a234c390e",
-      "bytes": 3491,
+      "sha256": "1cd023e1fcb49e2628eed9a0d1570f581bd8fdef0af60ef9c8e38c6c98d24b1d",
+      "bytes": 3643,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []
@@ -25752,8 +25833,8 @@
     {
       "path": "tests/test_swirl_sources_review.py",
       "source_path": "tests/test_swirl_sources_review.py",
-      "sha256": "4cc127688b716a21d93e87c06ae8ffff6a5c4518892e0a3f485c8710bb1774f8",
-      "bytes": 15062,
+      "sha256": "f1cbbbbc7fe6f1e3107840c14225796f8f6a4bb2bd9c197c6756167848909e42",
+      "bytes": 15198,
       "origin": "tracked",
       "selection": "allowlist",
       "review": []

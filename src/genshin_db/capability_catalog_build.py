@@ -10,7 +10,7 @@ from importlib import resources
 
 CATALOG_META_KEY = "special_reaction_capability_catalog"
 CATALOG_REVIEW_META_KEY = "special_reaction_capability_catalog_review"
-CATALOG_BUILD_VERSION = 1
+CATALOG_BUILD_VERSION = 2
 _SOURCES = (
     "ExcelBinOutput/AvatarExcelConfigData.json",
     "ExcelBinOutput/AvatarSkillDepotExcelConfigData.json",
@@ -165,13 +165,32 @@ def _binding(source, entry):
             "description_hash": description_hash}
 
 
-def _changes(before, after, entry):
+def _same_quest_opening(before, after, base_commit, target_commit):
+    # All 33 existing special openings retain their group, condition and quest
+    # IDs across these two snapshots. Only the upstream key was renamed.
+    if (base_commit != "770b88c8baccce9ff8923f5fbc95978671342232"
+            or target_commit != "4919a2dd6159828a24b9b9f82e60eac1fee29245"
+            or not isinstance(before, dict)
+            or set(before) != {"unlockCondition", "proudSkillGroupId", "IPCOMNMKAGB"}
+            or before["unlockCondition"] != "SPECIAL_PROUD_SKILL_OPEN_CONDITION_TYPE_QUEST_FINISH"):
+        return False
+    ids = before["IPCOMNMKAGB"]
+    if not isinstance(ids, list) or not ids or any(type(i) is not int or i <= 0 for i in ids):
+        return False
+    expected = {**_without(before, "IPCOMNMKAGB"), "JFOHJLGBKCJ": ids}
+    return _encoded(expected) == _encoded(after)
+
+
+def _changes(before, after, entry, *, base_commit=None, target_commit=None):
     if before is None:
         return "base_binding_missing"
     if before["description_hash"] != entry["evidence"]["desc_text_map_hash"]:
         return "base_description_reference_changed"
     if after is None:
         return "target_binding_missing"
+    if (entry.get("runtime_profile_id") in _DIRECT_PROFILES
+            and _same_quest_opening(before.get("opening"), after.get("opening"), base_commit, target_commit)):
+        before = {**before, "opening": after["opening"]}
     if _without(before, "description_hash") != _without(after, "description_hash"):
         return "target_qualification_evidence_changed"
     return None
@@ -257,7 +276,7 @@ def publish_capability_catalog(conn, base_db, target_version, source_files):
         for previous in previous_rows:
             old = _binding(base_source, previous)
             new = _binding(target_source, previous)
-            issue = _changes(old, new, previous)
+            issue = _changes(old, new, previous, base_commit=base_commit, target_commit=commit)
             row = {**previous, "evidence": dict(previous["evidence"])}
             if new:
                 row["evidence"]["desc_text_map_hash"] = new["description_hash"]

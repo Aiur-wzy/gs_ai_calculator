@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 SNAPSHOT = "770b88c8baccce9ff8923f5fbc95978671342232"
+REVIEWED_COMMITS = frozenset((SNAPSHOT, "4919a2dd6159828a24b9b9f82e60eac1fee29245"))
 HOMA_BRANCHES = ("maximum_hp", "hp_to_atk", "low_hp_to_atk")
 HOMA_NAMES = {"maximum_hp": "生命上限提高", "hp_to_atk": "按生命上限常驻加攻", "low_hp_to_atk": "半血以下额外加攻"}
 RESOURCE_WEAPONS = {
@@ -132,7 +133,8 @@ def apply_reviewed_binding(context, binding, requirement):
     if owner["kind"] not in ("weapon", "artifact_set"):
         return
     refs = requirement["source_refs"]
-    if not refs or any(ref.get("upstream_commit") != SNAPSHOT for ref in refs):
+    if not refs or refs[0].get("upstream_commit") not in REVIEWED_COMMITS or any(
+            ref.get("upstream_commit") != refs[0]["upstream_commit"] for ref in refs):
         return
     bid = binding["binding_id"]
     actor = binding["provider_character_id"]

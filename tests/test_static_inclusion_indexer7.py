@@ -8,6 +8,7 @@ import pytest
 
 from genshin_app.equipment.delivery import validate_delivery_calculated
 from genshin_app.equipment.files import fingerprint
+from genshin_app.equipment.static_inclusion_profiles import PROFILE_V7, PROFILE_V7_FINGERPRINT
 from genshin_app.equipment.static_inclusion import (
     PROFILE_V2,
     PROFILE_V2_FINGERPRINT,
@@ -64,9 +65,11 @@ def test_registered_v2_expected_hash_and_capabilities_are_isolated():
     assert fingerprint(PROFILE_V2) == PROFILE_V2_FINGERPRINT == "e07844a863e6eea9a973e9213811446b0337f22bf5ed0800f6e1b683acbf7d49"
     caps = static_inclusion_profile_capabilities()
     profiles = {row["profile"]["id"]: row["profile"] for row in caps["supported_profiles"]}
-    assert len(caps["supported_profiles"]) == len(profiles) == 6
-    assert set(profiles) == {"equipment-static-included-v1", "equipment-static-included-v2",
-                             "equipment-static-included-v3", "equipment-static-included-v4",
-                             "equipment-static-included-v5", "equipment-static-included-v6"}
-    profiles["equipment-static-included-v2"]["snapshot_scope"]["snapshot_id"] = "f" * 64
-    assert fingerprint(PROFILE_V2) == PROFILE_V2_FINGERPRINT
+    assert len(caps["supported_profiles"]) == len(profiles)
+    assert set(profiles) == {f"equipment-static-included-v{v}" for v in range(1, 8)}
+    assert PROFILE_V7_FINGERPRINT == "0e388f0b22a66118772a618afe0df1f51de72aeb9d30d3ca4511c6abdb2e0ce9"
+    for original, digest in ((PROFILE_V2, PROFILE_V2_FINGERPRINT), (PROFILE_V7, PROFILE_V7_FINGERPRINT)):
+        exposed = profiles[original["id"]]
+        assert fingerprint(exposed) == digest
+        exposed["snapshot_scope"]["snapshot_id"] = "f" * 64
+        assert fingerprint(original) == digest

@@ -81,12 +81,12 @@ def test_database_readme_is_discoverable_without_becoming_an_execution_rule():
 
 def test_database_readme_registers_current_opaque_tokens_as_agent_evidence_only():
     text, contract = _contract()
-    assert contract["upstream_commit"] == "770b88c8baccce9ff8923f5fbc95978671342232"
+    assert contract["upstream_commit"] == "4919a2dd6159828a24b9b9f82e60eac1fee29245"
 
     for token in (
-        "BLDKFMFJDLI",
-        "BFALOOLJIAE",
-        "AAMMODEMOCN",
+        "HPLMANJLCFK",
+        "PGFIJHCHADK",
+        "GNAFJHHPBBM",
     ):
         assert f"`{token}`" in text or f"$type={token}" in text
 
@@ -95,9 +95,9 @@ def test_database_readme_registers_current_opaque_tokens_as_agent_evidence_only(
         "不推断未导入的Monster",
         "代表`source_path + JSON pointer`",
         "ConfigAbility_Avatar_Mitya.json",
-        "/0/Default/PGMKHCKJIKM/UNIQUE_Mitya_C2_Domain_Listen/BGPBLBIFCEG/0/BLDKFMFJDLI",
+        "/0/Default/modifiers/UNIQUE_Mitya_C2_Domain_Listen/modifierMixins/0/HPLMANJLCFK",
         "ConfigAbility_Animal_JellyFish_N_01.json",
-        "/9/Default/HBNCGKIFKJH/1/$type",
+        "/9/Default/abilityMixins/1/$type",
         "可直接作为检索、版本diff和研究证据",
         "不直接执行opaque节点",
         "当前方案中的一次材料化不反写公共数据库",
@@ -105,12 +105,12 @@ def test_database_readme_registers_current_opaque_tokens_as_agent_evidence_only(
     ):
         assert required in text
 
-    facts = json.loads((ROOT / "docs/pm/audits/2026-11-27-7.2.54-database-readme-facts.json").read_text(encoding="utf-8"))
+    facts = json.loads((ROOT / "docs/pm/audits/2026-12-14-7350/readme-facts.json").read_text(encoding="utf-8"))
     assert facts["upstream_commit"] == contract["upstream_commit"]
-    assert facts["counts"]["character"] == 171
-    assert facts["counts"]["skill"] == 442
+    assert facts["counts"]["character"] == 173
+    assert facts["counts"]["skill"] == 448
     assert {row["token"] for row in facts["opaque_scan"]["entries"]} == {
-        "BLDKFMFJDLI", "BFALOOLJIAE", "AAMMODEMOCN",
+        "HPLMANJLCFK", "PGFIJHCHADK", "GNAFJHHPBBM",
     }
     for row in facts["opaque_scan"]["entries"]:
         assert row["token"] in text

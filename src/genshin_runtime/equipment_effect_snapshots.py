@@ -63,7 +63,8 @@ def compiler_profile(bundle, name, previous):
                 target[kind + "_pointer"] = node["json_pointer"]
                 target[kind + "_node_sha256"] = node["node_sha256"]
         changed.update(target=target, admission={"equivalent_complete_nodes": nodes, "fixture": current["equivalent_fixture"]},
-                       raw_modifiers="PGMKHCKJIKM", raw_mixins="BGPBLBIFCEG")
+                       raw_modifiers=current.get("raw_modifiers", "PGMKHCKJIKM"),
+                       raw_mixins=current.get("raw_mixins", "BGPBLBIFCEG"))
     else:
         changed.update(admission=nodes, mapping_evidence={"parent_checks": list(nodes)})
     path_key = "source_path" if name == "target_state" else "path"

@@ -251,6 +251,14 @@
         "OPMGFMGOIOF": "ModifyDamageMixin",
         "PEHKGKGGMLK": "AttachToStateIDMixin"
       }
+    },
+    {
+      "id": "upstream-4919a2dd-readable-schema-v1",
+      "commits": [
+        "4919a2dd6159828a24b9b9f82e60eac1fee29245"
+      ],
+      "fields": {},
+      "types": {}
     }
   ]
 }

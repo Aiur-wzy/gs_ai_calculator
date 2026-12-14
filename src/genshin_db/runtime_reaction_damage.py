@@ -31,6 +31,7 @@ _RECIPES = {
     _F11_COMMIT: "reaction_damage_f11cf545_profile.json",
     _NOV18_COMMIT: "reaction_damage_f11cf545_profile.json",
     _NOV26_COMMIT: "reaction_damage_f11cf545_profile.json",
+    "4919a2dd6159828a24b9b9f82e60eac1fee29245": "reaction_damage_4919a2dd_profile.json",
 }
 
 

@@ -26,6 +26,7 @@ from typing import Any
 from uuid import uuid4
 
 from genshin_app.database_legacy_processes import packaged_peer_processes
+from genshin_app.development_database import PREVIEW_PAIR, matches_preview
 from genshin_app.database_transaction import (
     journal_pending,
     owns_activation,
@@ -690,13 +691,16 @@ def _prepare_database_startup_locked(
     )
     database_check_started = perf_counter()
     try:
+        preview = not frozen and policy == "current_only" and matches_preview(live_manifest)
+        expected_pair = PREVIEW_PAIR if preview else RELEASE_PAIR_ID
         profile = inspect_database_profile(
             database,
             logic_profile=DATABASE_LOGIC_PROFILE,
             data_contract_version=DATABASE_DATA_CONTRACT_VERSION,
             app_release_id=APP_RELEASE_ID,
-            release_pair_id=live_pair["release_pair_id"] if signed_product_pair else RELEASE_PAIR_ID,
-            required_database_release_id=live_manifest["database_release_id"] if signed_product_pair else DATABASE_RELEASE_ID,
+            release_pair_id=live_pair["release_pair_id"] if signed_product_pair else expected_pair,
+            required_database_release_id=(live_manifest["database_release_id"]
+                                          if signed_product_pair or preview else DATABASE_RELEASE_ID),
             pair_policy=policy,
             app_version=APP_VERSION,
             live_manifest=live_manifest,
@@ -904,7 +908,7 @@ def _prepare_database_startup_locked(
         # unfrozen current-only repository run, where the compiled current
         # pair is the authority.
         "release_pair_id": (
-            (selected_pair or {}).get("release_pair_id") or RELEASE_PAIR_ID
+            (selected_pair or {}).get("release_pair_id") or expected_pair
         ),
         "database_release_id": active_manifest["database_release_id"],
         "app_integrity_scope": "startup_members" if signed_product_pair else "full_or_source",

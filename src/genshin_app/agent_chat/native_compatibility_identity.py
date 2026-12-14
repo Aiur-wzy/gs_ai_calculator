@@ -20,6 +20,7 @@ from typing import Any
 from genshin_app.equipment.files import fingerprint
 from genshin_app.package_integrity import verify_package_manifest_descriptor
 from genshin_app.paths import default_data_dir, is_frozen, resource_dir, skill_dir
+from genshin_app.development_database import PREVIEW_MANIFEST, PREVIEW_PAIR, local_preview
 from genshin_app.version import (
     APP_RELEASE_ID,
     APP_VERSION,
@@ -114,6 +115,8 @@ def _active_product_pair(data_dir: Path | None) -> tuple[dict, dict] | None:
 
 def active_database_release_id(data_dir: Path | None = None) -> str:
     product = _active_product_pair(data_dir)
+    if product is None and not is_frozen() and (preview := local_preview(data_dir or default_data_dir())):
+        return preview["database_release_id"]
     return DATABASE_RELEASE_ID if product is None else product[1]["database_release_id"]
 
 
@@ -124,6 +127,9 @@ def release_pair_identity_hash(data_dir: Path | None = None) -> str:
     if product is not None:
         pair, database = product
         return fingerprint({"contract": IDENTITY_CONTRACT, "pair": pair, "database": database})
+    if not is_frozen() and local_preview(data_dir or default_data_dir()):
+        return fingerprint({"contract": IDENTITY_CONTRACT, "app_release_id": APP_RELEASE_ID,
+                            "release_pair_id": PREVIEW_PAIR, "manifest": PREVIEW_MANIFEST})
 
     return fingerprint({
         "contract": IDENTITY_CONTRACT,

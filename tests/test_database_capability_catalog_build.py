@@ -89,6 +89,29 @@ def test_capability_catalog_comes_from_matching_source_evidence(tmp_path, descri
         assert row["evidence"]["desc_text_map_hash"] == ("7002" if present else "7001")
 
 
+def test_only_reviewed_quest_key_rename_preserves_enhanced_damage():
+    revisions = dict(base_commit="770b88c8baccce9ff8923f5fbc95978671342232",
+                     target_commit="4919a2dd6159828a24b9b9f82e60eac1fee29245")
+    entry = {"runtime_profile_id": "native.direct-stellar.in-field.v1",
+             "evidence": {"desc_text_map_hash": "7001"}}
+    opening = {"unlockCondition": "SPECIAL_PROUD_SKILL_OPEN_CONDITION_TYPE_QUEST_FINISH",
+               "proudSkillGroupId": 5851}
+    before = {"description_hash": "7001", "opening": {**opening, "IPCOMNMKAGB": [1001]},
+              "enhanced_claims": {"id:12": "星超导"}}
+    after = {**before, "opening": {**opening, "JFOHJLGBKCJ": [1001]}}
+    changed = "target_qualification_evidence_changed"
+    assert _changes(before, after, entry, **revisions) is None
+    assert _changes(before, after, entry, **{**revisions, "target_commit": "f" * 40}) == changed
+    assert _changes(before, after, {**entry, "runtime_profile_id": "native.special-reactions.v1"},
+                    **revisions) == changed
+    assert _changes(before, {**after, "enhanced_claims": {}}, entry, **revisions) == changed
+    for diff in ({"JFOHJLGBKCJ": [1002]}, {"unlockCondition": "other"}, {"proudSkillGroupId": 5852},
+                 {"extra": True}, {"JFOHJLGBKCJ": []}, {"JFOHJLGBKCJ": [1001.0]}):
+        candidate = {**after, "opening": {**after["opening"], **diff}}
+        assert _changes(before, candidate, entry, **revisions) == changed
+    assert before["opening"]["IPCOMNMKAGB"] == [1001]
+
+
 def test_enhanced_damage_discovery_and_carry_forward_check_the_actual_burst(tmp_path):
     with closing(_database(tmp_path / "upgrade.db", BASE)) as conn:
         def put(table, data):

@@ -323,6 +323,10 @@ def extract_definitions(source_path, family, data, snapshot, *, normalization=No
                        "payload": payload})
         return ident
 
+    # 7.3.50 ships empty scene and affix placeholders as []. Preserve the
+    # exact runtime_source bytes, without inventing any named definitions.
+    if indexer_version == "7" and family in ("gadget", "talent") and isinstance(data, list) and not data:
+        return result
     if family == "global_combat":
         if indexer_version != "7" or source_path != GLOBAL_COMBAT_PATH or type(data) is not dict:
             raise RuntimeConfigError("公共战斗原配置需要索引7、精确来源路径及对象根")

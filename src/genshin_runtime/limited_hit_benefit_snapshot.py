@@ -1,4 +1,4 @@
-"""Audited source graph for the 7.2.54 tap/hold variants of Icy Quill."""
+"""Audited source graphs for the tap/hold variants of Icy Quill."""
 import json
 import math
 from decimal import Decimal
@@ -60,26 +60,31 @@ def rebuild(profile):
     benefit_id = ids.get("benefit_ability", ids["ability"])
     parent = entries[ids["ability"]]
     talent = entries[ids["talent"]]
+    readable = catalog.get("readable_fields", False)
+    writer_keys = (("abilityName", "paramSpecial", "paramDelta") if readable else
+                   ("MMMADNCKFLA", "AMFPGNAGNGD", "DKCGFJGMIJG"))
 
     def writer(index, special, ability_id):
         name = entries[ability_id]["definition"]["exact_key"]
-        matches = [i for i, op in enumerate(talent["payload"]) if (
-            op.get("MMMADNCKFLA"), op.get("AMFPGNAGNGD"), op.get("DKCGFJGMIJG")) == (name, special, f"%{index+1}")]
+        matches = [i for i, op in enumerate(talent["payload"])
+                   if tuple(op.get(k) for k in writer_keys) == (name, special, f"%{index+1}")]
         if len(matches) != 1:
             raise ValueError("该技能参数没有唯一受益写入来源")
         return {"param_index": index, "special": special, "writer_entry_id": ids["talent"],
                 "writer_pointer": f"{talent['json_pointer']}/{matches[0]}", "parameter_entry_id": ids["proud_skill"],
                 "parameter_pointer": f"{proud['json_pointer']}/paramList/{index}", "target_ability_entry_id": ability_id}
 
-    info_path = variant["attack_path"] + "/LONMFMMEPNN"
+    info_path = variant["attack_path"] + ("/attackInfo" if readable else "/LONMFMMEPNN")
     info = pointer(parent["payload"], info_path)
-    prop = info["IHBPPDOIFAL"]
+    property_key = "attackProperty" if readable else "IHBPPDOIFAL"
+    prop = info[property_key]
     attack = {"entry_id": ids["ability"], "operation_pointer": parent["json_pointer"] + variant["attack_path"],
               "attack_info_pointer": parent["json_pointer"] + info_path,
-              "attack_property_pointer": parent["json_pointer"] + info_path + "/IHBPPDOIFAL",
-              "attack_tag": info["EOBMOFPGMLP"], "attack_type": prop["CEFEGAGIMNL"], "element": "cryo"}
+              "attack_property_pointer": parent["json_pointer"] + info_path + "/" + property_key,
+              "attack_tag": info["attackTag" if readable else "EOBMOFPGMLP"],
+              "attack_type": prop["attackType" if readable else "CEFEGAGIMNL"], "element": "cryo"}
     bridge = {"kind": "scalar_target_calibrated_contact", "status": "ready", "variant": variant["name"],
-              "parameter": writer(idx, prop["KALPFBNJPMJ"], ids["ability"]), "attack": attack,
+              "parameter": writer(idx, prop["damagePercentage" if readable else "KALPFBNJPMJ"], ids["ability"]), "attack": attack,
               "identity_scope": "source_identity_only_not_full_damage_semantics"}
     fields = {"coefficient": (2, "Attack2ExtraRatio"), "duration_seconds": (3 + idx, f"ElementalArt_{prefix}_Buff_Time"),
               "capacity": (5 + idx, f"ElementalArt_{prefix}_Buff_Count")}

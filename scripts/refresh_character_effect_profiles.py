@@ -10,7 +10,9 @@ import sys
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
+from scripts import review_effects_7350 as readable
 from genshin_db import runtime_action_resource as sequences, runtime_talent_level as talents
 from genshin_db.runtime_catalog import fingerprint, resolve_pointer
 from genshin_db.runtime_limited_hit_benefit import get_runtime_limited_hit_benefit_profile
@@ -88,6 +90,11 @@ def refresh_quill(baseline, candidate, old, new):
     require(staged and set(staged["variants"]) == {"0","1"}, "基准库缺少点按和长按的完整已审核来源")
     previous = quill_sources(baseline, old, check_ready=True)
     staged.update(snapshot_id=new["snapshot_id"], normalization=new["normalization"], levels={})
+    transition = readable.applies(old, new)
+    if transition:
+        staged["readable_fields"] = True
+        for idx, (_, path) in readable.QUILL.items():
+            staged["variants"][str(idx)]["attack_path"] = path
     original = quill.reviewed
     def preview(value=None):
         return staged if value == commit else original(value)
@@ -96,7 +103,11 @@ def refresh_quill(baseline, candidate, old, new):
         current = quill_sources(candidate, new, check_ready=False)
         for (idx, level), prior in previous.items():
             live = current[idx, level]
-            require(prior[:3] == live[:3], "选中的冰翎完整父节点、引用目标或适用边界变化")
+            if transition:
+                require(prior[2] == live[2] and live[4] == readable.QUILL[idx][0],
+                        "冰翎父节点、引用图或适用边界与 7.3.50 复核记录不同")
+            else:
+                require(prior[:3] == live[:3], "选中的冰翎完整父节点、引用目标或适用边界变化")
             compare_parameters(prior[3]["payload"], live[3]["payload"])
             proud = live[3]
             digest = fingerprint({k:v for k,v in proud.items() if k != "payload"})
@@ -133,6 +144,9 @@ def refresh_sequence(baseline, candidate, old, new):
         profile[key]["source_sha256"] = live["source_sha256"]
     profile.update(upstream_commit=new["upstream_commit"], normalization_profile_id=new["normalization"]["profile_id"])
     compare_ability = copy.deepcopy(after[1][1])
+    transition = readable.applies(old, new)
+    if transition:
+        readable.rebind_sequence(profile, before[1][1], compare_ability)
     field = profile["ability_source"]["duration_field"]
     for stage in profile["stages"]:
         old_skill = resolve_pointer(before[0][1], stage["skill_pointer"])
@@ -143,7 +157,7 @@ def refresh_sequence(baseline, candidate, old, new):
         require(type(cd) in (float,int) and math.isfinite(cd) and cd >= 0 and
                 old_skill == {**live_skill, "cdTime":old_skill["cdTime"]}, "阶段技能、冷却单位或动作关系变化")
         stage.update(skill_pointer=f"/{pos}", raw_cooldown_seconds=cd)
-        if "continuation_modifier_pointer" in stage:
+        if not transition and "continuation_modifier_pointer" in stage:
             ptr = stage["continuation_modifier_pointer"]
             parent = resolve_pointer(compare_ability, ptr)
             duration = parent[field]
@@ -152,7 +166,7 @@ def refresh_sequence(baseline, candidate, old, new):
             parent[field] = resolve_pointer(before[1][1], ptr)[field]
     parent_paths = {s.get("continuation_modifier_pointer", s.get("terminal_modifier_pointer")).rsplit("/",2)[0]
                     for s in profile["stages"]}
-    for pointer in parent_paths:
+    for pointer in (() if transition else parent_paths):
         require(resolve_pointer(compare_ability,pointer) == resolve_pointer(before[1][1],pointer),
                 "连段、重置、终段或时钟执行条件变化")
     if any(old_stage["continuation_window"] != new_stage["continuation_window"] or
@@ -204,10 +218,12 @@ def refresh_talents(baseline, candidate, old, new):
     original = talents._recipe_for_snapshot(old["upstream_commit"])
     require(original["commit"] == old["upstream_commit"], "基准库没有受审的命座字段")
     previous = level_operations(baseline,old,original)
-    current = previous if old["snapshot_id"] == new["snapshot_id"] else level_operations(candidate,new,original)
+    staged = {key: original[key] for key in ("fields","types","recipe_version")}
+    if readable.applies(old, new):
+        staged.update(fields={"JEPAGEOLHAB": "CLGIKOPIKBC"}, types={}, recipe_version=4)
+    current = previous if old["snapshot_id"] == new["snapshot_id"] else level_operations(candidate,new,{**original, **staged})
     for identity,(slot, _) in previous.items():
         require(identity in current and current[identity][0] == slot, f"等级操作、所作用的技能或字段变化 {identity}")
-    staged = {key: original[key] for key in ("fields","types","recipe_version")}
     preview = {**original, **staged, "commit":new["upstream_commit"]}
     preview["recipe_fingerprint"] = fingerprint({k:v for k,v in preview.items() if k!="recipe_fingerprint"})
     values = []

@@ -20,9 +20,23 @@ from genshin_app.dsh_plugin_worker.protocol import (
     write_frame,
 )
 from genshin_app.dsh_plugin_worker.service import Worker
+from genshin_db.queries import get_meta
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "plugins/dsh-genshin/client-src/sample/two-noblesse.plan.json"
+PLAN_7350 = ROOT / "tests/fixtures/dsh_plugin/two-noblesse-7.3.50.plan.json"
+
+
+def reviewed_plan_path(database):
+    # The plugin's original demo must stay paired with its sealed 7.2.54 report.
+    # Use a separately reviewed input for each live DB. Never rewrite proof at runtime.
+    release = get_meta(database)["datasets"]["equipment"]["lines"]["release"]
+    for path in (PLAN, PLAN_7350):
+        inputs = json.loads(path.read_bytes())["equipment_inputs"]
+        if inputs and all(item["data_version"]["upstream_commit"] == release["upstream_commit"]
+                          for item in inputs.values()):
+            return path
+    pytest.fail(f"Review the two-Noblesse fixture for {release['upstream_commit']}")
 
 
 def req(method, params=None, *, scope=None, op=None):
@@ -132,12 +146,12 @@ def test_inflight_scope_cancel_and_retry(worker, monkeypatch):
     assert wait_for(worker, scope, run)["state"] == "cancelled"
 
 
-def test_native_calculation_reopen_and_review(tmp_path):
-    database = ROOT / "data/genshin.db"
+def test_native_calculation_reopen_and_review(tmp_path, accepted_source_database):
+    database = accepted_source_database
     if not database.is_file():
         pytest.skip("local release database not available")
     state = tmp_path / "domain"
-    plan = json.loads(PLAN.read_bytes())
+    plan = json.loads(reviewed_plan_path(database).read_bytes())
     worker = Worker(database, state)
     try:
         scope = bind(worker)
@@ -156,7 +170,7 @@ def test_native_calculation_reopen_and_review(tmp_path):
                    "input_sha256": draft["input_sha256"]}, scope=scope, op="run-1")["run_id"]
         result = wait_for(worker, scope, run)
         assert result["state"] == "settled", result
-        assert result["summary"]["total_damage"] > 0
+        assert result["summary"]["total_damage"] == pytest.approx(6156.0)
         review = call(worker, "whiteboard.review", {"run_id": run}, scope=scope)["review"]
         assert review["target_kind"] == "native"
         assert not worker.documents.root.exists()

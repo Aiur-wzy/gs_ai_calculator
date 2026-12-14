@@ -1,0 +1,105 @@
+{
+  "cast_sequence": {
+    "id": "cast-sequence.diluc-searing-onslaught.v1",
+    "version_line": "release",
+    "upstream_commit": "4919a2dd6159828a24b9b9f82e60eac1fee29245",
+    "normalization_profile_id": "upstream-4919a2dd-readable-schema-v1",
+    "character_id": 10000016,
+    "skill_depot_id": 1601,
+    "group": "Diluc_Fire_Blade",
+    "cooldown_start": "sequence_start",
+    "cooldown_charges": 1,
+    "cooldown_recovery": "sequential",
+    "max_stages": 3,
+    "skill_source": {
+      "source_path": "ExcelBinOutput/AvatarSkillExcelConfigData.json",
+      "source_sha256": "8b2a62450fae7c9ab0228ddd6e63450bfabc5ede013a6121c103e98a244de396"
+    },
+    "ability_source": {
+      "source_path": "BinOutput/Ability/Temp/AvatarAbilities/ConfigAbility_Avatar_Diluc.json",
+      "source_sha256": "a36e76f0e5e8985c5a9e95264e01e09cc7a1956871be0b53ca717510836b0db6",
+      "duration_field": "duration"
+    },
+    "stages": [
+      {
+        "stage": 1,
+        "skill_id": 10161,
+        "skill_pointer": "/94",
+        "ability_name": "Diluc_Fire_Blade",
+        "raw_cooldown_seconds": 10,
+        "continuation_window": 4,
+        "continuation_modifier_pointer": "/1/Default/modifiers/Switch1To2"
+      },
+      {
+        "stage": 2,
+        "skill_id": 10162,
+        "skill_pointer": "/95",
+        "ability_name": "Diluc_Fire_Blade",
+        "raw_cooldown_seconds": 2,
+        "continuation_window": 4,
+        "continuation_modifier_pointer": "/1/Default/modifiers/Switch2To3"
+      },
+      {
+        "stage": 3,
+        "skill_id": 10163,
+        "skill_pointer": "/96",
+        "ability_name": "Diluc_Fire_Blade",
+        "raw_cooldown_seconds": 2,
+        "continuation_window": null,
+        "terminal_modifier_pointer": "/1/Default/modifiers/Switch3To0"
+      }
+    ],
+    "review": {
+      "status": "reviewed",
+      "scope": "exact_three_stage_sequence_and_continuation_window",
+      "basis": "同一技能组的主技能及两个subSkill共享abilityName；两个阶段切换modifier各自有4秒duration，末段切回初态。4秒是允许下一段的最晚期限而非最短等待；后两段raw cdTime=2只作为原始字段保留，不能解释为独立冷却或段间至少等待2秒。基础10秒冷却从第一段立即开始，续段在该冷却运行中按窗口接纳。",
+      "fixed_implementation_reference": "https://github.com/genshinsim/gcsim/blob/8792c73d64439feb74fa139c3b745022952b3dc9/internal/characters/diluc/skill.go"
+    }
+  },
+  "talent_level": {
+    "fields": {
+      "JEPAGEOLHAB": "CLGIKOPIKBC"
+    },
+    "types": {},
+    "recipe_version": 4
+  },
+  "quill": {
+    "snapshot_id": "5e31494ed569fafb8a6298fbe3feb64ac36a23653a1f8e46db104821f6f2c856",
+    "normalization": {
+      "mapping_fingerprint": "6745ccb062ce6c97686dd2925532ab5dc809fdc8f555adf69b663bdccf861b37",
+      "normalization_version": 2,
+      "profile_id": "upstream-4919a2dd-readable-schema-v1",
+      "upstream_commit": "4919a2dd6159828a24b9b9f82e60eac1fee29245"
+    },
+    "variants": {
+      "0": {
+        "name": "tap",
+        "attack_path": "/onAbilityStart/0/successActions/0",
+        "graph": "894683bfe3aa9d1ded7efb3986e286f0d2d3c17ca10ff86b236fad1451030884"
+      },
+      "1": {
+        "name": "hold",
+        "attack_path": "/onAbilityStart/13/attackEvent",
+        "graph": "beab5dc4865a4157f6ed42b7249ef24ec032b8ce4fabc83195d212e570043ef9"
+      }
+    },
+    "levels": {
+      "1": "6bd96684ad9145ced828d3107865d68cf1c1008643ff4f3103e73fbd0024a7e6",
+      "2": "fedbecf0a1b1a3c59a0a6cfd431e37d8e5a0ea7c8884423be182ee365784c69a",
+      "3": "d10bf7002dc76d8266bce6adee6517558cc310dc41ea991a14e1302610516977",
+      "4": "12798e84d73f5238e17109671fb140dd3727d9f7d8cb5871b50df7229c5f52b4",
+      "5": "5a445e138e4fdda2c9813d5c7b469aae2b078648d4eabf689cc86a9d71a975f4",
+      "6": "b989b0d51aa1649bf86b0a0c1598f8e10a27a5ad5793c5ab423808eeed4fb935",
+      "7": "b3b60018d596c6978ccacbb544e0ea15f5c3646d37fd4060b8540785188a80f3",
+      "8": "21326deb03cd47241ebc611e678b3af962601ea1730375bb9a7c6d7d37ff31fd",
+      "9": "e16de3628348cd2b402fe115cb4b83d02719eb159bce6cf486497bbcdf93f575",
+      "10": "92f78c6382c1f2ede3b82457e4f4b86496a1f103ddc8728693dc07d0429b6429",
+      "11": "c56b4b0754a0548c08cef56708978e6f3ec48ce049d80d24a10704cf0e10ff3c",
+      "12": "dcafd579708b8f1d850e75305fa581ee3113f3ff6b46db58081f63c580074c38",
+      "13": "c518b650aff9aebf36657344eaafe6a3f4c5d7a035344e0a9a35c8b23eeabac2",
+      "14": "faf13c62e6da28586be32362d6077a9d95bd80024942883123e4035c617f4793",
+      "15": "4623c831d92084480266ab9bffde4ee8fdb80fc4e422022e270c8e13b96aee78"
+    },
+    "readable_fields": true
+  }
+}
