@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInbox } from '../host/inbox.mjs'
+import { reviewFocus } from '../host/review-checks.mjs'
 
 const content = { can_apply:true, title:'试验',summary:{total_damage:123},
   changes:{kind:'create',fields:['team']},current_revision:null,
@@ -47,6 +48,43 @@ test('draft-only approval never claims calculation acceptance or a file export',
   assert.equal(saved.awaiting,null)
 })
 
+test('calculated review carries only known hints, never changes the approval or user decision',async t=>{
+  const checks={version:1,scope:'current',acceptance_effect:'none',
+    counts:{missed_contacts:8,level_differences:5,weapon_other_frontline:3,unknown:7,
+            mixed_crit_groups:0,unsampled_bursts:-1,pending_slots:'untrusted'}}
+  const {box,open}=await fixture(t,null,async (owner,method,args)=>{
+    if(method==='whiteboard.review')return {...content,review_checks:checks}
+    assert.equal(method,'whiteboard.apply')
+    assert.deepEqual(args,{review:content.review})
+    return {status:'applied',target_kind:'whiteboard'}
+  })
+  const sent=await box.submit('source-session','run')
+  assert.equal(sent.document_state,'waiting_for_user')
+  assert.equal(sent.applied,false)
+  assert.equal(sent.review_focus.length,3)
+  assert.match(sent.review_focus[0],/5 项动作/)
+  assert.match(sent.review_focus[1],/8 次攻击落空/)
+  assert.match(sent.review_focus[2],/3 次武器产球/)
+  assert.doesNotMatch(JSON.stringify(sent),/untrusted|unknown/)
+  const restored=open()
+  const [item]=(await restored.list()).items
+  assert.deepEqual(item.reviewFocus,sent.review_focus)
+  assert.equal((await restored.approve(item.ticket,async()=>false)).applied,false)
+  assert.equal((await restored.approve(item.ticket,async()=>true)).applied,true)
+  assert.deepEqual((await restored.status('source-session','run')).review_focus,sent.review_focus)
+  assert.equal(reviewFocus(undefined),undefined)
+  assert.equal(reviewFocus({...checks,version:2}),undefined)
+  assert.equal(reviewFocus({...checks,scope:'other'}),undefined)
+  assert.equal(reviewFocus({...checks,scope:'historical'}).length,1)
+  assert.deepEqual(reviewFocus({...checks,counts:{}}),[])
+  assert.match(reviewFocus({...checks,counts:{equipment_source_conflicts:2}})[0],/2 组手工效果/)
+  assert.deepEqual(reviewFocus({...checks,counts:{equipment_source_conflicts:'untrusted'}}),[])
+  assert.match(reviewFocus({...checks,counts:{declared_roll_conflicts:2}})[0],/2 份配装声明/)
+  assert.deepEqual(reviewFocus({...checks,counts:{declared_roll_conflicts:'untrusted'}}),[])
+  assert.match(reviewFocus({...checks,counts:{negative_enemy_reductions:2}})[0],/2 项手工减抗/)
+  assert.deepEqual(reviewFocus({...checks,counts:{negative_enemy_reductions:'untrusted'}}),[])
+})
+
 test('saved history beyond the first 20 is reachable without hiding pending cards',async t=>{
   const {box,open}=await fixture(t,null,async (_session,method,args)=>method==='whiteboard.review'
     ? {...content,review:{...content.review,run_id:args.run_id,revision:Number(args.run_id)}}
@@ -74,7 +112,7 @@ test('user consent binds the stored session and revision; repeated approval writ
   assert.equal(model.calculation_state,'accepted')
   assert.equal(model.document_state,'waiting_for_user')
   assert.equal(model.awaiting,'save_document_decision')
-  assert.match(model.message,/已经接纳.*保存正式文档/)
+  assert.match(model.message,/按输入完成计算.*核对机制和假设.*保存正式文档/)
   assert.deepEqual(await box.status('source-session','run'),model)
   assert.deepEqual(JSON.parse(JSON.stringify(model)),model,'DSH requires lossless JSON')
   assert.equal('ticket' in model,false)

@@ -53,6 +53,9 @@ def workspace(tmp_path):
 def test_user_review_to_real_whiteboard(workspace):
     worker, scope, run, board = workspace
     reviewed = call(worker, "whiteboard.review", {"run_id": run}, scope=scope)
+    assert reviewed["review_checks"]["scope"] in ("partial", "current")
+    assert reviewed["review_checks"]["acceptance_effect"] == "none"
+    assert "review_checks" not in reviewed["review"]
     assert reviewed["review"]["target_kind"] == "whiteboard"
     assert reviewed["changes"]["kind"] == "create"
     assert set(reviewed["changes"]["fields"]) == set(board)
@@ -66,6 +69,7 @@ def test_user_review_to_real_whiteboard(workspace):
     assert result["receipt"] == applied
     assert call(worker, "whiteboard.current", {}, scope=scope) == result
     refreshed = call(worker, "whiteboard.review", {"run_id": run}, scope=scope)
+    assert refreshed["review_checks"] == reviewed["review_checks"]
     assert refreshed["changes"]["kind"] == "same" and not refreshed["changes"]["fields"]
     assert refreshed["current_revision"] == board["revision"]
     assert refreshed["review"]["expected_target_sha256"] == applied["file_sha256"]
@@ -101,6 +105,7 @@ def test_review_detects_changed_destination_and_diagnostic(workspace):
 
 def test_native_export_pins_owner_revision_destination_and_confirms_disk(workspace, tmp_path, monkeypatch):
     import hashlib
+
     from genshin_app.dsh_plugin_worker import save_copy
 
     worker, scope, run, _ = workspace

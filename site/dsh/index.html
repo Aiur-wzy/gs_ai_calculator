@@ -17,21 +17,27 @@
   <main>
     <nav aria-label="项目下载"><a href="../">原神拉表下载首页</a></nav>
     <h1>原神拉表 · DSH 工作台插件</h1>
-    <p><strong>版本 0.1.0</strong> · Windows x64 · 实测 DeepSeek Harness 0.2.2-rc.5</p>
+    <p><strong>版本 0.2.0</strong> · Windows x64 · 实测 DeepSeek Harness 0.3.0-rc.4</p>
     <p>在 DSH 中编队、编辑排轴、查看动作、效果和伤害三轴，审核助手提交的方案并保存计算报告。</p>
+    <p>配套引擎 1.0.7 与数据库 7.3.50-r1。已安装 DeepSeek Harness 即可使用插件，无需另装独立 App。</p>
     <h2>下载</h2>
     <ul>
-      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.1.0/genshin-calc-dsh-genshin-0.1.0.tgz">下载插件</a>。在工作台内联网安装引擎和数据库。</li>
-      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.1.0/GenshinCalc-DSH-0.1.0-windows-x64-offline.zip">下载完整离线包</a>。包含插件、引擎和数据库，使用前需安装 DSH。</li>
-      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.1.0/SHA256SUMS.txt">校验下载文件</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/tag/dsh-plugin-v0.1.0">发行说明</a></li>
+      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.2.0/genshin-calc-dsh-genshin-0.2.0.tgz">下载插件</a>。在工作台内联网安装引擎和数据库。</li>
+      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.2.0/GenshinCalc-DSH-0.2.0-windows-x64-offline.zip">下载完整离线包</a>。包含插件、引擎和数据库，使用前需安装 DSH。</li>
+      <li><a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/download/dsh-plugin-v0.2.0/SHA256SUMS.txt">校验下载文件</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/releases/tag/dsh-plugin-v0.2.0">发行说明</a></li>
     </ul>
     <h2>安装与更新</h2>
     <ol>
-      <li>在 <a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5">DeepSeek Harness</a> 中打开「插件 → 添加插件」，填入下载的 <code>.tgz</code> 文件完整路径，安装后点「立即启用」。离线包请先解压，再填写其中的 <code>plugin.tgz</code> 路径。具体过程见<a href="https://github.com/Aiur-wzy/gs_ai_calculator/blob/dsh-plugin-v0.1.0/plugins/dsh-genshin/README.md">插件安装说明</a>。</li>
+      <li>在 <a href="https://github.com/deepseek-ai/deepseek-harness/releases">DeepSeek Harness</a> 中打开「插件 → 添加插件」，填入下载的 <code>.tgz</code> 文件完整路径，安装后点「立即启用」。离线包请先解压，再填写其中的 <code>plugin.tgz</code> 路径。具体过程见<a href="https://github.com/Aiur-wzy/gs_ai_calculator/blob/dsh-plugin-v0.2.0/plugins/dsh-genshin/README.md">插件安装说明</a>。</li>
       <li>从 DSH 侧栏进入「原神拉表 → 组件更新」。联网安装时点「检查更新」。离线安装时解压完整包，选择其中的 <code>components/index.json</code>。</li>
       <li>核对安装位置和版本，再确认安装。完成后可以在「快速看轴」打开内置样例试算。</li>
     </ol>
     <p>后续在「组件更新」查看引擎、数据库和插件版本。插件本身由 DSH 插件管理器安装和升级。桌面聊天使用可调宽的同窗分栏。</p>
+    <h2>从 0.1.0 升级</h2>
+    <p>先保存工作，并保留旧插件包、方案和配置。在 DSH 插件管理器中添加新版安装包，重启后在「组件更新」确认工作台版本为 0.2.0，再检查计算引擎和数据库。已有的外部组件仍由原安装方维护。</p>
+    <h2>在主会话里输入 <code>/gs</code></h2>
+    <p>助手默认关闭。<code>/gs look</code> 查资料，<code>/gs review</code> 复核现有方案，<code>/gs build</code> 建稿或修改，<code>/gs optimize</code> 比较方案。输入 <code>/gs off</code> 即可关闭。只用工作台手动计算时无需调用模型。</p>
+    <p>自主拉表和优化是实验功能。保存前请在报告中核对能量、元素附着、命座倍率和增益覆盖。使用模型会消耗你在 DSH 选择的服务额度。</p>
     <h2>资料来源与反馈</h2>
     <p>本项目与游戏及 DSH 官方无隶属关系。游戏资料来自公开上游，仅供学习参考。使用未上线或状态未知的资料前需确认。Windows 可执行工件的来源和校验值见发行附件。</p>
     <p><a href="https://github.com/Aiur-wzy/gs_ai_calculator">源代码</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/issues">反馈问题</a> · <a href="https://github.com/Aiur-wzy/gs_ai_calculator/blob/main/docs/data-notice.md">游戏数据声明</a></p>

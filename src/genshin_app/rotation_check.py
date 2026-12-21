@@ -184,6 +184,42 @@ def _composition_preflight_failure(error, report):
     return _preflight_result(check, composition_issue=issue)
 
 
+def preflight_with_composition(document, db_path=None, *, candidate_session=None):
+    """Keep the exact in-process composition for advisory checks, never a second DB read."""
+    if not isinstance(document, dict) or document.get("kind") != "genshin-plan":
+        return check_document(document, db_path, preflight=True, candidate_session=candidate_session), None
+    return _native_check(document, db_path, preflight=True, candidate_session=candidate_session)
+
+
+def _native_check(document, db_path, *, preflight, candidate_session):
+    from genshin_app.equipment import compose_equipment_plan
+    from genshin_app.equipment.schema import PlanError
+    from genshin_app.equipment.service import require_ready
+
+    if db_path is None:
+        raise PlanError("检查原生装备方案需要指定公共数据库", "database_missing", {"path": "/data_dir"})
+    if document.get("plan_version") == 3 and not preflight:
+        from genshin_app.equipment.service import run_plan_calc
+        return run_plan_calc(document, Path(db_path))["result"]["rotation_check"], None
+    if candidate_session is None:
+        report = compose_equipment_plan(document, Path(db_path))
+    else:
+        report = compose_equipment_plan(document, Path(db_path), candidate_session=candidate_session)
+    try:
+        require_ready(report)
+    except PlanError as error:
+        if preflight and error.reason == "missing_input":
+            return _composition_preflight_failure(error, report), report
+        raise
+    plan = report["plan"]
+    template = plan["resolved_template"]
+    model = report.get("compiled_rotation_model", plan.get("rotation_model"))
+    if preflight:
+        return _check_preflight(template, model, native=True, mechanics=report.get("mechanics_model"),
+                                matches=report.get("mechanics_matches")), report
+    return evaluate_rotation(template, model, native=True), report
+
+
 def check_document(document, db_path=None, *, preflight=False, candidate_session=None):
     """Read a versioned standalone check input or recompose a native plan."""
     from genshin_engine import validate_template
@@ -192,31 +228,8 @@ def check_document(document, db_path=None, *, preflight=False, candidate_session
         from genshin_app.equipment.schema import PlanError
         raise PlanError("检查文件必须是 JSON 对象", "invalid_rotation_check", {"path": "/", "expected_type": "object"})
     if document.get("kind") == "genshin-plan":
-        from genshin_app.equipment import compose_equipment_plan
-        from genshin_app.equipment.schema import PlanError
-        from genshin_app.equipment.service import require_ready
-        if db_path is None:
-            raise PlanError("检查原生装备方案需要指定公共数据库", "database_missing", {"path": "/data_dir"})
-        if document.get("plan_version") == 3 and not preflight:
-            from genshin_app.equipment.service import run_plan_calc
-            return run_plan_calc(document, Path(db_path))["result"]["rotation_check"]
-        if candidate_session is None:
-            report = compose_equipment_plan(document, Path(db_path))
-        else:
-            report = compose_equipment_plan(document, Path(db_path), candidate_session=candidate_session)
-        try:
-            require_ready(report)
-        except PlanError as error:
-            if preflight and error.reason == "missing_input":
-                return _composition_preflight_failure(error, report)
-            raise
-        plan = report["plan"]
-        template = plan["resolved_template"]
-        model = report.get("compiled_rotation_model", plan.get("rotation_model"))
-        if preflight:
-            return _check_preflight(template, model, native=True, mechanics=report.get("mechanics_model"),
-                                    matches=report.get("mechanics_matches"))
-        return evaluate_rotation(template, model, native=True)
+        check, _ = _native_check(document, db_path, preflight=preflight, candidate_session=candidate_session)
+        return check
     if document.get("kind") == "genshin-rotation-check":
         if (type(document.get("version")) is not int or document["version"] != 1
                 or set(document) - {"kind", "version", "template", "rotation_model"}

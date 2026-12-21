@@ -1,27 +1,26 @@
 """Use App business operations against a captured input, never against the desktop conversation."""
 from __future__ import annotations
 
-import json
-from .domain_state import projected, stage, workspace
-
 from genshin_app.equipment.files import json_bytes
 
-from .query_pages import ConcurrentQuery, QueryPages
+from . import task_records
+from .domain_state import projected, stage, workspace
+from .handoff_notes import refresh_session_enemy_note
 from .jobs import digest, input_bytes
 from .protocol import WorkerError, fields, identifier, integer
+from .query_pages import ConcurrentQuery, QueryPages
 
-
-READ = frozenset("""
-gs_hash_input gs_search_catalog gs_query_context gs_query_runtime gs_get_character_appendix_index
-gs_list_appendix_categories gs_query_appendix gs_character_panel_basis gs_weapon_stats gs_reference_panel
-gs_preview_attribute_recovery gs_validate_topology gs_validate_execution_bindings
-gs_validate_agent_materialization gs_read_context
-""".split())
-EDIT = frozenset("""
-gs_verify_public_data_lookup gs_attest_database_missing gs_request_public_data_patch_approval gs_record_finding
- gs_patch_whiteboard gs_add_character gs_patch_candidate gs_assemble_attack gs_assemble_periodic
-gs_refresh_data_refs gs_adopt_attributes
-""".split())
+READ = frozenset({
+    "gs_hash_input", "gs_search_catalog", "gs_query_context", "gs_query_runtime", "gs_get_character_appendix_index",
+    "gs_list_appendix_categories", "gs_query_appendix", "gs_character_panel_basis", "gs_weapon_stats",
+    "gs_reference_panel", "gs_preview_attribute_recovery", "gs_validate_topology", "gs_validate_execution_bindings",
+    "gs_validate_agent_materialization", "gs_read_context",
+})
+EDIT = frozenset({
+    "gs_verify_public_data_lookup", "gs_attest_database_missing", "gs_request_public_data_patch_approval",
+    "gs_record_finding", "gs_patch_whiteboard", "gs_add_character", "gs_patch_candidate", "gs_assemble_attack",
+    "gs_assemble_periodic", "gs_refresh_data_refs", "gs_adopt_attributes",
+})
 
 
 def assist(jobs, owner, params, operation):
@@ -83,25 +82,31 @@ def _author_reply(response, expected):
 def _assist(jobs, owner, params, operation):
     from genshin_app.agent_chat.tools import call_tool, definitions_for_session
 
-    fields(params, ("expected_revision", "request"), ("preview",))
+    fields(params, ("expected_revision", "request"), ("preview", "expected_task_revision"))
     expected = integer(params["expected_revision"], 1, 2**53 - 1)
     request = params["request"]
     fields(request, optional=("name", "arguments", "describe"))
     name = request.get("name")
+    record = name == "gs_record_finding"
+    if "expected_task_revision" in params and not record:
+        raise WorkerError("invalid_request", "只有 gs_record_finding 使用 expected_task_revision。")
+    args = request.get("arguments", {})
+    if not isinstance(args, dict):
+        raise WorkerError("invalid_request", "arguments 须为对象。")
     preview = params.get("preview", False)
-    if type(preview) is not bool:
-        raise ValueError("preview")
+    if type(preview) is not bool or type(args.get("preview", False)) is not bool:
+        raise WorkerError("invalid_request", "两层 preview 都须为布尔值。")
+    # A preview at either boundary vetoes publication and never consumes an
+    # edit ID. Patches also have an App preview, other edits use the scratch
+    # session and discard it. Never let an outer false cancel an inner true.
+    preview = preview or args.get("preview", False)
     write = name in EDIT and not preview and not request.get("describe")
     intent = "assist/" + digest(json_bytes(params))
     if write:
         operation = identifier(operation)
-        with jobs.connection() as db:
-            previous = db.execute("SELECT sha,response FROM edits WHERE owner=? AND operation=?",
-                                  (owner, operation)).fetchone()
-        if previous:
-            if previous["sha"] != intent:
-                raise WorkerError("operation_conflict", "同一操作编号已用于另一项修改。")
-            return json.loads(previous["response"])
+        previous = jobs.replay_edit(owner, operation, intent)
+        if previous is not None:
+            return previous
     source = jobs.candidate(owner)
     if source["revision"] != expected or source["plan"] is None:
         raise WorkerError("stale_revision", "请读取当前修订后再操作。", details={"current_revision": source["revision"]})
@@ -110,7 +115,8 @@ def _assist(jobs, owner, params, operation):
         specs = {s["name"]: s for s in definitions_for_session(session) if s["name"] in READ | EDIT}
         result = {"revision": expected, "input_sha256": source["input_sha256"], "writes": False}
         if name is None:
-            return {**result, "actions": [{"name": key, "edits_input": key in EDIT} for key in sorted(specs)]}
+            return {**result, "actions": [{"name": key, "edits_input": key in EDIT and key != "gs_record_finding",
+                                           "writes_task": key == "gs_record_finding"} for key in sorted(specs)]}
         if name not in specs:
             raise WorkerError("unsupported_assistance", "请省略 name 查询当前文档可用的业务操作。")
         if name == "gs_validate_agent_materialization":
@@ -120,12 +126,41 @@ def _assist(jobs, owner, params, operation):
             )
         if request.get("describe"):
             return {**result, "definition": specs[name]}
-        args = request.get("arguments", {})
-        if not isinstance(args, dict):
-            raise ValueError("arguments")
+        if preview and name in EDIT:
+            result["edit_status"] = "preview"
+            if "preview" in specs[name]["inputSchema"].get("properties", {}):
+                args = {**args, "preview": True}
+            elif args.get("preview") is True:
+                args = {k: v for k, v in args.items() if k != "preview"}
         if "expected_revision" in specs[name]["inputSchema"].get("properties", {}):
             args = _session_arguments(name, args, expected, session.revision)
+        if name == "gs_validate_agent_materialization" and "request" in args:
+            # Catalog/recipe guards must round-trip into candidate.author,
+            # including on a direct import with no persisted topology.
+            session.candidate = document
         pages = QueryPages(jobs, owner, expected, session)
+        task_read = name == "gs_read_context" and args.get("resource") in ("findings", "task_evidence")
+        if record or task_read:
+            from .progress import run_snapshot
+            with jobs.connection() as db:
+                db.execute("BEGIN")
+                task_revision, notes = task_records.load(db, owner, expected)
+                latest = jobs.matching_run(db, owner, expected, source["input_sha256"])
+            if (record and "expected_task_revision" in params
+                    and integer(params["expected_task_revision"], 0, 2**53 - 1) != task_revision):
+                raise WorkerError("stale_task_revision", "任务记录已变化。请先读取最新待办。",
+                                  details={"current_task_revision": task_revision}, retry="refresh_then_resubmit")
+            result["task_revision"] = task_revision
+            # A fresh App session can add topology scaffolding. Advisory notes
+            # must refer to the actual submitted input, never to that projection.
+            session.candidate = document
+            session.findings = notes
+            session.stage_state["finding_stages"] = [session.workflow_stage] * len(notes)
+            if task_read:
+                session.session_id = task_records.task_id(owner)
+                if args["resource"] == "task_evidence":
+                    run, session.calculated = run_snapshot(jobs, owner, source, latest)
+                    result["run"] = run
         response = call_tool(session, name, args)
         if name == "gs_validate_agent_materialization" and "request" in args:
             response = _author_reply(response, expected)
@@ -134,9 +169,63 @@ def _assist(jobs, owner, params, operation):
             if name == "gs_read_context" and isinstance(args.get("resource"), str):
                 result["desktop_hint"] = _desktop_hint(args["resource"])
             return result
-        if name not in EDIT:
-            pages.retain(session)
+        if task_read:
+            with jobs.connection() as db:
+                db.execute("BEGIN")
+                if not task_records.current(db, jobs, owner, result):
+                    raise ConcurrentQuery()
             return result
+        if name not in EDIT:
+            if not preview:
+                pages.retain(session)
+            if name == "gs_reference_panel":
+                from .panel_selection import assisted_panel_selection
+                return assisted_panel_selection(session, args["request"], result)
+            return result
+        data = response.get("data")
+        if isinstance(data, dict) and (preview or data.get("edit_status") == "preview"):
+            write = False
+            result["edit_status"] = "preview"
+            data.update(edit_status="preview", writes=False, revision=expected)
+            if "changed_roots" in data:
+                return {**result, "changed_roots": data["changed_roots"]}
+        elif isinstance(data, dict) and (data.get("edit_status") == "no_op" or data.get("writes") is False):
+            data.update(edit_status="no_op", writes=False, revision=expected)
+            return jobs._commit(owner, operation, expected, intent, lambda _db, old: old["input"],
+                                extra=result, query_guard=pages.guard, skip_unchanged=True)
+        if record:
+            # The App's record handler checkpoints its scratch session. Attach
+            # the verified result only after that write, so a note never copies
+            # the whole calculation into a candidate or mutates a sealed run.
+            from genshin_app.agent_chat.tools import MAX_RESPONSE
+            from genshin_app.task_evidence import compact_review, session_review
+            result["run"], session.calculated = run_snapshot(jobs, owner, source, latest)
+            if task_records.pin_queries(session, len(notes)) or session.calculated is not None:
+                review = session_review(session, observe=True)
+                response["data"]["task_review"] = review
+                if len(json_bytes(response)) > MAX_RESPONSE:
+                    response["data"]["task_review"] = compact_review(review)
+            review = response["data"]["task_review"]
+            if review.get("task_id"):
+                review["task_id"] = task_records.task_id(owner)
+            result["changed_roots"] = []
+            if not write:
+                return result
+            def guard(db):
+                pages.guard(db)
+                if not task_records.current(db, jobs, owner, result):
+                    raise ConcurrentQuery()
+            return jobs._commit(owner, operation, expected, intent, None,
+                                extra={**result, "writes": True},
+                                findings=(task_revision, json_bytes(session.findings)), query_guard=guard)
+        if (write and name == "gs_patch_candidate" and args.get("mode", "patch") == "patch"
+                and refresh_session_enemy_note(session, before=document)):
+            # This old App handoff still used the literal default. Rebuild
+            # both the tool receipt and its current_input from the final edit.
+            from genshin_app.equipment.files import fingerprint, input_view
+            response["data"] = session.compact_tool_response({
+                **session.summary(), "input_fingerprint": fingerprint(input_view(session.candidate)),
+                **{key: data[key] for key in ("edit_status", "source_file", "calculation_invalidated") if key in data}})
         updated = projected(session)
         result["changed_roots"] = sorted(k for k in document.keys() | updated.keys() if document.get(k) != updated.get(k))
         if not write:

@@ -136,8 +136,18 @@ try{
   if(versionMode!=='mixed'){
     report.editor_ready=await until(()=>evaluate("!!document.querySelector('iframe[title=原神拉表编辑器]')&&[...document.querySelectorAll('button')].some(b=>b.innerText==='打开方案或计算包'&&!b.disabled)"),'shared editor boot',45)
     await clickText('继续')
-    await delay(300)
-    await clickVisible("document.body?.innerText.includes('添加 API Key') && [...document.querySelectorAll('button')].find(x=>x.getAttribute('aria-label')==='关闭')")
+    // Account-less profiles can mount the host welcome dialog after the editor.
+    // Require a visible exit control even when the dialog arrives during the check.
+    const closeWelcome = async () => {
+      const welcome = `(()=>{const s=document.body?.innerText||''
+        if(!s.includes('开始使用')||!s.includes('添加 API Key'))return null
+        const buttons=[...document.querySelectorAll('button[aria-label="关闭"]')]
+        return buttons.length===1?buttons[0]:null})()`
+      if(!await clickVisible(welcome))return false
+      report.dismissedWelcomeBeforeExit=true
+      return true
+    }
+    await closeWelcome()
     // Simulate the desktop title bar overlay in the web host at two heights.
     // A DOM click alone would pass even when the exit control is covered.
     await evaluate(`(()=>{const html=document.documentElement
@@ -151,7 +161,7 @@ try{
       await evaluate("document.documentElement.style.setProperty('--dsh-windows-titlebar-height','"+height+"px')")
       await clickText('展开工作台')
       await until(()=>evaluate("document.querySelector('.gs-wide')?.getBoundingClientRect().top>="+height),"desktop caption clearance "+height)
-      await until(()=>clickVisible("[...document.querySelectorAll('.gs-wide button')].find(b=>b.innerText==='退出全屏')"),
+      await until(async()=>!await closeWelcome() && clickVisible("[...document.querySelectorAll('.gs-wide button')].find(b=>b.innerText==='退出全屏')"),
         'clickable exit fullscreen control',12)
       await until(()=>evaluate("!document.querySelector('.gs-wide')"),'visible exit control')
     }
@@ -214,7 +224,10 @@ try{
   await evaluate("Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))")
   const screenshot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
   await writeFile(join(dirname(reportFile),'workbench.png'),Buffer.from(screenshot.data,'base64'))
-  const smallInput=fileURLToPath(new URL('../client-src/sample/two-noblesse.plan.json',import.meta.url))
+  const examples={'db-7.2.54-r1':'two-noblesse.plan.json','db-7.3.50-r1':'two-noblesse-7.3.50.plan.json'}
+  const fixture=examples[expectedDatabase]
+  assert.ok(fixture,'No reviewed browser fixture for '+expectedDatabase)
+  const smallInput=fileURLToPath(new URL('../client-src/sample/'+fixture,import.meta.url))
   const nativeCase=JSON.parse(await readFile(smallInput,'utf8'))
   const formatted=join(dirname(profile),'qa-bom-crlf.plan.json')
   await writeFile(formatted,'\ufeff'+JSON.stringify(nativeCase,null,3).replaceAll('\n','\r\n')+'\r\n',{flag:'wx'})

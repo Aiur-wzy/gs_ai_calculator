@@ -2,12 +2,23 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
+
+
+def qualification_input(repo, database, override):
+    if override is not None:
+        return override.resolve(strict=True)
+    # Use only reviewed native documents. Do not re-label an older input to silence source_changed.
+    examples = {"db-7.2.54-r1": "two-noblesse.plan.json",
+                "db-7.3.50-r1": "two-noblesse-7.3.50.plan.json"}
+    if database not in examples:
+        raise ValueError("No reviewed sample for this database. Supply a matching --plan.")
+    return (repo / "plugins/dsh-genshin/client-src/sample" / examples[database]).resolve(strict=True)
 
 
 def main():
@@ -15,6 +26,8 @@ def main():
     parser.add_argument("--dsh-install", type=Path, required=True)
     parser.add_argument("--tarball", type=Path, required=True)
     parser.add_argument("--database", type=Path, required=True)
+    parser.add_argument("--expected-database", default="db-7.2.54-r1",
+                        help="Expected release ID for the external database selected for this run")
     parser.add_argument("--worker", type=Path, help="Optional production-format frozen worker EXE")
     parser.add_argument("--immutable-database", action="store_true", help="Use a verified, immutable QA database")
     parser.add_argument("--zod-tarball", type=Path, help="Optional offline dependency for legacy packages only")
@@ -24,6 +37,7 @@ def main():
     parser.add_argument("--plan", type=Path, help="Accepted native QA fixture for both the official tools and desktop gateway")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[3]
+    plan = qualification_input(repo, args.expected_database, args.plan)
     args.output.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix="official-", dir=args.output.resolve()))
     home = scratch / "home"
@@ -33,7 +47,8 @@ def main():
            args.dsh_install / "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"]
     profile = home / "profiles/genshin-qa"
     def run(*arguments):
-        result = subprocess.run([*dsh, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=90)
+        result = subprocess.run([*dsh, *arguments], env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                timeout=90, check=False)
         if result.returncode:
             raise RuntimeError(result.stdout[-2000:].decode(errors="replace") + result.stderr[-1500:].decode(errors="replace"))
         return result.stdout
@@ -69,12 +84,12 @@ def main():
         worker = {"command": str(executable), "cwd": str(executable.parent), "database": worker["database"]}
     if args.immutable_database:
         worker.setdefault("args", []).append("--immutable-database")
-    plan = (args.plan or repo / "plugins/dsh-genshin/client-src/sample/two-noblesse.plan.json").resolve(strict=True)
     overlay = [{"id": key, "disabled": True} for key in ("web-startup", "webserver", "web-runtime")]
     overlay += [{"id": "genshin-calculator", "config": {"stateDir": str(scratch / "domain"), "worker": worker}},
                {"insert": [{"id":"genshin-qa-connection","name":"@deepseek-ai/dsh-client-connection"},
                            {"id": "genshin-qa-read", "name": "genshin-local-qa",
                             "config": {"report": str(report), "plan": str(plan), "frozen": bool(args.worker),
+                                       "expectedDatabase": args.expected_database,
                                        "stateDir": str(scratch / "domain"), "agentOnly": args.agent_only}}]}]
     (profile / "cordis.patch.yml").write_text(json.dumps(overlay), encoding="utf-8")
     log_file = scratch / "host.log"

@@ -365,6 +365,45 @@ def energy_generation_source_payload(profile):
         "reference_projection": profile["reference_projection"]}
 
 
+def related_energy_references(db_path, closure):
+    """Find indexed sibling operations, without adding edges to the entity graph.
+
+    The caller supplies a just-resolved runtime closure, never user paths. An
+    exact source match is a navigation aid, not evidence of execution. Project
+    each returned legacy ID through get_runtime_energy_generation_profile.
+    """
+    from genshin_db.runtime_queries import _read
+
+    paths = sorted({d["source_path"] for d in closure.get("definitions", ())
+                    if d["definition_kind"] == "ability"
+                    and d["source_path"].startswith("BinOutput/Ability/Temp/AvatarAbilities/")})
+    if not paths:
+        return {"status": "no_avatar_ability", "references": [], "truncated": False}
+    snapshot = closure["snapshot"]
+    line, sid = snapshot["version_line"], snapshot["snapshot_id"]
+    seen = {r["reference_id"] for r in closure["references"] if r["field_name"] == "configID"}
+    # Keep fan-out bounded even for a corrupt or unexpectedly broad closure.
+    selected = paths[:16]
+    with _read(db_path, line, sid) as (conn, state):
+        if int(state["indexer_version"]) < 6:
+            return {"status": "material_index_unavailable", "references": [], "truncated": False}
+        marks = ",".join("?" for _ in selected)
+        rows = conn.execute(
+            "SELECT legacy_reference_id AS reference_id, from_definition_id, source_path, json_pointer "
+            "FROM runtime_material_reference WHERE version_line=? AND snapshot_id=? "
+            "AND relation_kind='element_ball_material' AND target_kind='material_record' "
+            "AND field_name='configID' AND legacy_reference_id IS NOT NULL "
+            f"AND source_path IN ({marks}) ORDER BY source_path, source_order, json_pointer, legacy_reference_id "
+            "LIMIT 257", (line, sid, *selected)).fetchall()
+    references = []
+    for row in rows[:256]:
+        if row["reference_id"] not in seen:
+            seen.add(row["reference_id"])
+            references.append(dict(row))
+    return {"status": "searched", "references": references, "source_count": len(selected),
+            "truncated": len(selected) < len(paths) or len(rows) > 256}
+
+
 def get_runtime_energy_generation_profile(db_path, *, origin_reference_id, version_line="release", snapshot_id=None):
     from genshin_db.runtime_queries import _read
     if not isinstance(origin_reference_id, str) or re.fullmatch(r"[0-9a-f]{64}", origin_reference_id) is None:

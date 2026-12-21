@@ -8,7 +8,7 @@
 
 ## 在 DeepSeek Harness 中使用
 
-**[下载 DSH 插件 0.1.0](https://aiur-wzy.github.io/gs_ai_calculator/dsh/)**。在 DeepSeek Harness 里编辑排轴、看三轴与报告、审核助手改动，并管理计算引擎和数据库。首发在 Windows x64 的 DSH 0.2.2-rc.5 上验收。安装、离线使用与升级步骤见[插件说明](plugins/dsh-genshin/README.md)。游戏资料的来源和使用范围见[数据声明](docs/data-notice.md)。
+**[下载 DSH 插件 0.2.0](https://aiur-wzy.github.io/gs_ai_calculator/dsh/)**。在 DeepSeek Harness 里编辑排轴、查看三轴和报告、审核改动。输入 `/gs` 可切换资料查询、方案复核、自主拉表与优化。助手默认关闭，自主拉表与优化为实验功能。Windows x64 实测宿主为 0.3.0-rc.4。详见[插件安装及升级说明](plugins/dsh-genshin/README.md)和[数据声明](docs/data-notice.md)。
 
 ## 方案共享库
 

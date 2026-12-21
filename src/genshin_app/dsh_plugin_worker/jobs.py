@@ -17,6 +17,7 @@ from genshin_app.version import APP_VERSION
 from genshin_db.locking import LockBusyError, file_lock
 from genshin_engine.execution_control import execution_control_scope
 
+from .handoff_notes import refresh_enemy_note, refresh_session_enemy_note
 from .protocol import WorkerError
 
 ACTIVE = ("queued", "running", "cancelling")
@@ -61,6 +62,8 @@ class Jobs:
         self.database = database
         self.database_stamp = file_stamp(database) if database is not None else None
         self.immutable_database = immutable_database
+        self.static_talent_levels = {}
+        self.review_cache = None
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.db = child(root, "worker.sqlite3")
@@ -137,11 +140,22 @@ class Jobs:
         raw = input_bytes(plan)
         return self._commit(owner, op, expected, f"{expected}/{digest(raw)}", lambda *_: raw)
 
+    def replay_edit(self, owner, operation, intent):
+        """Check before opening a workspace. _commit repeats this under the writer lock."""
+        with self.connection() as db:
+            previous = db.execute("SELECT sha,response FROM edits WHERE owner=? AND operation=?",
+                                  (owner, operation)).fetchone()
+        if previous:
+            if previous["sha"] != intent:
+                raise WorkerError("operation_conflict", "同一操作编号已用于另一项修改。")
+            return json.loads(previous["response"])
+        return None
+
     def change(self, owner, op, expected, action, request, preview):
         def prepare(db, old):
             if action in ("new_board", "new_plan"):
-                from genshin_app.whiteboard import new_whiteboard
                 from genshin_app.equipment.schema import new_plan
+                from genshin_app.whiteboard import new_whiteboard
                 if old:
                     raise WorkerError("candidate_exists", "这里已有候选。请先读取，或换一个空文档新建。")
                 return input_bytes(new_whiteboard() if action == "new_board" else new_plan())
@@ -168,10 +182,14 @@ class Jobs:
                 if original.get("kind") != "genshin-whiteboard":
                     raise WorkerError("not_whiteboard", "只有白板需要转换为计算输入。")
                 with self.database_read_scope():
-                    return input_bytes(make_handoff(original, self.database))
+                    plan = make_handoff(original, self.database)
+                    refresh_enemy_note(plan)
+                    return input_bytes(plan)
             if action == "patch":
                 from genshin_app.input_editing import prepare_input_edit
-                return input_bytes(prepare_input_edit(original, {"mode": "patch", "operations": request["operations"]}))
+                plan = prepare_input_edit(original, {"mode": "patch", "operations": request["operations"]})
+                refresh_enemy_note(plan, before=original)
+                return input_bytes(plan)
             raise WorkerError("unsupported_edit", "未知候选操作。")
 
         intent = f"{action}/{expected}/{digest(json_bytes(request))}"
@@ -179,7 +197,7 @@ class Jobs:
             # Keep the App's findings and provenance across the board-to-model
             # transition. Its own transition invalidates decisions that no
             # longer apply. A direct import without prior evidence stays light.
-            from .domain_state import workspace, stage, projected
+            from .domain_state import projected, stage, workspace
             with self.connection() as db:
                 bound = db.execute("SELECT 1 FROM domain_revisions WHERE owner=? AND revision=?", (owner,expected)).fetchone()
                 replay = db.execute("SELECT 1 FROM edits WHERE owner=? AND operation=?", (owner,op)).fetchone()
@@ -189,11 +207,16 @@ class Jobs:
                         raise WorkerError("not_whiteboard","只有白板需要转换为计算输入。")
                     session.transition_phase(session.stage_state["phase"],session.revision,
                         session.stage_state["stage_revision"],"将白板输入交给计算模型",prepare_calculation=True)
+                    # Finish the generated handoff before publishing it. A
+                    # second native edit would reproject the board and could
+                    # silently advance its independent whiteboard revision.
+                    refresh_session_enemy_note(session)
                     raw, checkpoint = input_bytes(projected(session)), stage(session)
                 return self._commit(owner,op,expected,intent,lambda *_:raw,preview,staged=checkpoint)
-        return self._commit(owner, op, expected, intent, prepare, preview)
+        return self._commit(owner, op, expected, intent, prepare, preview, skip_unchanged=action == "patch")
 
-    def _commit(self, owner, op, expected, intent, prepare, preview=False, *, extra=None, staged=None, decision=None, query_guard=None):
+    def _commit(self, owner, op, expected, intent, prepare, preview=False, *, extra=None, staged=None,
+                decision=None, query_guard=None, findings=None, skip_unchanged=False):
         with self.connection() as db:
             db.execute("BEGIN IMMEDIATE")
             previous = db.execute("SELECT sha,response FROM edits WHERE owner=? AND operation=?", (owner, op)).fetchone()
@@ -208,6 +231,12 @@ class Jobs:
                                   details={"expected_revision": expected, "current_revision": revision})
             if query_guard is not None:
                 query_guard(db)
+            if findings is not None:
+                from . import task_records
+                task_revision = task_records.publish(db, owner, *findings)
+                reply = {**extra, "revision": revision, "input_sha256": old["sha"], "task_revision": task_revision}
+                db.execute("INSERT INTO edits VALUES(?,?,?,?)", (owner, op, intent, json.dumps(reply)))
+                return reply
             raw = prepare(db, old)
             # A whole-input edit can preserve the old board's embedded
             # revision even as the private candidate CAS advances. Prepare the
@@ -234,8 +263,13 @@ class Jobs:
                 before = json.loads(old["input"]) if old else {}
                 after = json.loads(raw)
                 db.rollback()
-                return {"revision": revision, "writes": False, "edit_status": "preview",
+                return {**(extra or {}), "revision": revision, "writes": False, "edit_status": "preview",
                         "changed_roots": sorted(k for k in before.keys() | after.keys() if before.get(k) != after.get(k))}
+            if skip_unchanged and old and raw == old["input"]:
+                reply = {**(extra or {}), "revision": revision, "input_sha256": sha,
+                         "writes": False, "edit_status": "no_op", "changed_roots": []}
+                db.execute("INSERT INTO edits VALUES(?,?,?,?)", (owner, op, intent, json.dumps(reply)))
+                return reply
             if old:
                 db.execute("INSERT OR IGNORE INTO candidate_history VALUES(?,?,?,?)",
                            (owner, revision, old["sha"], old["input"]))
@@ -247,7 +281,13 @@ class Jobs:
                 from .domain_state import publish
                 publish(db, owner, revision, sha, staged)
             elif db.execute("SELECT 1 FROM domain_revisions WHERE owner=? AND revision=?", (owner, revision-1)).fetchone():
-                reply["notice"] = "已保留上一修订的依据。此次直接替换输入，旧确认不适用于新修订。请核对资料，需要连续保留依据的修改请使用 assist。"
+                from . import task_records
+                try:
+                    task_records.preserve_legacy(db, owner, revision - 1)
+                except WorkerError:
+                    reply["notice"] = "原修订的任务记录无法核验，请查看历史副本。旧确认不适用于新修订。"
+                else:
+                    reply["notice"] = "原题与待办另存。旧确认不适用于新修订，请按当前输入重新核对依据。"
             if db.execute("DELETE FROM query_pages WHERE owner=?", (owner,)).rowcount and query_guard is None:
                 reply["query_notice"] = "已更换输入。临时资料编号只在原修订有效，请重新查询。"
             if decision:
@@ -302,6 +342,13 @@ class Jobs:
         if row is None:
             raise WorkerError("run_not_found", "当前会话找不到该计算。")
         return row
+
+    @staticmethod
+    def matching_run(db, owner, revision, sha):
+        """Latest submission for this candidate, including failures and retries."""
+        return db.execute(
+            "SELECT id,state,sequence,result FROM runs WHERE owner=? AND intent=? AND sha=? ORDER BY rowid DESC LIMIT 1",
+            (owner, f"candidate:{revision}:{sha}", sha)).fetchone()
 
     def get(self, owner, run):
         row = self._read(owner, run)
@@ -382,7 +429,7 @@ class Jobs:
 
             try:
                 state, result = describe_failure(self.root, exc)
-            except Exception as diagnostic_error:  # a broken diagnostic must not strand a running job
+            except Exception as diagnostic_error:  # noqa: BLE001 - a broken diagnostic must not strand a running job
                 ref = record_fault(self.root, diagnostic_error)
                 state = "failed"
                 result = {"error": {"code": "diagnostic_failed", "message": "计算失败，读取失败详情时也遇到异常。",
@@ -432,3 +479,27 @@ class Jobs:
         root = child(child(child(self.root, run), "delivery"), result["generation"])
         path = child(root, ARTIFACT_NAMES[role])
         return path, entry
+
+    def reviewed_calculation(self, owner, run):
+        """A single verified generation shared by paged reviews and task evidence."""
+        from genshin_app import calculation_review as api
+        from genshin_app.equipment.execution_verification import (
+            ExecutionVerificationSession,
+        )
+
+        path, entry = self.artifact(owner, run, "calculated")
+        key = (run, entry["sha256"], file_stamp(path))
+        snapshot = self.review_cache
+        if snapshot is None or snapshot[0] != key:
+            self.review_cache = None
+            raw = bounded_bytes(path, entry["bytes"])
+            if digest(raw) != entry["sha256"] or file_stamp(path) != key[2]:
+                raise WorkerError("artifact_changed", "工件内容已改变。")
+            value = json.loads(raw)
+            with ExecutionVerificationSession() as session:
+                result, receipt, validation = api._unpack(value, _session=session)
+            prefix = "/calculated" if "calculated" in value else ""
+            snapshot = (key, result, receipt, validation, prefix, api._lineage(result),
+                        value.get("calculated", value))
+            self.review_cache = snapshot
+        return snapshot

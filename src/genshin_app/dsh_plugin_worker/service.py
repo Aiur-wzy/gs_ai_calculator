@@ -3,11 +3,10 @@ from __future__ import annotations
 
 import base64
 import hashlib
-import json
+import re
 import secrets
 import sqlite3
 import sys
-import re
 from pathlib import Path
 
 from genshin_app.calculation_delivery_files import LIMITS
@@ -17,7 +16,7 @@ from genshin_db.equipment import EquipmentError
 from genshin_db.locking import LockBusyError
 
 from .documents import Documents
-from .jobs import Jobs, bounded_bytes
+from .jobs import Jobs
 from .protocol import (
     MAX_FRAME,
     VERSION,
@@ -31,7 +30,8 @@ from .protocol import (
 METHODS = (
     "runtime.hello", "domain.bind", "domain.unbind", "data.query", "editor.exchange", "editor.grant",
     "candidate.edit", "candidate.read", "candidate.preflight", "candidate.assist", "candidate.change", "candidate.history",
-    "candidate.summary", "candidate.research", "candidate.inspect", "run.list", "decision.list", "decision.answer", "action.request", "action.status", "action.perform", "action.list",
+    "candidate.author", "candidate.arrange", "candidate.fill",
+    "candidate.summary", "candidate.progress", "candidate.research", "candidate.inspect", "run.list", "decision.list", "decision.answer", "action.request", "action.status", "action.perform", "action.list",
     "run.submit", "run.get", "run.cancel", "artifact.review", "artifact.read", "artifact.save_copy",
     "whiteboard.draft", "whiteboard.bytes", "whiteboard.abandon", "whiteboard.review", "whiteboard.apply", "whiteboard.recover", "whiteboard.current",
 )
@@ -59,7 +59,6 @@ class Worker:
         self.editor = None
         self.scopes = {}
         self.hello = False
-        self.review_cache = None
         self.file_identity = None
 
     def close(self):
@@ -82,6 +81,9 @@ class Worker:
         except WorkerError as exc:
             return failure(rid, exc)
         except (PlanError, EquipmentError) as exc:
+            if isinstance(exc, PlanError) and isinstance(exc.details, list):
+                from .run_diagnostics import schema_error
+                return failure(rid, schema_error(exc))
             details = exc.details if isinstance(exc.details, dict) else {}
             safe = {k: details[k] for k in ("maximum", "minimum", "phase", "cause_reason", "total_rows", "path", "index") if k in details}
             return failure(rid, WorkerError(exc.reason, str(exc)[:384], details=safe))
@@ -109,8 +111,67 @@ class Worker:
                 build_id = (Path(sys._MEIPASS) / "dsh-worker-build.txt").read_text(encoding="ascii").strip()
                 if not re.fullmatch(r"worker-[0-9a-f]{32}", build_id):
                     raise ValueError("invalid_worker_identity")
+            features = []
+            if "artifact.review" in self.methods:
+                features.append("artifact.review.observations.v1")
+            if "candidate.arrange" in self.methods:
+                features.append("candidate.arrange.switch_review.v1")
+            if {"candidate.arrange", "candidate.preflight"}.issubset(self.methods):
+                features.append("candidate.preflight.talent_review.v1")
+                features.append("candidate.preflight.weapon_triggers.v1")
+            if "candidate.preflight" in self.methods:
+                features.append("candidate.preflight.event_order.v1")
+                features.append("candidate.preflight.energy_review.v1")
+                features.append("candidate.preflight.pending_energy_gap.v1")
+                features.append("candidate.preflight.shortfall_window.v1")
+                features.append("candidate.preflight.manual_refs.v1")
+            if "candidate.progress" in self.methods:
+                features.append("candidate.progress.credit_timing.v1")
+            if {"candidate.progress", "candidate.preflight"}.issubset(self.methods):
+                features.append("candidate.publication_review.v1")
+                features.append("candidate.enemy_reductions.v1")
+                features.append("candidate.equipment_sources.v1")
+            if "candidate.fill" in self.methods:
+                features.extend(("candidate.fill.prototype_defaults.v1", "candidate.fill.hit_migration.v1"))
+                features.extend(("candidate.fill.runtime_layers.v1", "candidate.fill.buff_corrections.v1"))
+                features.append("candidate.fill.field_area_correction.v1")
+                features.append("candidate.fill.nonapplying_splits.v1")
+                features.append("candidate.fill.icd_splits.v1")
+                if "data.query" in self.methods:
+                    features.append("candidate.fill.icd_sources.v1")
+                features.append("candidate.fill.particle_removal.v1")
+                features.append("candidate.fill.switch_at_end.v1")
+                features.append("candidate.fill.panel_reselect.v1")
+                features.append("candidate.fill.talent_source.v1")
+                features.append("candidate.fill.talent_source.manual.v1")
+                features.append("candidate.fill.talent_source.checked_ranks.v1")
+                features.append("candidate.fill.bind_current_handlers.v1")
+                features.extend(("candidate.fill.events.v1", "candidate.fill.groups.v1",
+                                 "candidate.fill.select_parts.v1",
+                                 "candidate.fill.declared_ready.v1", "candidate.fill.panel_reference.v1"))
+            if "candidate.inspect" in self.methods:
+                features.append("candidate.inspect.application_review.v1")
+                features.extend(("candidate.inspect.energy_hit_timing.v1", "candidate.inspect.reaction_window.v1"))
+                features.append("candidate.inspect.frontline_hits.v1")
+                features.extend(("candidate.inspect.counter_window.v1", "candidate.inspect.icd_groups.v1",
+                                 "candidate.inspect.hit_groups.v1",
+                                 "candidate.inspect.hit_groups.by_system.v1",
+                                 "candidate.inspect.hit_matches.v1", "candidate.inspect.energy_source_trial.v1",
+                                 "candidate.inspect.buff_groups.v1", "candidate.inspect.buff_coverage.v1",
+                                 "candidate.inspect.buff_scope.v1", "candidate.inspect.energy_provider.v1"))
+            if "candidate.progress" in self.methods:
+                features.extend(("candidate.progress.user_turns.v1", "candidate.progress.panel_review.v1"))
+                features.append("candidate.progress.panel_declaration.v1")
+            if {"whiteboard.review", "candidate.progress"}.issubset(self.methods):
+                features.append("whiteboard.review.checks.v1")
+            if "data.query" in self.methods:
+                features.extend(("data.runtime_guide.v1", "data.energy_origins.v1", "data.attack_origins.v1",
+                                 "data.counter_origins.v1", "data.energy_origins.source_candidates.v1"))
+                features.append("data.panel_options.substat_rolls.v1")
+                features.extend(("data.character_appendices.v1", "data.reaction_profiles.v1", "data.catalog.v1",
+                                 "data.qualification.members.v1", "data.panel_options.v1", "data.registry.v1"))
             return {"protocol": VERSION, "worker_version": APP_VERSION, "worker_build_id": build_id,
-                    "max_frame_bytes": MAX_FRAME,
+                    "max_frame_bytes": MAX_FRAME, "features": features,
                     "methods": list(self.methods), "limits": {"input_bytes": LIMITS["native_plan_bytes"],
                     "artifact_chunk_bytes": CHUNK_BYTES, "editor_inline_bytes": 384 * 1024}, "database": {"status": "host_selected" if self.database else "history_only"}}
         if not self.hello:
@@ -140,7 +201,9 @@ class Worker:
             fields(params)
             del self.scopes[scope]
             return {"unbound": True}
-        if method in ("data.query", "candidate.preflight", "candidate.assist", "candidate.inspect", "candidate.change", "whiteboard.apply", "run.submit") and _stamp(self.database.stat()) != self.db_stamp:
+        if method in ("data.query", "candidate.preflight", "candidate.assist", "candidate.inspect", "candidate.change",
+                      "candidate.progress", "candidate.author", "candidate.arrange", "candidate.fill",
+                      "whiteboard.apply", "run.submit") and _stamp(self.database.stat()) != self.db_stamp:
             raise WorkerError("database_changed", "所选数据库已变化，请重新连接运行代。", retry="rebind")
         if method == "data.query":
             with self.jobs.database_read_scope():
@@ -181,6 +244,18 @@ class Worker:
                 rows = db.execute("SELECT id AS run_id,state,sequence,sha AS input_sha256 FROM runs "
                                   "WHERE owner=? ORDER BY rowid DESC LIMIT 50", (owner,))
                 return {"recent": [dict(row) for row in rows]}
+        if method == "candidate.progress":
+            from .progress import progress
+            fields(params, optional=("user_turns", "user_turn_count"))
+            if "user_turns" in params:
+                if not isinstance(params["user_turns"], list):
+                    raise WorkerError("invalid_request", "user_turns 须为宿主提供的原题数组。")
+                if "user_turn_count" in params:
+                    integer(params["user_turn_count"], len(params["user_turns"]), 2**53 - 1)
+            elif "user_turn_count" in params:
+                raise WorkerError("invalid_request", "user_turn_count 需与 user_turns 一同提供。")
+            with self.jobs.database_read_scope():
+                return progress(self.jobs, owner, **params)
         if method in ("candidate.summary", "candidate.research"):
             from . import continuity
             if method == "candidate.summary":
@@ -193,6 +268,9 @@ class Worker:
         if method == "candidate.assist":
             from .assistance import assist
             return assist(self.jobs, owner, params, operation)
+        if method in ("candidate.author", "candidate.arrange", "candidate.fill"):
+            from .authoring import apply_recipe
+            return apply_recipe(self.jobs, owner, method, params, operation)
         if method == "candidate.change":
             fields(params, ("action", "expected_revision"), ("request", "preview"))
             action, request = identifier(params["action"]), params.get("request", {})
@@ -225,7 +303,9 @@ class Worker:
                         if session is None:
                             result = api.compose_equipment_plan(plan)
                         else:
-                            from genshin_app.equipment.composer import compose_equipment_plan
+                            from genshin_app.equipment.composer import (
+                                compose_equipment_plan,
+                            )
                             result = {"code": 0, "data": compose_equipment_plan(plan, self.database, candidate_session=session)}
                 elif action == "validate_board":
                     result = whiteboard_response(plan)
@@ -243,7 +323,19 @@ class Worker:
             expected = integer(params["expected_revision"], 0, 2**53 - 1)
             return self.jobs.edit(owner, identifier(operation), expected, params["plan"])
         if method == "candidate.preflight":
-            from genshin_app.rotation_check import check_document
+            from genshin_app.rotation_check import preflight_with_composition
+
+            from .application_review import application_review
+            from .energy_sources import pending_energy_gap, preflight_energy_review
+            from .equipment_sources import equipment_source_review
+            from .factor_review import enemy_reductions
+            from .field_areas import field_area_review
+            from .hit_review import order_review
+            from .panel_review import declared_roll_conflicts
+            from .publication_review import publication_review
+            from .rotation_advice import action_inputs, shortfall_window
+            from .talent_review import talent_review
+            from .weapon_triggers import weapon_trigger_review
             fields(params)
             draft = self.jobs.candidate(owner)
             if draft["plan"] is None:
@@ -251,9 +343,45 @@ class Worker:
             with self.jobs.database_read_scope():
                 from .domain_state import workspace
                 with workspace(self.jobs, owner, draft["revision"]) as session:
-                    check = check_document(draft["plan"], self.database, preflight=True,
-                                           **({"candidate_session": session} if session else {}))
-            return {"revision": draft["revision"], "input_sha256": draft["input_sha256"], "preflight": check}
+                    try:
+                        check, report = preflight_with_composition(
+                            draft["plan"], self.database, candidate_session=session)
+                    except PlanError as exc:
+                        from .buff_corrections import missing_manual_refs
+                        from .run_diagnostics import schema_error
+                        refs = missing_manual_refs(draft["plan"]) if not exc.details else None
+                        if not refs:
+                            raise
+                        error = schema_error(exc)
+                        error.details.update(manual_refs=refs, revision=draft["revision"])
+                        raise error from exc
+                levels = talent_review(draft["plan"], self.jobs)
+                publication = publication_review(draft["plan"], self.database)
+                resources = weapon_trigger_review(draft["plan"], self.database)
+            areas = field_area_review(draft["plan"].get("mechanics_model"))
+            applications = application_review(draft["plan"])
+            energy_review = preflight_energy_review(draft["plan"], check)
+            gap = pending_energy_gap(report, check)
+            window = shortfall_window(check)
+            inputs = action_inputs(draft["plan"])
+            order = order_review(draft["plan"].get("mechanics_model"))
+            conflicts = declared_roll_conflicts(draft["plan"])
+            reductions = enemy_reductions(draft["plan"].get("manual_template"))
+            equipment = equipment_source_review(draft["plan"])
+            return {"revision": draft["revision"], "input_sha256": draft["input_sha256"], "preflight": check,
+                    **({"action_inputs": inputs} if inputs else {}),
+                    **({"shortfall_window": window} if window else {}),
+                    **({"pending_energy_gap": gap} if gap else {}),
+                    **({"enemy_reductions": reductions} if reductions else {}),
+                    **({"equipment_sources": equipment} if equipment else {}),
+                    **({"publication_review": publication} if publication else {}),
+                    **({"declared_roll_conflicts": conflicts} if conflicts else {}),
+                    **({"talent_review": levels} if levels else {}),
+                    **({"event_order": order} if order else {}),
+                    **({"application_review": applications} if applications else {}),
+                    **({"energy_review": energy_review} if energy_review else {}),
+                    **({"weapon_trigger_review": resources} if resources else {}),
+                    **({"field_areas": areas} if areas else {})}
         if method == "run.submit":
             identifier(operation)
             if "plan" in params:
@@ -306,6 +434,20 @@ class Worker:
     def query(self, params):
         from genshin_db.queries import get_meta, list_characters, search
         view = params.get("view")
+        if view in ("runtime_guide", "energy_origins", "attack_origins", "counter_origins"):
+            from .runtime_reference import (
+                attack_origins,
+                counter_origins,
+                energy_origins,
+                runtime_guide,
+            )
+            fields(params, ("view",), ("request",))
+            query = params.get("request", {})
+            if view == "attack_origins":
+                return attack_origins(self.database, query)
+            if view == "counter_origins":
+                return counter_origins(self.database, query)
+            return runtime_guide(query) if view == "runtime_guide" else energy_origins(self.database, query)
         if view in ("runtime", "panel", "character_input", "mechanics", "edit_contract"):
             fields(params, ("view",), ("request",))
             request = params.get("request", {})
@@ -314,10 +456,20 @@ class Worker:
             from genshin_app.gui.ports.equipment import EquipmentGuiPort
             api = EquipmentGuiPort(self.jobs.root, self.database, manager_provider=lambda: None)
             if view == "runtime":
-                return api.query_runtime(request)
+                from .runtime_reference import runtime_call
+                return runtime_call(api, request)
             if view == "panel":
-                return api.equipment_reference_panel(request)
+                from genshin_db.queries import equipment_read_session
+
+                from .panel_selection import panel_selection_fingerprint
+
+                with equipment_read_session(self.database):
+                    response = api.equipment_reference_panel(request)
+                    if response.get("code") == 0:
+                        response["panel_selection_fingerprint"] = panel_selection_fingerprint(self.database, response["data"])
+                    return response
             if view == "character_input":
+                fields(request, ("db_character_id",), ("level", "version_line"))
                 return api.prepare_character_input(**request)
             if view == "mechanics":
                 return api.mechanics_capabilities()
@@ -329,9 +481,32 @@ class Worker:
             return {k: meta[k] for k in ("game_version", "game_version_exact", "upstream_track", "upstream_commit",
                 "upstream_commit:release", "game_version:release", "schema_version",
                 "version_lines", "manual_content_fingerprint", "entity_publication_fingerprint") if k in meta}
+        if view == "catalog":
+            from genshin_db.catalog_query import query_catalog, validate_catalog_request
+            fields(params, ("view", "request"))
+            try:
+                validate_catalog_request(params["request"])
+            except (TypeError, ValueError) as exc:
+                raise WorkerError("invalid_request", "catalog 的 request 须含 kind（character、weapon、artifact_set）和"
+                                  "非空 query，可加 page、page_size（1～30）、version_line。") from exc
+            return query_catalog(self.database, params["request"])
         if view == "search":
+            from genshin_db.catalog_query import LIMITS, query_catalog
             fields(params, ("view", "q"))
-            return search(self.database, identifier(params["q"]))
+            response = search(self.database, identifier(params["q"]))
+            response["matching"] = "按名称查角色、技能、命座与图鉴装备。机制正文请按角色查 context_summary。"
+            # Preserve the legacy character, skill and constellation response.
+            # Equipment can share a substring with one of those. Keep every
+            # match in the page and require the caller to choose by ID.
+            phrase = response["q"]
+            if len(phrase) <= LIMITS["query_chars"]:
+                for family, output in (("weapon", "weapons"), ("artifact_set", "artifact_sets")):
+                    catalog = query_catalog(self.database, {"kind": family, "query": phrase, "page_size": 10})
+                    response[output] = catalog["items"]
+                    response[output + "_total"] = catalog["total"]
+            else:
+                response["equipment_search"] = "请给出不超过 128 字的武器或套装检索词。"
+            return response
         if view == "characters":
             fields(params, ("view",), ("q", "page", "page_size"))
             return list_characters(self.database, name=identifier(params["q"]) if "q" in params else None,
@@ -341,6 +516,35 @@ class Worker:
             from genshin_app.public_appendix_query import read_appendix
             fields(params, ("view", "request"))
             return read_appendix(self.database, params["request"])
+        if view == "character_appendices":
+            from .character_appendices import read_character_appendices
+            fields(params, ("view", "request"))
+            return read_character_appendices(self.database, params["request"])
+        if view == "registry":
+            from genshin_engine.registry import REACTION_TYPES, get_registry
+            fields(params, ("view",), ("request",))
+            fields(params.get("request", {}), optional=("zone",))
+            registry = get_registry()
+            registry["reaction_types"] = list(REACTION_TYPES)
+            rows = registry["benefit_types"]
+            registry["zones"] = sorted({item["zone"] for item in rows})
+            if "zone" in params.get("request", {}):
+                zone = identifier(params["request"]["zone"])
+                if zone not in registry["zones"]:
+                    raise WorkerError("invalid_request", "请按 registry.zones 选择收益乘区。",
+                                      details={"available": registry["zones"]})
+                registry["benefit_types"] = [item for item in rows if item["zone"] == zone]
+                registry["selected_zone"] = zone
+            return registry
+        if view == "panel_options":
+            from .panel_options import read_panel_options
+            fields(params, ("view", "request"))
+            return read_panel_options(self.database, params["request"])
+        if view == "reaction_profiles":
+            from .reaction_profiles import read_reaction_profiles
+            fields(params, ("view",), ("request",))
+            fields(params.get("request", {}))
+            return read_reaction_profiles(self.database)
         if view == "context":
             from genshin_db.context_query import query_context
             fields(params, ("view", "request"))
@@ -352,22 +556,52 @@ class Worker:
             )
             from genshin_app.paths import is_frozen
             from genshin_db.equipment_queries import equipment_read_session
-            fields(params, ("view",))
+            fields(params, ("view",), ("request",))
+            request = params.get("request", {})
+            fields(request, optional=("character_ids",))
+            selected = request.get("character_ids", [])
+            if "character_ids" in request and (not isinstance(selected, list) or not 1 <= len(selected) <= 16):
+                raise WorkerError("invalid_request", "角色筛选请给 1 至 16 个数据库整数编号。")
+            ids = {integer(value, 1, 2**31 - 1) for value in selected}
             with equipment_read_session(self.database):
                 catalog, proof = load_database_capability_catalog(self.database)
             if not catalog or not proof:
                 raise WorkerError("database_qualification_missing", "数据库缺少所需的已审阅资格目录。", retry="check_installation")
             authority = ("signed_pair" if proof["signed_pair"] else
                          "verified_bundled_catalog" if is_frozen() else "development_manifest")
+            entries = [row for row in catalog["entries"] if not ids or row["character_id"] in ids]
             return {"qualified": True, "database_release_id": proof["manifest"]["database_release_id"],
-                    "authority": authority, "fingerprint": catalog["content_hash"], "catalog": catalog_summary(catalog)}
+                    "authority": authority, "fingerprint": catalog["content_hash"], "catalog": catalog_summary(catalog),
+                    "entries": entries,
+                    "not_listed": sorted(ids.difference(row["character_id"] for row in entries)),
+                    "reading": "qualified 表示目录通过校验。按角色编号、形态、runtime_support_status 及标签分别核对。"
+                               "native_reaction_qualification 是反应替换资格，native_direct_damage 只允许条件直伤。"
+                               "启用模型时 provider_ids 填在队且有该替换资格者的方案角色 ID。"}
         if view == "capabilities":
             from genshin_app.public_appendix_query import appendix_query_contract
+            from genshin_db.catalog_query import catalog_capabilities
             from genshin_db.context_query import context_request_schema
+
+            from .character_appendices import character_appendices_contract
+            from .panel_options import panel_options_contract
+            from .reaction_profiles import reaction_profiles_contract
+
             fields(params, ("view",))
-            return {"views": ["meta", "search", "characters", "context", "appendix", "qualification", "capabilities",
-                              "runtime", "panel", "character_input", "mechanics", "edit_contract"],
-                    "context_request_schema": context_request_schema(), "appendix": appendix_query_contract()}
+            return {"views": ["meta", "search", "catalog", "characters", "context", "appendix", "character_appendices",
+                              "reaction_profiles", "qualification", "capabilities",
+                              "runtime", "runtime_guide", "energy_origins", "attack_origins", "counter_origins",
+                              "panel", "panel_options", "registry", "character_input", "mechanics", "edit_contract"],
+                    "runtime_guide": "request.action 查运行资料写法。省略 request 查目录。",
+                    "energy_origins": "给整数 character_id 和 constellation 查产球。可达引用和同源候选分开翻页，先核实触发分支。",
+                    "attack_origins": "给 character_id 和实际 constellation 查原始攻击节点、附着规则和计数标签。",
+                    "counter_origins": "给 character_id 和实际 constellation 查计数和进度来源，再按 detail_request 看增加与延迟。",
+                    "context_request_schema": context_request_schema(), "appendix": appendix_query_contract(),
+                    "qualification": "省略 request 返回完整资格目录，也可传 request.character_ids 数据库整数编号数组。",
+                    "character_appendices": character_appendices_contract(),
+                    "panel_options": panel_options_contract(),
+                    "registry": {"request": {"zone": "可选，按对应乘区筛选收益类型"},
+                                 "description": "直接读取当前引擎的伤害和收益编号、适用方式、精确单位及反应名称。"},
+                    "catalog": catalog_capabilities(), "reaction_profiles": reaction_profiles_contract()}
         raise WorkerError("unsupported_query", "请用 capabilities 查看可用资料查询。")
 
     def document_bytes(self, owner, source):
@@ -403,11 +637,6 @@ class Worker:
 
     def review(self, owner, run, request):
         from genshin_app import calculation_review as api
-        from genshin_app.equipment.execution_verification import (
-            ExecutionVerificationSession,
-        )
-        path, entry = self.jobs.artifact(owner, run, "calculated")
-        key = (run, entry["sha256"], _stamp(path.stat()))
         # A pointer is resolved only under this run's verified calculation.
         # It is never interpreted as a filename or a reference to the live draft.
         resource = None
@@ -423,20 +652,11 @@ class Worker:
             limit = integer(request.get("limit", 50), 1, 100)
         else:
             parsed = api._request(request)
-        if self.review_cache is None or self.review_cache[0] != key:
-            self.review_cache = None
-            raw = bounded_bytes(path, entry["bytes"])
-            if hashlib.sha256(raw).hexdigest() != entry["sha256"]:
-                raise WorkerError("artifact_changed", "工件内容已改变。")
-            value = json.loads(raw)
-            with ExecutionVerificationSession() as session:
-                result, receipt, validation = api._unpack(value, _session=session)
-            prefix = "/calculated" if "calculated" in value else ""
-            self.review_cache = (key, result, receipt, validation, prefix, api._lineage(result),
-                                 value.get("calculated", value))
-        _, result, receipt, validation, prefix, lineage, calculated = self.review_cache
+        key, result, receipt, validation, prefix, lineage, calculated = self.jobs.reviewed_calculation(owner, run)
         if resource:
-            from genshin_app.agent_chat.native_tool_receipt import DIRECT_RESULT_MAX_BYTES
+            from genshin_app.agent_chat.native_tool_receipt import (
+                DIRECT_RESULT_MAX_BYTES,
+            )
             from genshin_app.agent_chat.tools import page
             report = calculated.get("report")
             data = {"calculated": calculated, "report": report,
@@ -444,6 +664,15 @@ class Worker:
             if data is None:
                 raise WorkerError("review_resource_missing", "本次保存的计算没有这项记录。可省略 request 查看摘要，或读取 report。")
             return {**page(data, resource, pointer, offset, limit, byte_budget=DIRECT_RESULT_MAX_BYTES),
-                    "run_id": run, "artifact_sha256": entry["sha256"]}
-        return {**api._project_review(result, receipt, validation, prefix, parsed, lineage),
-                "artifact_sha256": entry["sha256"]}
+                    "run_id": run, "artifact_sha256": key[1]}
+        page = api._project_review(result, receipt, validation, prefix, parsed, lineage)
+        # Only the first unfiltered summary describes the complete saved window.
+        if parsed[0] == "summary" and parsed[1] == 0 and not parsed[3]:
+            from genshin_app.equipment.files import json_bytes
+
+            from .run_observations import run_observations
+            if len(json_bytes(page)) + 2048 <= api.MAX_RESPONSE_BYTES:
+                notes = run_observations(calculated)
+                if notes:
+                    page["run_observations"] = notes
+        return {**page, "artifact_sha256": key[1]}

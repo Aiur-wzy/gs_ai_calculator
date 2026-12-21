@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, lstat, realpath } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { reviewFocus } from './review-checks.mjs'
 
 const lifetime = 30 * 60 * 1000
 const knownTicket = value => typeof value === 'string' && /^[0-9a-f-]{36}$/.test(value)
@@ -21,13 +22,18 @@ const documentMessages = {
 function reviewStatus(row) {
   if (!row) return {state:'not_submitted',calculation_state:'unknown',document_state:'not_submitted',
     file_state:'not_checked',message:'没有查到本次提交。请核对当前会话和计算编号。'}
-  const {review,draft_only} = JSON.parse(row.payload)
+  const {review,draft_only,review_checks} = JSON.parse(row.payload)
+  const focus=draft_only?undefined:reviewFocus(review_checks)
   const state = row.state === 'pending'
     ? (row.expires <= Date.now() ? 'expired' : 'waiting_for_user') : row.state
-  const calculation = draft_only ? '本次只审核输入，不能据此报告计算已通过。' : '引擎已经接纳本次计算。'
+  const calculation = draft_only ? '本次只审核输入，不能据此报告计算已通过。' :
+    '引擎已按输入完成计算。'+(focus?.length?'请说明待核对的项目及其影响。':'仍需按题面核对机制和假设。')
   return {
     state,kind:review.target_kind,revision:review.revision,run_id:review.run_id,draftOnly:!!draft_only,
+    ...(!draft_only && review.input_sha256 && review.result_fingerprint ?
+       {input_sha256:review.input_sha256,result_fingerprint:review.result_fingerprint}:{}),
     calculation_state:draft_only?'input_only':'accepted',document_state:state,file_state:'not_checked',
+    ...(focus?.length?{review_focus:focus}:{}),
     awaiting:state==='waiting_for_user'?'save_document_decision':null,applied:state==='applied',
     ...(state==='returned'?{feedback:JSON.parse(row.receipt).feedback}:{}),
     message:calculation+(documentMessages[state]??'请打开「方案审核」核对文档状态。')+
@@ -65,8 +71,10 @@ export function createInbox(root, invoke) {
     return opening
   }
   function projection(row) {
-    const {review,summary,title,changes,current_revision,draft_only} = JSON.parse(row.payload)
+    const {review,summary,title,changes,current_revision,draft_only,review_checks} = JSON.parse(row.payload)
+    const focus=draft_only?undefined:reviewFocus(review_checks)
     return {ticket:row.ticket,session:row.session,kind:review.target_kind,title,
+      ...(focus?.length?{reviewFocus:focus}:{}),
       revision:review.revision,targetId:review.document_id,currentVersion:review.expected_target_sha256,
       currentRevision:current_revision ?? null,changes,summary,state:row.state,accepted:!draft_only,draftOnly:!!draft_only,expiresAt:new Date(row.expires).toISOString()}
   }

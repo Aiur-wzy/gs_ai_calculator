@@ -8,7 +8,15 @@ from genshin_app.dsh_plugin_worker import jobs
 from genshin_app.dsh_plugin_worker.run_diagnostics import MAX_ISSUES, describe_failure
 from genshin_app.dsh_plugin_worker.service import Worker
 from genshin_app.equipment.schema import PlanError
-from tests.test_dsh_plugin_worker import PLAN, bind, call, req, reviewed_plan_path, wait_for, worker
+from tests.test_dsh_plugin_worker import (
+    PLAN,
+    bind,
+    call,
+    req,
+    reviewed_plan_path,
+    wait_for,
+)
+from tests.test_dsh_plugin_worker import worker as worker  # noqa: PLC0414
 
 
 def submit(runtime, scope, plan, old):
@@ -63,7 +71,7 @@ def test_failed_field_survives_restart_and_repair(tmp_path, accepted_source_data
         assert error(other) == "matching_run_required"
         assert inspect(**query)["matches_current_revision"] is False
         before = call(runtime, "candidate.read", scope=owner)
-        for view in ("issues", "groups", "assistance"):
+        for view in ("issues", "groups", "assistance", "hit_matches", "buff_coverage"):
             current = inspect(view=view)
             assert current["source"] == "saved_calculation" and current["matches_current_revision"]
             assert current["revision"] == 2 and current["run_id"] == fixed["run_id"]
@@ -72,27 +80,39 @@ def test_failed_field_survives_restart_and_repair(tmp_path, accepted_source_data
                   "roll_costs": {"ER": 3}, "note": "工程试算，不声明最佳"}]}
         assert error(run_id=fixed["run_id"], **trial) == "invalid_diagnostic_query"
         assert inspect(**trial)["source"] == "current_input_trial"
+        exclusion = {"view": "energy_source_trial", "action_owner": "a", "element": "clear",
+                     "source_kind": "weapon", "expected_count": 1}
+        assert error(**exclusion) == "invalid_energy_source_trial"
         assert call(runtime, "candidate.read", scope=owner) == before
         call(runtime, "candidate.edit", {"expected_revision": 2, "plan": before["plan"]}, scope=owner, op="same")
         assert error() == "matching_run_required"
         assert not inspect(run_id=fixed["run_id"])["matches_current_revision"]
+        assert not inspect(view="hit_matches", run_id=fixed["run_id"])["matches_current_revision"]
+        assert error(run_id=fixed["run_id"], **exclusion) == "matching_run_required"
+        assert error(other, run_id=fixed["run_id"], **exclusion) == "run_not_found"
+        assert error(other, view="hit_matches", run_id=fixed["run_id"]) == "run_not_found"
         path, _ = runtime.jobs.artifact(runtime.scopes[owner], fixed["run_id"], "calculated")
         verify_saved_reference(tmp_path, path, other)
         path.write_bytes(b"{}")
         assert error(run_id=fixed["run_id"]) == "artifact_changed"
+        assert error(run_id=fixed["run_id"], view="hit_matches") == "artifact_changed"
     finally:
         runtime.close()
 
 
 def verify_saved_reference(tmp_path, path, other):
-    from genshin_app.dsh_plugin_worker.editor import Editor
     from genshin_app.calculation_diagnostics import inspect_calculation_diagnostics
+    from genshin_app.dsh_plugin_worker.editor import Editor
     history = Worker(None, tmp_path / "history")
     try:
         first = Editor(history.jobs, "history-a")
         second = Editor(history.jobs, "history-b")
         first.grant("open", str(path))
         saved = first.execute("open_saved_calculation", json.dumps([str(path)]))["data"]
+        source = json.loads(path.read_bytes())["calculated"]["result"]
+        assert saved["result"]["validation_scope"] == source["validation_scope"]
+        assert saved["result"]["validation_scope"]["summary"]
+        assert "hits" not in saved["result"]
         handle = {"report_handle": saved["report_handle"]}
         query = {"view": "issues"}
         method = "inspect_calculation_diagnostics"
@@ -119,6 +139,13 @@ def test_public_projection_is_bounded_and_omissions_are_visible(tmp_path):
         {"field":"owner","message":"x"*10000,"expected":"never echo","actual":{"secret":True}}]}))
     assert "never echo" not in str(result) and "secret" not in str(result)
     assert "过长" in str(result)
+
+
+def test_stellar_area_error_explains_both_location_and_timing(tmp_path):
+    state, result = describe_failure(tmp_path, PlanError("mechanics_pending", details=[
+        {"code": "direct_stellar_area_unbound", "path": "hit.e1"}]))
+    assert state == "failed" and result["error"]["details"]["issues"][0]["path"] == "hit.e1"
+    assert "battlefield.primary" in result["error"]["next"] and "顺序" in result["error"]["next"]
 
 
 def test_unknown_error_records_only_local_positions(tmp_path):

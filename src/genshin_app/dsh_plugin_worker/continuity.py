@@ -1,10 +1,14 @@
 """Small restart receipts and optional research against the same candidate as the editor."""
-import hashlib
 import json
 
 from genshin_app.external_research import (
-    call_bound_research, ledger_for_external_task, reference_ids, research_capabilities,
+    call_bound_research,
+    ledger_for_external_task,
+    reference_ids,
+    research_capabilities,
 )
+
+from . import task_records
 from .protocol import WorkerError, fields, integer
 
 
@@ -15,9 +19,13 @@ def summary(jobs, owner):
         db.execute("BEGIN")
         head = db.execute("SELECT revision,sha FROM candidates WHERE owner=?", (owner,)).fetchone()
         jobs_seen = db.execute(
-            "SELECT id AS run_id,state,sha FROM runs WHERE owner=? ORDER BY rowid DESC LIMIT 6", (owner,))
+            "SELECT id AS run_id,state,sha,sequence,intent FROM runs WHERE owner=? ORDER BY rowid DESC LIMIT 6", (owner,))
         return {"revision": head["revision"] if head else 0, "input_sha256": head["sha"] if head else None,
-                "recent_runs": [{**dict(r), "same_input_bytes": bool(head and r["sha"] == head["sha"])}
+                "task_revision": task_records.revision(db, owner),
+                "recent_runs": [{"run_id": r["run_id"], "state": r["state"], "sha": r["sha"], "sequence": r["sequence"],
+                                 "same_input_bytes": bool(head and r["sha"] == head["sha"]),
+                                 "matches_current_revision": bool(head and r["sha"] == head["sha"] and
+                                                                  r["intent"] == f"candidate:{head['revision']}:{head['sha']}")}
                                 for r in jobs_seen],
                 "next": "用 read 核对输入，计算结论以 gs_run get 和结果为准。输入相同仍须核对数据库。审核、应用和文件写入分别查对应回执。"}
 
@@ -35,7 +43,7 @@ def research(jobs, owner, params):
         raise ValueError("research operation")
     write = method != "list"
     fields(request, ("operation", "body") if write else ("operation",), () if write else ("offset", "limit"))
-    task = "plugin." + hashlib.sha256(owner.encode()).hexdigest()
+    task = task_records.task_id(owner)
     # Stable document slot survives conversion from a board to an executable
     # plan. The exact revision and input digest distinguish each physical copy.
     # Serialize only local journal changes, never external lookups.

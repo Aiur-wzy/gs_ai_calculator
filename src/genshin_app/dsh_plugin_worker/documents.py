@@ -56,6 +56,7 @@ class Documents:
         if digest(raw) != entry["sha256"]:
             raise WorkerError("artifact_changed", "本次计算的原生输入已改变。")
         plan = native_input(json.loads(raw))
+        calculated = None
         handoff = plan.get("extensions", {}).get("whiteboard_handoff")
         if handoff is None:
             kind, document, identity = "native", plan, plan["plan_id"]
@@ -75,7 +76,7 @@ class Documents:
                     if hashlib.file_digest(stream, "sha256").hexdigest() != evidence["sha256"]:
                         raise WorkerError("artifact_changed", "审核后的计算工件已变化。")
             else:
-                read_whiteboard_result(board, artifact, expected_file_sha=evidence["sha256"])
+                calculated = read_whiteboard_result(board, artifact, expected_file_sha=evidence["sha256"])["calculated"]
                 self.validated_binding = binding
             kind, document, identity = "whiteboard", board, board["board_id"]
         draft = self.jobs.candidate(owner)
@@ -90,7 +91,7 @@ class Documents:
         review = {"run_id": run, "revision": draft["revision"], "input_sha256": result["input_sha256"],
                   "result_fingerprint": result["receipt"]["result_fingerprint"], "target_kind": kind,
                   "document_id": identity, "expected_target_sha256": sha, "target_fingerprint": fingerprint(document)}
-        return review, target, document, result["summary"], previous
+        return review, target, document, result["summary"], previous, calculated
 
     def _draft_material(self, owner, revision):
         from genshin_app.whiteboard import validate_whiteboard
@@ -111,13 +112,18 @@ class Documents:
                   "input_sha256": draft["input_sha256"], "result_fingerprint": None,
                   "target_kind": kind, "document_id": identity, "expected_target_sha256": sha,
                   "target_fingerprint": fingerprint(doc)}
-        return review, target, doc, None, previous
+        return review, target, doc, None, previous, None
 
     def draft_review(self, owner, revision):
         return self._card(self._draft_material(owner, revision), draft=True)
 
     def review(self, owner, run):
-        return self._card(self._material(owner, run), draft=False)
+        from .review_checks import card_checks
+
+        material = self._material(owner, run)
+        card = self._card(material, draft=False)
+        card["review_checks"] = card_checks(self.jobs, owner, card["review"], material[-1])
+        return card
 
     @staticmethod
     def _differences(before, after, limit=32):
@@ -151,7 +157,7 @@ class Documents:
 
     @staticmethod
     def _card(material, *, draft):
-        review, _, doc, summary, previous = material
+        review, _, doc, summary, previous, _ = material
         missing = object()
         changed = (sorted(doc) if previous is None else
                    sorted(k for k in previous.keys() | doc.keys() if previous.get(k, missing) != doc.get(k, missing)))
@@ -283,7 +289,7 @@ class Documents:
             state = self.recover(owner, operation)
             if state["status"] != "prepared":
                 return state
-        current, target, document, _, _ = (
+        current, target, document, _, _, _ = (
             self._draft_material(owner, review["revision"]) if run.startswith("draft-")
             else self._material(owner, run))
         if current != review:

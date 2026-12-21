@@ -25,10 +25,49 @@ async function ownerCalculation(ctx, action) {
   catch (error) { return {reason:error.code ?? (error.message === 'worker_unconfigured' ? error.message : 'calculation_unavailable')} }
 }
 
-export function registerPluginView(ctx, Service, view, updates, inbox, calculations, invoke) {
+export function registerPluginView(ctx, Service, view, updates, inbox, calculations, invoke, assistant) {
   const native=interactions()
   const shortcuts=shortcutQueue(ctx.profileContext.dir)
   ctx.on('dispose',native.dispose)
+  // A Peer can change the selection it just displayed. Never reuse another
+  // window's selection, or an old tab's version, even for a local owner.
+  const shown = new WeakMap()
+  const modes = new Set(['off','look','review','build','optimize'])
+  function assistantView(context,sessionId,change) {
+    if(!interactiveOwner(context))return {reason:'confirmation_unavailable'}
+    const {peer,signal} = context.invocation
+    if(signal?.aborted || peer.signal?.aborted)return {reason:'assistant_disconnected'}
+    if(!assistant)return {reason:'assistant_unavailable'}
+    const window = peer.signal ?? peer
+    const last = shown.get(window)
+    if(!change)shown.delete(window)
+    if(typeof sessionId!=='string' || !sessionId.trim() || sessionId.length>512 ||
+      /[\p{Cc}\p{Cf}]|^(?:desktop-editor:|genshin-desktop-calculation:|document:)/u.test(sessionId))
+      return {reason:'assistant_session_required'}
+    if(change){
+      if(!modes.has(change.mode) || !Number.isSafeInteger(change.version) || change.version<0)
+        return {reason:'assistant_mode_invalid'}
+      if(last?.sessionId!==sessionId || last.version!==change.version)return {reason:'assistant_mode_changed'}
+      shown.delete(window)
+    }
+    try {
+      const state = change ? assistant.switchMode(sessionId,change.mode,change.version) : assistant.status(sessionId)
+      if(state?.sessionId!==sessionId || !modes.has(state.mode) || !Number.isSafeInteger(state.version) ||
+        state.version<0 || typeof state.available!=='boolean')return {reason:'assistant_unavailable'}
+      const {mode,version,available,task} = state
+      if(available)shown.set(window,{sessionId,version})
+      // Never pass user turns, findings or a full saved task through this route.
+      const summary = available && ['review','build','optimize'].includes(mode) &&
+        Number.isSafeInteger(task?.revision) && typeof task?.stage==='string'
+        ? {revision:task.revision,stage:label(task.stage),...(task.document?{document:label(task.document)}:{})} : null
+      return {sessionId,mode,version,available,...(summary?{task:summary}:{}),
+        ...(!available?{reason:state.reason || 'assistant_unavailable'}:{})}
+    } catch (error) {
+      const reason = error?.code ?? error?.message
+      return {reason:['assistant_mode_changed','assistant_mode_invalid','assistant_session_required'].includes(reason)
+        ? reason : 'assistant_unavailable'}
+    }
+  }
   // A Cordis Service participates in context tracing. The Gateway's derived
   // receiver therefore sees the authenticated peer and invocation signal.
   class PluginView extends Service {
@@ -36,6 +75,10 @@ export function registerPluginView(ctx, Service, view, updates, inbox, calculati
       super(ctx, 'genshinPluginView')
     }
     status() { return view(false,interactiveOwner(this.ctx)) }
+    assistantStatus(sessionId) { return assistantView(this.ctx,sessionId) }
+    switchAssistantMode(sessionId,mode,expectedVersion) {
+      return assistantView(this.ctx,sessionId,{mode,version:expectedVersion})
+    }
     interaction(id,step,packet) {
       if(!interactiveOwner(this.ctx))return {state:'denied'}
       const peer=this.ctx.invocation.peer

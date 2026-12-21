@@ -24,6 +24,8 @@ async function copyResources(relative) {
 }
 try {
   await copyResources('')
+  // Shared public lifecycle adapter. It is executable code, never a Skill resource.
+  await cp(join(source,'..','agent-runtime/src/dsh-task-review.mjs'),join(stage,'dsh-task-review.mjs'))
   await readFile(join(stage, 'SKILL.md'))
   // Publish the same bounded review contract used by the CLI and worker. The
   // desktop installation reads the packaged file; Python is only used here.

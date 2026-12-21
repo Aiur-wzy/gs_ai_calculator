@@ -4,13 +4,14 @@ One SQLite commit publishes the input, operation receipt and immutable file
 references. The App reads its own validated checkpoint format in a private
 scratch directory. No scratch directory is ever selected as the current head.
 """
-from contextlib import contextmanager
 import json
+from contextlib import contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from genshin_app.equipment.files import native_input
+
 from .jobs import digest, input_bytes
 from .protocol import WorkerError
 
@@ -21,6 +22,8 @@ def setup(db):
         CREATE TABLE IF NOT EXISTS domain_revisions(
             owner TEXT,revision INTEGER,session TEXT,sha TEXT,files TEXT,questions TEXT,
             PRIMARY KEY(owner,revision));
+        CREATE TABLE IF NOT EXISTS task_records(
+            owner TEXT PRIMARY KEY,revision INTEGER NOT NULL,sha TEXT NOT NULL,content BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS run_domains(run TEXT PRIMARY KEY,owner TEXT,revision INTEGER);
         CREATE TABLE IF NOT EXISTS user_decisions(ticket TEXT PRIMARY KEY,owner TEXT,kind TEXT,
             request TEXT,question TEXT,answer TEXT,receipt TEXT,created INTEGER,expires INTEGER);
@@ -61,6 +64,7 @@ def publish(db, owner, revision, sha, staged):
 def workspace(jobs, owner, revision, document=None, *, required=False):
     from genshin_app.agent_chat.artifact_candidate import ArtifactCandidateSession
     from genshin_app.agent_chat.candidate import CandidateSession
+
     # CandidateSession persists its own records even for a read-only tool
     # description. Protect this worker's selected DB for the entire lifetime
     # of the temporary session, including reload, staging and faults. A frozen

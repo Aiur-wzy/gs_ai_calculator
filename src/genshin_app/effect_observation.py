@@ -162,7 +162,8 @@ class _AttributeLinks:
                 "samples": list(self.unresolved.values())[:8]}
 
 
-def observe_effects(plan, result, report=None):
+def observe_effects(plan, result, report=None, *, on_consumed=None):
+    """Optionally stream deduplicated formula edges without changing saved observations."""
     records, projection = {}, {}
 
     def row(kind, parent, effect_id, **fields):
@@ -307,6 +308,8 @@ def observe_effects(plan, result, report=None):
                                 "beneficiary": event.get("character"), **indirect[record_key]})
             for record_key in direct | indirect.keys():
                 records[record_key]["formula_consumed_count"] += 1
+                if on_consumed is not None:
+                    on_consumed(event.get("event_id"), record_key)
     complete = explanation.get("status") == "complete"
     for record in records.values():
         record["state"] = ("formula_consumed" if record["formula_consumed_count"] else

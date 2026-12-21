@@ -31,7 +31,7 @@ class ViewedReport:
 
 _SUMMARY_FIELDS = (
     "summary", "calculation_totals", "mechanics_status", "damage_report_window",
-    "damage_reporting", "coverage_interpretation",
+    "damage_reporting", "coverage_interpretation", "validation_scope",
 )
 _EFFECT_FIELDS = ("buff_state_timeline", "buffs_coverage", "coverage_interpretation")
 _DIAGNOSTIC_FIELDS = (

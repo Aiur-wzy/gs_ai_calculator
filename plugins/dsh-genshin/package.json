@@ -1,6 +1,6 @@
 {
   "name": "@genshin-calc/dsh-genshin",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "原神拉表 · DSH 领域工具、方案审阅和更新中心",
   "type": "module",
   "license": "MIT",

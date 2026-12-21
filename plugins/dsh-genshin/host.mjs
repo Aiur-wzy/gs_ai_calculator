@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { createUpdateService } from './updates/index.mjs'
 import { WorkerChannel } from './host/worker.mjs'
 import { registerTools } from './host/tools.mjs'
-import { registerSkill } from './host/skill.mjs'
+import { createAssistant } from './host/assistant.mjs'
 import { registerPluginView } from './host/view.mjs'
 import { createInbox } from './host/inbox.mjs'
 import { createCalculations, uiSessionPrefix } from './host/calculation.mjs'
@@ -15,7 +15,8 @@ export const name = 'genshin-calculator'
 export const inject = ['skills', 'tools', 'subprocess', 'profileContext']
 const manifest = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
 const methods = ['action.request','action.status','candidate.assist','candidate.summary','candidate.research','data.query','candidate.change','candidate.history','candidate.inspect','run.list', 'candidate.edit', 'candidate.read', 'candidate.preflight', 'run.submit',
-  'run.get', 'run.cancel', 'artifact.read', 'artifact.review', 'whiteboard.review']
+  'run.get', 'run.cancel', 'artifact.read', 'artifact.review', 'whiteboard.review',
+  'candidate.progress','candidate.author','candidate.arrange','candidate.fill']
 function hostVersion(profile) {
   try { return createRequire(profile.installAnchor)('@deepseek-ai/dsh-agent/package.json').version }
   catch { return null }
@@ -209,9 +210,10 @@ export async function apply(ctx, config = {}) {
   ctx.provide('genshinPlugin', domain)
   const installed = createRequire(profile.installAnchor)
   const protocol = await import(pathToFileURL(installed.resolve('@deepseek-ai/dsh-typert-protocol')).href)
-  registerPluginView(ctx, protocol.TypertRemoteService, view, updates, inbox, calculations, invoke)
-  registerSkill(ctx)
-  registerTools(ctx, domain)
+  const assistant = createAssistant(ctx,domain,join(root,'assistant',profileId),config.assistant)
+  registerPluginView(ctx, protocol.TypertRemoteService, view, updates, inbox, calculations, invoke,assistant)
+  registerTools(ctx,domain,assistant)
+  assistant.mount()
   ctx.on('dispose', async () => {
     stopped = true
     calculations.close()

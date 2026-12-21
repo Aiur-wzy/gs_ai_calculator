@@ -21,7 +21,7 @@
 |---|---|---|---|
 | 热诚之火（双火） | 2 火 | 攻击力 +25% | 计入攻击区百分比加成 |
 | 愈疗之水（双水） | 2 水 | 生命上限 +25% | 生命模型角色计入生命区；攻击模型忽略 |
-| 强能之雷（双雷） | 2 雷 | 触发雷系反应概率掉落雷微粒 | **不提供面板加成**；计入能量账（产球补充） |
+| 强能之雷（双雷） | 2 雷 | 指定反应生成雷微粒 | 计入能量账，按下文核对实际反应与共享冷却 |
 | 粉碎之冰（双冰） | 2 冰 | 攻击冰附着/冻结目标时暴击率 +15% | 计入暴击区（条件性，需确认目标附着状态） |
 | 坚定之岩（双岩） | 2 岩 | 处于护盾庇护或附近有月笼时造成伤害 +15%，造成伤害时降低目标岩抗 | 计入传统增伤区（条件：护盾或附近月笼；不作月曜普通增伤）；岩抗削减入抗性区 |
 | 蔓生之草（双草） | 2 草 | 元素精通 +50；触发草系反应后再给精通 | 计入精通（反应计算），持续 buff 按覆盖处理 |
@@ -29,6 +29,14 @@
 | 交织之护（四元素各异） | 4 种不同元素 | 全元素抗性 +15% | 防御向，不影响伤害计算 |
 
 **注意**：共鸣效果是**队伍级 buff**，先核对给定面板是否已经包含其常驻部分，未含部分按实际条件与乘区处理，不重复计入。双冰、双岩等条件效果不能因配队成立就无条件折进初始面板；双雷/双风影响能量与循环节奏。
+
+### 反应触发的回能怎么排
+
+先用完整队伍核实共鸣条件。上游 [7.3.50 队伍参数表](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/4919a2dd6159828a24b9b9f82e60eac1fee29245/ExcelBinOutput/TeamResonanceExcelConfigData.json) 中强能之雷的两项参数为 1 和 5，与 [7.2.54](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/770b88c8baccce9ff8923f5fbc95978671342232/ExcelBinOutput/TeamResonanceExcelConfigData.json) 一致。按 7.3.50 的 [天赋绑定](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/4919a2dd6159828a24b9b9f82e60eac1fee29245/BinOutput/Talent/TeamTalents/ConfigTalent_TeamResonance.json) 与 [共鸣机制](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/4919a2dd6159828a24b9b9f82e60eac1fee29245/BinOutput/Ability/Temp/TeamAbilities/ConfigAbility_TeamResonance.json)，在范围内对怪物触发超载、感电、月感电、超导、星超导、原激化、超激化或超绽放时，满足冷却条件便生成 1 颗雷微粒，队伍共享 5 秒冷却。换快照须复核触发集合和参数。
+
+1. 在逐事件结果里找已执行的合格反应。只查反应发生时点，排除未通过附着、能力直伤、领域结算和已被替换的普通反应。多个目标共用一条队伍时钟。
+2. 从首个满足条件的反应开始，冷却结束后等下一个合格反应。冷却内的反应不刷新时钟。支持 `reaction_window` 的插件可先查本次运行的 `observed`，再用其中实际存在的反应类型和 `cooldown` 复核时点。
+3. 每次单列产球和实际到账，来源用 `other`。按到账时的前台角色结算。改动手法、附着或反应替换后重算，逐项复查产球时间与开大前余额。需要依赖这份回能才能启动时，先在独立试算稿核对触发，保留实际题面的充能和起始状态再算正式稿。
 
 ## 二、圣遗物主词条速查（5 星满级）
 

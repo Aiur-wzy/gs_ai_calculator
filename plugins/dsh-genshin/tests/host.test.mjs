@@ -61,6 +61,37 @@ test('skill pages preserve source text and keep paths inside the packaged manife
   assert.equal(first.content + second.content, full.content.slice(0,198))
   await assert.rejects(readSkill({resource:'../host.mjs'}), /skill_resource_not_found/)
 })
+test('skill reference search returns only packaged pages, with usable offsets',async()=>{
+  const listing=await readSkill({resource:'references'})
+  assert.equal(listing.matches.length,16)
+  const more=await readSkill({resource:'references/',offset:listing.next_offset})
+  assert.ok(more.matches.length && !more.matches.some(m=>listing.matches.some(row=>row.resource===m.resource)))
+  const result=await readSkill({resource:'references',find:'energy_spawn'})
+  assert.ok(result.matches.length)
+  for(const row of result.matches) {
+    assert.ok(row.resource.startsWith('references/'))
+    assert.equal((await readSkill({resource:row.resource,offset:row.match_offset,limit:12})).content,'energy_spawn')
+    assert.ok((await readSkill({resource:row.resource,offset:row.offset})).content.startsWith(row.excerpt))
+  }
+  assert.deepEqual((await readSkill({resource:'references',find:'(a+)+$'})).matches,[])
+  for(const resource of ['references/../','references/../host','references/../../host.mjs','references/does-not-exist'])
+    await assert.rejects(readSkill({resource,find:'host'}),/skill_resource_not_found/)
+})
+test('skill outline and exact search resolve offsets into approved text only',async()=>{
+  const resource='references/app-mechanics/elements/special-reactions.md'
+  const {matches}=await readSkill({resource,outline:true})
+  const next=matches.find(row=>row.heading.includes('直接能力伤害'))
+  assert.ok((await readSkill({resource,offset:next.offset})).content.startsWith(next.heading))
+  const hits=await readSkill({resource,find:'_'})
+  assert.equal(hits.matches.length,24)
+  assert.ok(hits.next_offset>0)
+  const tail=await readSkill({resource,find:'_',offset:hits.next_offset})
+  assert.ok(tail.matches[0].match_offset>hits.matches.at(-1).match_offset)
+  assert.equal((await readSkill({resource,offset:tail.matches[0].match_offset,limit:1})).content,'_')
+  assert.deepEqual((await readSkill({resource,find:'(a+)+$'})).matches,[])
+  await assert.rejects(readSkill({resource,outline:true,find:'冰'}),/skill_query_invalid/)
+  await assert.rejects(readSkill({resource:'../host.mjs',find:'version'}),/skill_resource_not_found/)
+})
 test('tool scope is minted by Host and domain context stays in the invoking Agent', async () => {
   const tools = new Map(), notes = [], calls = []
   const ctx = { tools:{ register(tool) { tools.set(tool.name, tool) } },
@@ -105,6 +136,45 @@ test('existing native file imports only the version observed by this Agent', asy
   assert.equal(calls.length,1)
 })
 
+test('effect lookup uses a single read-only composition and never substitutes a current draft for a past run',async()=>{
+  const tools=new Map()
+  const rows=[{binding_id:'first',source_fingerprint:'checked',proposed_binding:{parts:[]}},
+    {binding_id:'second',effect:{desc:'ref'}}]
+  const snapshot={revision:5,input_sha256:'checked',writes:false,
+    result:{code:0,data:{state:'pending',plan:{note:'not shared'},effect_requirements:rows}}}
+  let calls=0
+  registerTools({inject(){},tools:{register(tool){tools.set(tool.name,tool)}}},{
+    async request(_owner,method,params,operation){
+      assert.equal(method,'candidate.inspect')
+      assert.deepEqual(params,{action:'compose'})
+      assert.equal(operation,undefined)
+      calls++
+      return snapshot
+    }
+  })
+  const run=(action,request,expected_revision=5)=>tools.get('gs_candidate').execute(
+    {action,request,expected_revision},{agent:{id:'qa'}})
+  const view='effect_requirements'
+  const all=await run('compose',{view})
+  assert.equal(all.total,2)
+  assert.equal(all.writes,false)
+  assert.deepEqual(all.effect_requirements,rows)
+  assert.doesNotMatch(JSON.stringify(all),/not shared/)
+  const one=await run('diagnostics',{view,binding_id:'first'})
+  assert.deepEqual(one.effect_requirements,[rows[0]])
+  await assert.rejects(run('diagnostics',{view,run_id:'old'}),/历史运行/)
+  await assert.rejects(run('compose',{view,offset:3}),/当前草稿/)
+  assert.equal(calls,2)
+  await assert.rejects(run('compose',{view},4),/stale_revision/)
+  await assert.rejects(run('compose',{view,binding_id:'unknown'}),/唯一匹配/)
+  rows.push(rows[0])
+  await assert.rejects(run('compose',{view,binding_id:'first'}),/唯一匹配/)
+  snapshot.result.data={}
+  await assert.rejects(run('compose',{view}),/未取得效果清单/)
+  snapshot.result.data.effect_requirements=[]
+  assert.equal((await run('compose',{view})).returned,0)
+})
+
 test('official tools bind preflight to the checked revision and guide an invalid result view to hits', async () => {
   const tools = new Map()
   const preflight = {revision:2, preflight:{checked:true}}
@@ -115,7 +185,8 @@ test('official tools bind preflight to the checked revision and guide an invalid
         return preflight
       }
       assert.equal(method,'artifact.review')
-      if (params.request.view === 'events') throw Object.assign(new Error('不支持的审查视图'), {code:'invalid_review_input'})
+      if (['events','by_character','by_system'].includes(params.request.view))
+        throw Object.assign(new Error('不支持的审查视图'), {code:'invalid_review_input'})
       return {view:'hits',items:[]}
     },
   })
@@ -126,6 +197,8 @@ test('official tools bind preflight to the checked revision and guide an invalid
   await assert.rejects(check({action:'preflight',expected_revision:1},exec), /stale_revision.*实际预检读取修订 2/)
   const review = tools.get('gs_review_result').execute
   await assert.rejects(review({run_id:'a',request:{view:'events'}},exec), /hits.*tool-contract\.json/)
+  for (const view of ['by_character','by_system'])
+    await assert.rejects(review({run_id:'a',request:{view}},exec), /summary.*by_character.*run_id.*by_system/)
   const guide = JSON.parse((await readSkill({resource:'references/app-mechanics/review/tool-contract.json',limit:65536})).content)
   assert.ok(guide.request.view.includes('hits'))
   assert.ok(!guide.request.view.includes('events'))

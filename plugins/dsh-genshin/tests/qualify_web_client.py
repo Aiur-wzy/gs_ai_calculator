@@ -69,6 +69,13 @@ def main():
             env["PATH"] = os.pathsep.join(str(p) for p in (windows/"System32", windows, windows/"System32/WindowsPowerShell/v1.0"))
         cli = [args.dsh / "DeepSeek Harness.exe", "--expose-internals",
                args.dsh / "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"]
+        host_package = args.dsh / "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/package.json"
+        version_script = "process.stdout.write(JSON.parse(require('node:fs').readFileSync(process.argv[1],'utf8')).version)"
+        host_version = subprocess.check_output(
+            [cli[0], "-e", version_script, host_package], env=env, cwd=base, timeout=20,
+            stdin=subprocess.DEVNULL, encoding="utf-8").strip()
+        if not re.fullmatch(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?", host_version):
+            raise RuntimeError("Unable to identify the installed DSH host")
         def command(*argv):
             proc = subprocess.run([*cli,*argv], stdin=subprocess.DEVNULL, capture_output=True, env=env, cwd=base if args.clean_runtime else None, timeout=90)
             if proc.returncode:
@@ -124,7 +131,7 @@ def main():
             kit=output/"offline-QA.zip"
             subprocess.run([sys.executable,Path(__file__).parent.parent/"scripts/build_offline_kit.py",
                 "--index",feed/"index.json","--notice",feed/"notice.json","--package",feed/"plugin.tgz",
-                "--keys",feed/"public.json","--channel","qa","--host","0.2.2-rc.5","--node",args.node,
+                "--keys",feed/"public.json","--channel","qa","--host",host_version,"--node",args.node,
                 "--output",kit],check=True,timeout=480)
             if args.prepare_only:
                 print(json.dumps({"scope":"archive_only", "sha256":sha256(kit),
@@ -182,7 +189,7 @@ def main():
             if args.cold_install:
                 evidence["isolated_channel_bundle_sha256"]=sha256(distribution)
             evidence.update({"bundle_sha256":sha256(args.tarball),
-                "isolated_profile":True,"upstream_host":"0.2.2-rc.5","user_profile_modified":False,
+                "isolated_profile":True,"upstream_host":host_version,"user_profile_modified":False,
                 "update_source":"ephemeral signed offline QA feed" if args.with_feed else "unconfigured",
                 "windows_install_confirmation_clicked":bool(evidence.get("managed_install_completed")),
                 "harness":"plugins/dsh-genshin/tests/qualify_web_client.py",

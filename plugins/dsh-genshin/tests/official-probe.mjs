@@ -8,7 +8,100 @@ import { runInNewContext } from 'node:vm'
 import { createHash, randomUUID } from 'node:crypto'
 
 export const inject = ['subprocess','skills', 'tools', 'agents', 'systemPrompt', 'genshinPlugin', 'genshinPluginView', 'connection', 'typertGateway', 'typert', 'clientModules']
-export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) {
+
+// Exercise the exact function calls seen by the model, not the unpaged host
+// reference. A separate named document cannot replace the accepted QA sample.
+async function verifyAuthoring(perform) {
+  const guide=request=>perform('gs_candidate',{action:'guide',...(request?{request}:{})})
+  const directory=await guide()
+  const sizes={}
+  let switchAtEnd=false,showWindow=false
+  for (const topic of Object.keys(directory.topics.sections)) {
+    const part=await guide({topic})
+    assert.equal(part.topic,topic)
+    assert.equal(part.reply_page,undefined)
+    sizes[topic]=Buffer.byteLength(JSON.stringify(part))
+    if(topic==='fill'){
+      assert.ok(part.select_parts.select.parts.length>1)
+      assert.equal(part.fill.action,'fill')
+      switchAtEnd=Boolean(part.action_inputs)
+    }
+    if(topic==='energy'){
+      assert.ok(part.pending_energy_gap)
+      assert.equal(part.reaction_window.request.view,'reaction_window')
+      showWindow=Boolean(part.shortfall_window)
+    }
+  }
+  assert.ok(sizes.energy && sizes.fill && sizes.reactions && sizes.start)
+  const roster=await perform('gs_query_data',{view:'characters',page_size:20})
+  const actor=roster.items.find(row=>row.element==='冰')
+  assert.ok(actor,'A cryo catalog identity is required for the synthetic inputs')
+  const document='分段输入测试'
+  const edit=(action,args={})=>perform('gs_candidate',{action,document,...args})
+  const board=await edit('new_board',{expected_revision:0})
+  const segments=['start','repeat','finish'].map((id,i)=>({
+    id,starts:[2*i],actions:[{id:'cast'+i,character:'a',action_type_id:'action.elemental_skill',offset:0}]}))
+  const arranged=await edit('arrange',{expected_revision:board.revision,
+    request:{team:[{actor_id:'a',db_character_id:actor.id}],duration:6,segments}})
+  const prepared=await edit('prepare',{expected_revision:arranged.revision})
+  const request={
+    source:'独立工程测试。角色仅用于资料身份，面板、时点、伤害与能量均为虚构值。',
+    initial_frontline:'a',damage_report:{mode:'explicit',end:6},enemy:{level:90,resistance:{default:0.1}},
+    characters:[{id:'a',element:'cryo',energy_capacity:10,initial_energy:10,
+      stats:{atk:1000,hp:18000,def:1000,crit_rate:0,crit_dmg:0.5,em:0,energy_recharge:1}}],
+    elemental_model:{schema_version:1,ruleset:'gauge-basic-v1',target:{
+      id:'target',kind:'ordinary',knowledge:'known',initial_aura:null}},
+    actions:[{select:{parts:segments.map((s,i)=>({segment:s.id,action:'cast'+i}))},
+      occupation:0.4,switch_after:0.4,cooldown:null,energy:{required:3,amount:3},spend:{offset:0,order:1},
+      attacks:[{id:'impact',offsets:[0.2],orders:[10],prototype_hit:{skill:'演示技能',hit_name:'工程输入',
+        damage_type_ids:['damage.elemental_skill'],damage_system:'classic',element:'cryo',multiplier:1},
+        application:{target_id:'target',landed:true},
+        application_profile:{element:'cryo',application:'apply',gauge_units:1,icd:{kind:'none'}}}]}]}
+  if(switchAtEnd) request.actions[0].switch_after='occupation_end'
+  const preview=await edit('fill',{expected_revision:prepared.revision,request,preview:true})
+  assert.equal(preview.writes,false)
+  if(switchAtEnd) assert.deepEqual(preview.action_inputs.missing,{})
+  assert.deepEqual(preview.matched_actions,segments.map((s,i)=>s.id+'.1.cast'+i))
+  const filled=await edit('fill',{expected_revision:prepared.revision,request:{reuse_id:preview.retry.reuse_id,changes:[]}})
+  assert.deepEqual(filled.matched_actions,preview.matched_actions)
+  const checked=await edit('preflight',{expected_revision:filled.revision})
+  assert.equal(checked.preflight.preflight.checks.declared_energy.status,'passed')
+  assert.equal(checked.preflight.preflight.checks.action_timing.executed_actions,3)
+  let run=await perform('gs_calculate',{document,expected_revision:filled.revision,input_sha256:filled.input_sha256})
+  const deadline=Date.now()+60_000
+  while(['queued','running'].includes(run.state) && Date.now()<deadline){
+    await delay(100)
+    run=await perform('gs_run',{document,action:'get',run_id:run.run_id})
+  }
+  assert.equal(run.calculation_status,'complete')
+  const {execution}=await edit('progress')
+  assert.equal(execution.hit_count,3)
+  assert.ok(Math.abs(execution.total_damage-1350)<1e-6)
+  let shortfall
+  if(showWindow){
+    const probe=(action,args={})=>perform('gs_candidate',{action,document:'扣能边界测试',...args})
+    const empty=await probe('new_board',{expected_revision:0})
+    const config=await probe('arrange',{expected_revision:empty.revision,
+      request:{team:[{actor_id:'a',db_character_id:actor.id}],duration:6,segments}})
+    const candidate=await probe('prepare',{expected_revision:config.revision})
+    const low=await probe('fill',{expected_revision:candidate.revision,request:{
+      ...request,characters:[{...request.characters[0],initial_energy:6}]}})
+    const result=await probe('preflight',{expected_revision:low.revision})
+    assert.equal(result.preflight.preflight.checks.declared_energy.status,'failed')
+    assert.equal(result.input_sha256,low.input_sha256)
+    assert.equal(result.pending_energy_gap,undefined)
+    assert.equal(result.shortfall_window.t,4)
+    assert.equal(result.shortfall_window.deficit,3)
+    assert.equal(result.shortfall_window.previous_spend.t,2)
+    assert.equal(result.shortfall_window.credits.length,0)
+    assert.equal((await edit('progress')).execution.total_damage,execution.total_damage)
+    shortfall={t:result.shortfall_window.t,deficit:result.shortfall_window.deficit}
+  }
+  return {guideBytes:sizes,matched:filled.matched_actions,hits:execution.hit_count,
+    total:execution.total_damage,switchAtEnd,shortfall}
+}
+
+export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly, expectedDatabase }) {
   try {
     if(process.env.GENSHIN_QA_DIALOG==='1'){
       // Optional, attended smoke test in the *installed* host. Exercise the
@@ -26,9 +119,7 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
       console.log('native-dialog-cancellation-ok')
     }
     const discovered = await ctx.skills.list()
-    assert.ok(discovered.some(s => s.name === 'genshin-calculator'))
-    const skill = await ctx.skills.get('genshin-calculator')
-    assert.ok(skill.content.includes('原神拉表计算'))
+    assert.ok(!discovered.some(s => s.name === 'genshin-calculator'))
     const signal = new AbortController().signal
     // Follow the official AgentLoop's selection, prompt assembly and native
     // execution paths without sending a model request or supplying an API key.
@@ -39,7 +130,13 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
       meta:{cwd:dirname(plan), ...(preset && {agentPreset:preset.id})},
       ...(preset && {setup: async child => { await presets.mount(child,preset.id) }})})
     const agent = handle.agent
-    const toolSet = await ctx.tools.resolve({agent,modelSelection,signal})
+    const commands=ctx.get('commands')
+    assert.ok(commands,'qualification requires the official commands plugin')
+    const selected=await commands.find(agent,'gs').handler({agent,rawInput:'build',signal})
+    assert.equal(selected.kind,'success')
+    const skill = await ctx.skills.get('genshin-calculator',{scope:agent})
+    assert.ok(skill.content.includes('原神拉表计算'))
+    const toolSet = await ctx.tools.resolve?.({agent,modelSelection,signal})
     const assembly = await ctx.systemPrompt.assemble({agent,scope:agent,signal,modelSelection,toolSet})
     const definitions = assembly.tools.filter(tool => tool.name.startsWith('gs_'))
     assert.deepEqual(definitions.map(tool=>tool.name).sort(), ['gs_calculate','gs_candidate','gs_component_status',
@@ -60,7 +157,7 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
     const exec = {agent,callId:'qualification-read',signal}
     const read = await perform('gs_read_skill', {resource:'references/data/character-appendices.md'})
     assert.ok(read.content.length > 100)
-    await assert.rejects(ctx.tools.get('gs_query_data').execute({view:'meta'},{signal}),/dsh_session_required/)
+    await assert.rejects(async()=>ctx.tools.get('gs_query_data',agent).execute({view:'meta'},{signal}),/模式已变化/)
     await assert.rejects(access(join(stateDir,'work')),error=>error.code==='ENOENT')
     const current = await perform('gs_query_data', {view:'meta'})
     assert.ok(current.game_version)
@@ -115,6 +212,7 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
     await perform('gs_candidate',{action:'summary',document:'隔离对照'})
     const names=await perform('gs_candidate',{action:'documents'})
     assert.ok(names.documents.includes('隔离对照'))
+    const authoring=process.env.GENSHIN_QA_AUTHORING==='1'?await verifyAuthoring(perform):null
     const check = await perform('gs_candidate', {action:'preflight',expected_revision:draft.revision})
     assert.equal(check.revision,draft.revision)
     assert.ok(check.preflight)
@@ -180,6 +278,7 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
     assert.equal(handoff.awaiting,'save_document_decision')
     assert.ok(!Object.hasOwn(handoff,'ticket'))
     const evidence = {
+      ...(authoring?{authoring}:{}),
       accepted: true, preset:preset?.id, modelSelection, providerRequests:0,
       toolVisibility:definitions.map(({name,deferLoading}) => ({name,deferred:deferLoading === true})),
       runtime:'official agent admission, prompt assembly and native tool executor',
@@ -190,7 +289,7 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
     }
     await writeFile(join(dirname(report), 'agent-tools.json'), JSON.stringify(evidence, null, 2))
     if (agentOnly) {
-      toolSet.dispose()
+      toolSet?.dispose()
       await handle.dispose()
       await writeFile(report, JSON.stringify({ok:true,...evidence}))
       return
@@ -205,13 +304,15 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly }) 
     const modules = []
     runInNewContext(await res.text(), {window:{__ModuleLoader__:{load: row => modules.push(row)}}})
     assert.ok(modules.some(m => m.id === name && typeof m.factory === 'function'))
-    await assert.rejects(ctx.tools.get('gs_review_handoff').execute({run_id:run.run_id},
+    await assert.rejects(async()=>ctx.tools.get('gs_review_handoff',agent).execute({run_id:run.run_id},
       {...exec,agent:{id:'other-qualification-session'}}))
     const status = await ctx.genshinPluginView.status()
     assert.equal(status.updates.components.find(c=>c.kind==='worker')?.current,status.runtime.worker_version)
     const database=status.updates.components.find(c=>c.kind==='database')
     assert.equal(database?.owner,'external')
-    assert.equal(database?.current,'db-7.2.54-r1')
+    assert.ok(expectedDatabase)
+    assert.equal(database?.current,expectedDatabase)
+    assert.equal(status.runtime.database_version,expectedDatabase)
     const toolStatus=await perform('gs_component_status',{})
     assert.deepEqual(toolStatus.components,status.updates.components)
     assert.equal(toolStatus.state,status.updates.state)

@@ -5,7 +5,7 @@ import {workbenchMethod} from './host-compat.mjs'
 import {readPlanFile} from '../host/plan-file.mjs'
 
 type Card = {ticket:string;session:string;title:string;kind:string;revision:number;state:string;
-  expiresAt:string|number;summary?:{total_damage?:number;dps?:number};targetId:string;
+  expiresAt:string|number;summary?:{total_damage?:number;dps?:number};targetId:string;reviewFocus?:string[];
   currentVersion:string|null;accepted:boolean;draftOnly?:boolean;changes:{kind:string;fields:string[];examples?:{path:string;before:string;after:string}[];more?:boolean}}
 const changes:Record<string,string>={create:'新建文档',replace:'更新已有文档',same:'内容相同'}
 const numbers=new Intl.NumberFormat('zh-CN',{maximumFractionDigits:2})
@@ -206,7 +206,11 @@ export function ReviewInbox({remote,nativeCopy=false,canViewResult,onOpen,onView
       <p>修订 {card.revision} · {card.accepted?'计算已接纳':card.draftOnly?'仅保存输入，无已接纳结果':'计算待核实'} · {card.changes && changes[card.changes.kind]}</p>
       {typeof card.summary?.total_damage==='number'&&<p>总伤害　{numbers.format(card.summary.total_damage)}
         {typeof card.summary.dps==='number'?'　DPS　'+numbers.format(card.summary.dps):''}</p>}
-      {card.state==='pending'&&<p>{card.accepted?'计算已经通过。现在只等你决定是否保存正式文档。':'这次仅提交输入。确认后只保存正式文档。'} 如需磁盘文件，请另选保存或导出。</p>}
+      {card.accepted && !!card.reviewFocus?.length && <section aria-label="建议核对">
+        <strong>建议核对</strong>
+        <ul>{card.reviewFocus.map(note=><li key={note}>{note}</li>)}</ul>
+      </section>}
+      {card.state==='pending'&&<p>{card.accepted?'引擎已按输入完成计算。请核对机制和假设，再决定是否保存正式文档。':'这次仅提交输入。确认后只保存正式文档。'} 如需磁盘文件，请另选保存或导出。</p>}
       <details><summary>核对变更与文档版本</summary>
         <p>来源对话　{card.session}</p>
         <p>写入目标　{card.targetId}</p><p>目标当前版本　{card.currentVersion || '尚未创建'}</p>

@@ -31,6 +31,7 @@ __all__ = [
     "get_artifact_main_stat_for_slot",
     "get_artifact_main_stats",
     "get_artifact_set_detail",
+    "get_codex_substat_tiers",
     "get_equip_affix",
     "get_equip_affix_detail",
     "get_weapon_detail",
@@ -507,6 +508,38 @@ def list_artifact_main_props(db_path, depot_id, version_line="release", *, prop_
 
 def list_artifact_substats(db_path, depot_id, version_line="release", *, prop_type=None, page=1, page_size=20):
     return _pool(db_path, "artifact_substat", depot_id, version_line, prop_type, page, page_size)
+
+
+def get_codex_substat_tiers(db_path, rarity, version_line="release"):
+    """Read a common substat pool for catalogued pieces of this rank.
+
+    Other gear of the same rarity may have special, single-tier substats.
+    Neither the incidence of a depot nor its drop probability is a weight.
+    """
+    rarity = _integer(rarity, "rarity")
+    with _read(db_path, version_line) as (conn, version):
+        ids = {row[0] for row in conn.execute(
+            "SELECT DISTINCT a.append_prop_depot_id FROM artifact_codex AS c "
+            "JOIN artifact_codex_item AS i ON i.codex_id=c.id AND i.version_line=c.version_line "
+            "LEFT JOIN artifact AS a ON a.id=i.artifact_id AND a.version_line=c.version_line "
+            "AND a.rarity=c.rarity AND a.equip_type=i.equip_type "
+            "WHERE c.version_line=? AND c.rarity=?", (version_line, rarity))}
+        out = {"rarity": rarity, "data_version": version, "state": "source_missing", "tiers": {}}
+        if not ids or None in ids:
+            return out
+        if len(ids) != 1:
+            return {**out, "state": "ambiguous"}
+        depot, = ids
+        values = {}
+        for key, value in conn.execute("SELECT prop_type,value FROM artifact_substat "
+                                       "WHERE version_line=? AND depot_id=? ORDER BY prop_type,value,id",
+                                       (version_line, depot)):
+            if not key or type(value) not in (float, int) or not math.isfinite(value) or value <= 0:
+                return out
+            values.setdefault(key, []).append(value)
+        if not values:
+            return out
+        return {**out, "state": "ready", "depot_id": depot, "tiers": values}
 
 
 def get_artifact_main_stats(db_path, artifact_id, level, main_prop_id, version_line="release"):

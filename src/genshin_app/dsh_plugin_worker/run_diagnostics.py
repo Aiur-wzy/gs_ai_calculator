@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
 import re
 import traceback
+from pathlib import Path
 from uuid import uuid4
 
 from genshin_app.agent_chat.native_text_safety import sanitize_public_text
@@ -61,6 +61,40 @@ def _issues(source):
     return []
 
 
+def _public_issues(source, maximum=MAX_ISSUES):
+    rows = _issues(source)
+    issues, size = [], 0
+    for item in rows[:maximum]:
+        if not isinstance(item, dict):
+            continue
+        row = {key: value for key in _FIELDS if (value := _field(item.get(key))) is not None}
+        # A free-form actual/expected string may be a user document. Keep
+        # scalar measurements and short enum-like names only.
+        for key in ('actual', 'expected'):
+            if isinstance(row.get(key), str) and not _CODE.fullmatch(row[key]):
+                row.pop(key)
+        if not row:
+            continue
+        size += len(json_bytes(row))
+        if size > MAX_BYTES:
+            break
+        issues.append(row)
+    return {"issues": issues, "issue_count": len(rows), "omitted": len(rows) - len(issues)}
+
+
+def schema_error(error):
+    """Expose the same bounded repair locations for preflight and native edits."""
+    details = _public_issues(error.details, 8)
+    message = _field(str(error)) or "请检查原生输入。"
+    if details["issues"]:
+        first = details["issues"][0]
+        path = first.get("path") or first.get("field")
+        if isinstance(path, str):
+            details["path"] = path
+            message = f"{message}（{path}）{first.get('message', '')}"
+    return WorkerError(error.reason, message[:384], details={**details, "writes": False})
+
+
 def describe_failure(root, exc):
     code = _code(getattr(exc, 'reason', None) or getattr(exc, 'code', None), 'calculation_failed')
     meta = getattr(exc, 'details', None)
@@ -80,28 +114,17 @@ def describe_failure(root, exc):
     # exactly its direct cause. A deeper exception may be unrelated or private.
     original = exc.__cause__ if code == 'delivery_failed' and exc.__cause__ is not None else exc
     if isinstance(original, (PlanError, WorkerError)):
-        rows = _issues(original.details)
-        issues, size = [], 0
-        for item in rows[:MAX_ISSUES]:
-            if not isinstance(item, dict):
-                continue
-            row = {key: value for key in _FIELDS if (value := _field(item.get(key))) is not None}
-            # A free-form actual/expected string may be a user document. Keep
-            # scalar measurements and short enum-like names only.
-            for key in ('actual', 'expected'):
-                if isinstance(row.get(key), str) and not _CODE.fullmatch(row[key]):
-                    row.pop(key)
-            if not row:
-                continue
-            size += len(json_bytes(row))
-            if size > MAX_BYTES:
-                break
-            issues.append(row)
-        details.update(issues=issues, issue_count=len(rows), omitted=len(rows)-len(issues))
+        details.update(_public_issues(original.details))
         message = _field(str(original)) or '请核对本次计算使用的输入。'
-        if issues:
-            message = str(issues[0].get('message') or message)
+        if details["issues"]:
+            message = str(details["issues"][0].get('message') or message)
         next_step = '核对本次输入摘要和当前方案。先修正列出的字段，重新检查后再提交。'
+        if any(row.get("code") == "element_mismatch" for row in details["issues"]):
+            next_step = ("查 preflight 的 application_review。命中不附着时也要指定相同元素的 none 档案。"
+                         "核实后预览 nonapplying_splits。改成 apply 或落空会改变计算。")
+        elif any(row.get("code") == "direct_stellar_area_unbound" for row in details["issues"]):
+            next_step = ("用 preflight 核对 field_areas。普通附着省略 area_id 时使用 battlefield.primary。"
+                         "若区域匹配，检查报错命中前的雷冰附着、反应资格和同刻事件顺序，确认已经建域。")
     else:
         ref = record_fault(root, original)
         details['diagnostic_id'] = ref

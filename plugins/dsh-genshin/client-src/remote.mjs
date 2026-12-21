@@ -3,6 +3,8 @@ import { createTypertRemoteInfo } from '@deepseek-ai/dsh-typert-protocol/remote-
 
 const name = '@genshin-calc/dsh-genshin'
 const descriptions = {
+  assistantStatus:'读取本机当前对话的拉表助手模式和任务进度。',
+  switchAssistantMode:'仅在当前对话的模式版本仍相同时切换拉表助手。',
   saveCopy:'选择本机位置，保存指定修订的原件副本并读回核对。',
   interaction:'开始、查看或取消仍在等待用户的本机窗口。',
   editor:'本机工作台分段读写、编辑、计算和恢复。',
@@ -50,18 +52,28 @@ const dismissed = z.object({dismissed:z.boolean()}).passthrough()
 const chunk = z.union([z.object({reason:z.string()}),z.object({bytes:z.number(),offset:z.number(),sha256:z.string(),
   content_base64:z.string(),next_offset:z.number().nullable()}).passthrough()])
 const reason = z.object({reason:z.string()})
+const assistantMode = z.enum(['off','look','review','build','optimize'])
+const assistantState = z.union([z.object({
+  sessionId:z.string(),mode:assistantMode,version:z.number().int().nonnegative(),available:z.boolean(),
+  task:z.object({revision:z.number().int().nonnegative(),document:z.string().optional(),stage:z.string()}).optional(),
+  reason:z.string().optional(),
+}),reason])
 const upload = z.union([reason,z.object({received:z.number().int().nonnegative()})])
 const run = z.union([reason,z.object({run_id:z.string(),state:z.string(),input_sha256:z.string()}).passthrough()])
 const shortcutReply=z.record(z.string(),z.unknown())
 const schemas = {saveCopy:z.record(z.string(),z.unknown()),createShortcut:shortcutReply,peekShortcut:shortcutReply,takeShortcut:shortcutReply,finishShortcut:shortcutReply,interaction:z.record(z.string(),z.unknown()),maintainComponents:z.record(z.string(),z.unknown()),selectLocalFeed:z.record(z.string(),z.unknown()),actions:z.record(z.string(),z.unknown()),handleAction:z.record(z.string(),z.unknown()),decisions:z.record(z.string(),z.unknown()),answerDecision:z.record(z.string(),z.unknown()),returnForChanges:z.record(z.string(),z.unknown()),abandon:z.record(z.string(),z.unknown()),cancelComponentUpdate:z.record(z.string(),z.unknown()),editor:z.record(z.string(),z.unknown()),status:statusRecord,check:statusRecord,preview,previewComponent:preview,requestComponentUpdate:installed,inbox:reviewInbox,inboxPage:reviewInbox,approve:approved,dismiss:dismissed,nativeChunk:chunk,readDocument:chunk,
+  assistantStatus:assistantState,switchAssistantMode:assistantState,
   reviewResultChunk:chunk,uploadCalculation:upload,submitCalculation:run,calculationStatus:run,cancelCalculation:run,calculationChunk:chunk}
 const parameters = {saveCopy:['source','ticket','runId','filename'],previewComponent:['scope'],createShortcut:['mode'],peekShortcut:[],takeShortcut:['ticket','workspace','generation'],finishShortcut:['ticket','workspace','state'],inboxPage:['offset'],interaction:['id','step','packet'],maintainComponents:['mode'],selectLocalFeed:['mode'],actions:[],handleAction:['ticket','step','offset'],decisions:[],answerDecision:['ticket','answer'],returnForChanges:['ticket','feedback'],abandon:['ticket'],cancelComponentUpdate:['id'],editor:['workspace','packet'],requestComponentUpdate:['planId','planDigest'],approve:['ticket'],dismiss:['ticket'],nativeChunk:['ticket','offset'],readDocument:['ticket','offset'],
+  assistantStatus:['sessionId'],switchAssistantMode:['sessionId','mode','expectedVersion'],
   reviewResultChunk:['ticket','offset'],uploadCalculation:['ticket','sha256','total','offset','data'],submitCalculation:['ticket'],
   calculationStatus:['ticket','runId'],cancelCalculation:['ticket','runId'],calculationChunk:['ticket','runId','offset']}
 const requiredResult = {previewComponent:'available',preview:'available',requestComponentUpdate:'started',inbox:'available',inboxPage:'available',approve:'applied',dismiss:'dismissed'}
 function textParameter(method, name) {
-  const numeric = name === 'offset' || name === 'total'
-  const codec={mode:'strict',typeSymbol:method+'#'+name,create:()=>numeric?z.number().int().nonnegative():z.string(),jsonSchema:{type:numeric?'integer':'string'}}
+  const numeric = name === 'offset' || name === 'total' || name === 'expectedVersion'
+  const selection = method==='switchAssistantMode' && name==='mode'
+  const codec={mode:'strict',typeSymbol:method+'#'+name,create:()=>selection?assistantMode:numeric?z.number().int().nonnegative():z.string(),
+    jsonSchema:selection?{type:'string',enum:assistantMode.options}:{type:numeric?'integer':'string'}}
   return {name,source:'json',description:method+' '+name,codec,strictCodec:codec}
 }
 const methods = Object.fromEntries(Object.entries(descriptions).map(([method, description]) => [

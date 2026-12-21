@@ -13,6 +13,7 @@ import {version as clientVersion} from '../package.json'
 import {exactFilesSupported,hostCapabilities,mismatchNotice} from './host-compat.mjs'
 import {readPlanFile} from '../host/plan-file.mjs'
 import {sampleInput, readSampleSnapshot} from './sample/example'
+import {selectSample} from './sample/identity.mjs'
 import presentation from 'virtual:genshin-readonly-presentation'
 import styles from './workbench.css?raw'
 import timelineStyles from '../../../src/genshin_app/gui/web/timeline-workspace.css?raw'
@@ -192,6 +193,7 @@ function operationMessage(value:string) {
 }
 
 type DocumentState = {document: any; plan: PlanView; source: object | null; sourceBytes?:Uint8Array<ArrayBuffer>; id: number; revision: number;
+  sampleDatabase?: string; sampleBytes?: Uint8Array<ArrayBuffer>;
   origin: 'sample' | 'file' | 'review'; initialMode: ViewName}
 type Cache = {current: DocumentState | null;page?:string
   take?:(ticket:string)=>boolean;wake?:()=>void}
@@ -292,17 +294,25 @@ function Workbench({remote:connection,cache,slots}:{remote:any;cache:Cache;slots
     panel?.scrollIntoView({block: 'nearest'})
     panel?.focus({preventScroll: true})
   }
+  const {pair:samplePair,canCalculate:canRunSample} = selectSample(hostStatus?.runtime)
+  const sampleChanged = current.origin==='sample' && current.id!==0 && current.sampleDatabase!==samplePair.database
   async function openSample() {
     const ticket = ++seq.current
     setBusy(true); setError('')
     try {
-      const snapshot = await readSampleSnapshot()
-      if (ticket === seq.current) show({document: snapshot, plan: readPlanDocument(snapshot), source: sampleInput,
+      const {snapshot,source,bytes} = await readSampleSnapshot(samplePair)
+      if (ticket === seq.current) show({document: snapshot, plan: readPlanDocument(snapshot), source,
+        sampleDatabase:samplePair.database, sampleBytes:bytes,
         origin: 'sample', id: ticket, revision: 0, initialMode: 'actions'})
     } catch (reason) {
-      if (ticket === seq.current) setError('内置结果未能读取。可打开本地文件或使用示例输入计算。' + message(reason))
+      if (ticket === seq.current) setError('内置结果未能读取。可重新打开示例或选择本地文件。' + message(reason))
     } finally {if (ticket === seq.current) setBusy(false)}
   }
+  useEffect(() => {
+    // Only revisit an already opened example. A file the user has just picked
+    // owns a newer ticket and must win over an arriving component status.
+    if(sampleChanged && hostStatus!==undefined && current.id===seq.current) void openSample()
+  },[sampleChanged,samplePair,current.id,hostStatus===undefined])
   useEffect(() => {
     // The example is loaded only on an explicit request.
     return () => {seq.current++}
@@ -379,7 +389,7 @@ function Workbench({remote:connection,cache,slots}:{remote:any;cache:Cache;slots
     {hostNotice && <section aria-label="插件版本提示"><p role="alert">{hostNotice}</p>
       <button type="button" onClick={()=>setRecheck(n=>n+1)}>重新检查连接</button></section>}
     <div className="gs-file-state" role="status">{error || (busy ? '正在读取方案…' : '')}</div>
-    <Split slots={slots} open={chat} onToggle={()=>setChat(!chat)}>
+    <Split slots={slots} open={chat} onToggle={()=>setChat(!chat)} assistant={remote.genshinPluginView}>
     {editor&&<div className="gs-editor-host" hidden={active!=='editor'}>
       <div className="gs-space-picker"><label>工作区 <select value={space} onChange={e=>setSpace(e.target.value)}>
         {spaces.map((id,i)=><option key={id} value={id}>{names[id]||'方案 '+(i+1)}</option>)}</select></label>
@@ -412,7 +422,8 @@ function Workbench({remote:connection,cache,slots}:{remote:any;cache:Cache;slots
     <button type="button" className="gs-open" onClick={()=>fileInput.current?.click()}>打开文件</button>
     <button type="button" onClick={()=>void openSample()}>查看内置计算示例</button>
     {editor&&current.sourceBytes&&<button onClick={()=>{openCopy(current.sourceBytes!,plan.title||'本地副本')}}>{plan.calculated?'打开计算报告':'送入编辑器'}</button>}
-    {current.id===0&&sample?<p>请选择白板、原生方案或完整计算包。也可以用内置示例了解三条时间轴。</p>:<>
+    {sampleChanged?<p>资料版本已切换，请查看对应的内置示例。</p>:
+      current.id===0&&sample?<p>请选择白板、原生方案或完整计算包。也可以用内置示例了解三条时间轴。</p>:<>
     <section aria-label="当前方案" className="gs-plan-heading">
       <div>
         <p className="gs-context">{sample ? '内置示例 · 双宗室效果核对' : current.origin === 'review' ? '审核列表' : '本地文件'}　·　{plan.kind}</p>
@@ -423,12 +434,14 @@ function Workbench({remote:connection,cache,slots}:{remote:any;cache:Cache;slots
           {Number.isFinite(plan.summary?.total_damage) && <span>总伤害 <b>{count.format(plan.summary!.total_damage!)}</b></span>}
           {Number.isFinite(plan.summary?.dps) && <span>DPS <b>{count.format(plan.summary!.dps!)}</b></span>}
         </div>
-        {sample && <p className="gs-sample-note">引擎验收用的固定面板和单次命中，可点轴查看增益刷新与逐击伤害。</p>}
+        {sample && <p className="gs-sample-note">示例资料 {current.sampleDatabase}。固定面板和单次命中，可点轴查看增益刷新与逐击伤害。
+          {!canRunSample && '当前没有匹配的数据库，仅供查看。'}</p>}
       </div>
       <div className="gs-document-actions">
         {(!sample || !plan.calculated) && <button type="button" onClick={() => void openSample()}>查看内置示例</button>}
-        {sample && plan.calculated && <button type="button" onClick={() => switchProjection(sampleInput, 'actions')}>查看示例输入</button>}
-        {current.source && <Calculation nativeCopy={nativeCopy} key={current.id} remote={remote} source={current.source} sourceBytes={current.sourceBytes} displayed={current.document}
+        {sample && plan.calculated && <button type="button" onClick={() => switchProjection(current.source, 'actions')}>查看示例输入</button>}
+        {current.source && (!sample || canRunSample) && <Calculation nativeCopy={nativeCopy} key={current.id} remote={remote} source={current.source}
+          sourceBytes={current.sourceBytes ?? (exactFilesSupported(hostStatus) ? current.sampleBytes : undefined)} displayed={current.document}
           connecting={hostStatus===undefined} enabled={hostStatus!==undefined && hostStatus?.runtime?.database?.status!=='history_only' && capabilities.calculation!==false && !fileNeedsReload}
           onCalculated={snapshot => switchProjection(snapshot, 'damage')} onInput={() => switchProjection(current.source, 'actions')}/>}
       </div>
