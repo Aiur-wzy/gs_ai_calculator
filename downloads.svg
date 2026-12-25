@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 890 102" width="890" role="img" aria-label="累计下载 598 · 安装器 180 · 完整离线包 340 · DSH 插件 32 · 插件离线包 46">
+<title>累计下载 598 · 安装器 180 · 完整离线包 340 · DSH 插件 32 · 插件离线包 46</title>
+<rect width="890" height="102" rx="12" fill="#16243d"/>
+<rect width="178" height="102" rx="12" fill="#115e59"/>
+<g text-anchor="middle" fill="#fff" font-family="Segoe UI,Microsoft YaHei,sans-serif">
+<text x="89" y="33" fill="#99f6e4" font-size="16">累计下载</text>
+<text x="89" y="76" font-size="32" font-weight="bold">598</text>
+<text x="267" y="33" fill="#bfdbfe" font-size="16">安装器</text>
+<text x="267" y="76" font-size="32" font-weight="bold">180</text>
+<path d="M356 22v58" stroke="#435470"/>
+<text x="445" y="33" fill="#bfdbfe" font-size="16">完整离线包</text>
+<text x="445" y="76" font-size="32" font-weight="bold">340</text>
+<path d="M534 22v58" stroke="#435470"/>
+<text x="623" y="33" fill="#bfdbfe" font-size="16">DSH 插件</text>
+<text x="623" y="76" font-size="32" font-weight="bold">32</text>
+<path d="M712 22v58" stroke="#435470"/>
+<text x="801" y="33" fill="#bfdbfe" font-size="16">插件离线包</text>
+<text x="801" y="76" font-size="32" font-weight="bold">46</text>
+</g></svg>
