@@ -2,7 +2,7 @@
   "contract": "genshin-public-source-snapshot-v1",
   "repository": "main",
   "source_revision": "6d12c8c9b2889ed66a21b3a4b6cbe03cf455082c",
-  "rules_sha256": "10cef44bd4c71a0937e8ed63ba8988c945f8158cb702c0d30a87623e0cd36d7c",
+  "rules_sha256": "2e90968546d1092cc5fdecedb707b3aa114fc6e87aa1a01689f65d09deac0dcf",
   "files": [
     {
       "path": ".gitattributes",
@@ -20,6 +20,24 @@
       "bytes": 579,
       "origin": "untracked",
       "selection": "allowlist",
+      "review": []
+    },
+    {
+      "path": ".github/downloads.py",
+      "source_path": "docs/publication/public-main/.github/downloads.py",
+      "sha256": "97c39f743f7565a3775b13c44573a0683c384ed7a7aae1971b186867665cb7a1",
+      "bytes": 3407,
+      "origin": "untracked",
+      "selection": "curated_overlay",
+      "review": []
+    },
+    {
+      "path": ".github/workflows/downloads.yml",
+      "source_path": "docs/publication/public-main/.github/workflows/downloads.yml",
+      "sha256": "2664cff8a285b8cf1034b487a38157c32cc64eb9c3e41c552e4a0c1a82e421ad",
+      "bytes": 1401,
+      "origin": "untracked",
+      "selection": "curated_overlay",
       "review": []
     },
     {
@@ -61,9 +79,9 @@
     {
       "path": "README.md",
       "source_path": "docs/publication/public-main/README.md",
-      "sha256": "b3e9d87b110d760fe2bff1b0e82c714e3c2d2fb7da0080c30ac1861cb741bd26",
-      "bytes": 4351,
-      "origin": "untracked",
+      "sha256": "e9af3788fa0da7321fdcbf669dfa80538dc541adcc161c5444b23d2debca2b42",
+      "bytes": 4729,
+      "origin": "tracked",
       "selection": "curated_overlay",
       "review": []
     },

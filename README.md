@@ -4,6 +4,10 @@
 >
 > [Windows 独立程序](https://aiur-wzy.github.io/gs_ai_calculator/) · [DSH 工作台插件](https://aiur-wzy.github.io/gs_ai_calculator/dsh/)
 
+[![安装包和插件累计下载量，点击查看各版本](https://raw.githubusercontent.com/Aiur-wzy/gs_ai_calculator/download-stats/downloads.svg)](https://github.com/Aiur-wzy/gs_ai_calculator/releases)
+
+<sub>每 6 小时检查一次公开正式版的下载次数。不计引擎包、数据库、更新分片和校验文件。重复下载和测试下载会计入。</sub>
+
 原神拉表是 Windows 上的队伍排轴、能量与伤害计算工具。Agent 查询资料并整理计算输入，引擎执行计算；GUI 用于查看动作、Buff 和伤害时间轴，人工审核和寻找问题。
 
 ## 在 DeepSeek Harness 中使用
