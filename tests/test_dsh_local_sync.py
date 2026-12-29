@@ -17,12 +17,29 @@ def identity(content):
 
 
 def test_official_carrier_qualification_selects_the_reviewed_input_for_each_generation(tmp_path):
+    from genshin_app.equipment.calculation_wire import calculated_package_bytes
+
     script = sync.REPO / "plugins/dsh-genshin/scripts/qualify-official.py"
     select = runpy.run_path(str(script))["qualification_input"]
-    for database, commit in (("db-7.2.54-r1", "770b88c8baccce9ff8923f5fbc95978671342232"),
-                             ("db-7.3.50-r1", "4919a2dd6159828a24b9b9f82e60eac1fee29245")):
-        native = json.loads(select(sync.REPO, database, None).read_bytes())
+    for database, commit in (
+        ("db-7.2.54-r1", "770b88c8baccce9ff8923f5fbc95978671342232"),
+        ("db-7.3.50-r1", "4919a2dd6159828a24b9b9f82e60eac1fee29245"),
+        ("db-7.3.52-r1", "c8358b0778556b0b2fa4797281b9f9142d673ea1"),
+    ):
+        sample = select(sync.REPO, database, None)
+        assert sample.parent == sync.REPO / "plugins/dsh-genshin/client-src/sample"
+        native = json.loads(sample.read_bytes())
+        archive = sample.with_name(sample.name.replace(".plan.json", ".calculated.json.gz"))
+        payload = gzip.decompress(archive.read_bytes())
+        report = json.loads(payload)
+        assert calculated_package_bytes(report["calculated"]) == payload
+        assert report["calculated"]["plan"]["equipment_inputs"] == native["equipment_inputs"]
         assert {m["data_version"]["upstream_commit"] for m in native["equipment_inputs"].values()} == {commit}
+        bindings = native["effect_bindings"]
+        assert len(bindings) == 4
+        for binding in bindings:
+            assert {ref["upstream_commit"] for ref in binding["source_refs"]} == {commit}
+            assert binding["source_fingerprint"] == binding["coverage"]["source_fingerprint"]
     with pytest.raises(ValueError, match="--plan"):
         select(sync.REPO, "other", None)
     explicit = tmp_path / "custom.plan.json"

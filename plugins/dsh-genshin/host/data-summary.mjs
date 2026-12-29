@@ -232,6 +232,105 @@ function* split(row,budget) {
   yield {pointer:row.pointer,part,json_fragment:text,last_part:true}
 }
 
+// Point into complete rows already on this page. Param slots and paragraphs
+// are not evidence of how many effects a rule has, or when it applies.
+function ruleSources(page, maxBytes) {
+  const rows=[]
+  function include(pointer,kind,row,selection={}) {
+    if(!object(row)||typeof row.desc_template!=='string'||!row.desc_template.trim()||
+       row.desc_status && row.desc_status!=='present' || row.version_line && row.version_line!==page.version_line)return
+    const record=row.affix_id ?? row.id
+    rows.push(defined({pointer,kind,record,...selection,
+      parameters:object(row.params)?Object.keys(row.params):undefined,
+      fields:['param_list','param_desc','add_props','buff_zone','effect_type'].filter(k=>
+        Array.isArray(row[k]) ? row[k].length : !!row[k])}))
+  }
+  for(const row of page.sections){
+    if(row.json_fragment!==undefined||row.levels_on_separate_rows)continue
+    const path=row.pointer
+    const section=/\/data\/(skills|talents|extra_info|effects)\/\d+$/.exec(path)?.[1]
+    if(section==='skills')include(path,'skill',row,{slot:row.slot})
+    if(section==='talents')include(path,'constellation',row,{rank:row.level})
+    if(section==='extra_info' && ['inherent_skill','sub_skill'].includes(row.info_type))
+      include(path,row.info_type,row,{source_id:row.source_id})
+    if(section==='effects' && Array.isArray(row.refinements))
+      row.refinements.forEach((r,i)=>include(child(path+'/refinements',i),'weapon',r,
+        {slot:row.source_index,group:row.affix_group_id,rank:r?.refinement}))
+    if(section==='effects' && row.effect)
+      include(path+'/effect','artifact_set',row.effect,{pieces:row.required_count})
+  }
+  if(!rows.length)return
+  const out={scope:'page_only',total:rows.length,items:[],
+    reading:'按 pointer 对读原文与参数。一个来源可同时改变资格、属性、状态、额外伤害或回能。逐项核实触发条件、受益者、取值与时段，保留共用前提。已含在面板或倍率的部分只计一次。这里只是资料。'}
+  const left=Math.min(4096,maxBytes-size(page)-size('rule_sources')-2)
+  let remaining=left-size(out)
+  for(const row of rows){
+    if(!row.fields.length)delete row.fields
+    remaining-=size(row)+(out.items.length?1:0)
+    if(remaining<0)break
+    out.items.push(row)
+  }
+  if(out.items.length && size({...page,rule_sources:out})<=maxBytes)page.rule_sources=out
+}
+
+// Only the visible, unsplit rows of this exact page can receive a local
+// pointer. The compact summary normally omits desc_source, so check it
+// against the raw snapshot here, before discarding the private association.
+const pageReadings=new WeakMap()
+const tables={skills:'AvatarSkillExcelConfigData',talents:'AvatarTalentExcelConfigData',extra_info:'ProudSkillExcelConfigData'}
+const addition=/还会|此外|额外|改为|另[外有]|进一步/u
+function clauseCue(line,start=0) {
+  // A bare count such as the length of a normal attack string is common.
+  // Look for a percentage on the same line before promoting a cap alone.
+  const tail=line.slice(start)
+  return addition.test(tail) || tail.includes('至多') && /[%％]|\{param\d+:(?:F[0-6])?P\}/u.test(line)
+}
+function prepareReading(raw,result,index,maxBytes) {
+  const {item,sections,version_line:line}=result
+  const data=raw.items[index].data
+  const commit=raw.snapshot['upstream_commit:'+line]??raw.snapshot.upstream_commit
+  if(!['beta','release'].includes(line) || !commit || item.status!=='ok' || item.entity_type!=='character' ||
+     data.character?.id!==item.id || data.character.version_line!==line ||
+     (data.data_version?.upstream_commit??commit)!==commit || (data.data_version?.version_line??line)!==line)return
+  let best
+  for(const [i,visible] of sections.entries()){
+    const origin=/^\/items\/(\d+)\/data\/(skills|talents|extra_info)\/(\d+)$/u.exec(visible.pointer)
+    const text=visible.desc_template
+    if(!origin || Number(origin[1])!==index || typeof text!=='string' || !text.trim() || text.length>4096 ||
+       visible.desc_status!=='present' || visible.levels_on_separate_rows || visible.json_fragment!==undefined)continue
+    const section=origin[2],row=data[section]?.[Number(origin[3])],src=row?.desc_source
+    const passive=section==='extra_info'
+    if(!row || row.desc_template!==text || row.version_line!==line || src?.upstream_commit!==commit ||
+       src.table!==tables[section] || (src.version_line??line)!==line || !Number.isSafeInteger(src.record_id) || src.record_id<1 ||
+       (passive?row.info_type!=='inherent_skill' || row.target_id!==item.id || (row.target_type??'character')!=='character':
+         row.character_id!==item.id || src.record_id!==row.id) ||
+       data[section].filter(r=>r?.desc_source?.record_id===src.record_id).length!==1)continue
+    const lines=text.split(/\r\n?|\n|\\n/u)
+    const next=lines.findIndex((s,k)=>k>0 && !!lines[k-1].trim() && clauseCue(s))
+    const sameLine=lines.findIndex(s=>{
+      const split=s.search(/[。；，]/u)
+      return split>=0 && clauseCue(s,split+1)
+    })
+    if(next<1 && sameLine<0)continue
+    const score=(next>=1?0:2)+(passive?0:1)
+    if(best && score>=best.score)continue
+    const at=next>=1?'第'+next+'、'+(next+1)+'行':'第'+(sameLine+1)+'行'
+    const base='本页 sections['+i+'] 原文'+at
+    const cap=!addition.test(lines[next>=1?next:sameLine])
+    const long=base+(cap?'提到「至多」。对读前提和受益者，核实上限适用于哪一项、按什么单位计算。这里只是资料。':
+      '有并列或追加条款。对读前提、受益者和生效时段，核实哪些条件或层数共用。这里只是资料。')
+    const short='对读 sections['+i+'] '+at+(cap?'的前提和上限。':'的前提和追加条件。')
+    const remaining=Math.min(512,maxBytes-size(result))
+    const prompt=[long,short].find(s=>size({next:s})<=remaining)
+    if(prompt)best={score,prompt,i,text}
+  }
+  if(best)pageReadings.set(sections,best)
+}
+export function contextReading(page) {
+  const entry=pageReadings.get(page?.sections)
+  if(entry && page.sections[entry.i]?.desc_template===entry.text && !page.reply_page)return entry.prompt
+}
+
 /** One zero-based item per answer. Continue with next on the same snapshot. */
 export function summarizeContext(raw,options={}) {
   valid(object(raw) && object(raw.snapshot) && Array.isArray(raw.items) && object(options))
@@ -273,5 +372,9 @@ export function summarizeContext(raw,options={}) {
     const hint=replacementReview(result.sections)
     if(hint && size({...result,hit_review:hint})<=Math.min(maxBytes,24*1024))result.hit_review=hint
   }
+  ruleSources(result,Math.min(maxBytes,24*1024))
+  if(options.mechanics===true)try {
+    prepareReading(raw,result,item,Math.min(maxBytes,24*1024))
+  } catch { /* An unverified row still belongs to the original page. */ }
   return result
 }

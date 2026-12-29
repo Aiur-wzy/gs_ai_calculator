@@ -27,7 +27,7 @@ from .protocol import WorkerError, identifier
 
 _MECHANICS = ("special_reaction_events", "application_events")
 COLLECTIONS = ("rotation_events", "buffs", *_MECHANICS)
-_DIRECT = {
+DIRECT_PROFILES = {
     "direct_lunar_damage": (DIRECT_LUNAR_DAMAGE_PROFILE_SCHEMA, direct_lunar_damage_profile_content_hash,
                             validate_direct_lunar_damage_profile),
     "direct_stellar_damage": (DIRECT_STELLAR_DAMAGE_PROFILE_SCHEMA, direct_stellar_damage_profile_content_hash,
@@ -162,7 +162,7 @@ def _rotation(row, action, specs, index, size, t, evidence, path):
 
 def direct_shape(base, path):
     """Explain the input shape before a misplaced parameter can hide the actual error."""
-    if not isinstance(base, dict) or not isinstance(base.get("kind"), str) or base["kind"] not in _DIRECT:
+    if not isinstance(base, dict) or not isinstance(base.get("kind"), str) or base["kind"] not in DIRECT_PROFILES:
         return
     misplaced = [k for k in ("multiplier", "scaling_stat", "component", "reaction_type", "element") if k in base]
     if misplaced:
@@ -197,7 +197,7 @@ def _direct_profile(base, ability, evidence, snapshot, path):
         "character_id": ability["character"], "ability_id": ability["id"],
         "variant_id": ability["variant"], "effective_level": ability["effective_level"],
         "component_id": profile["parameters"].get("component"), "database_fingerprint": fingerprint(snapshot)}}
-    schema, make_hash, validate = _DIRECT[base["kind"]]
+    schema, make_hash, validate = DIRECT_PROFILES[base["kind"]]
     bound["profile_content_hash"] = make_hash(bound)
     _validate(bound, schema, path)
     issues = validate(bound)
@@ -253,7 +253,7 @@ class EventTemplates:
             for i, (local, template) in enumerate(specs.items()):
                 where = f"{path}/{i}"
                 base = {k: v for k, v in template.items() if k not in ("id", "offsets", "orders")}
-                if key == "special_reaction_events" and isinstance(base.get("kind"), str) and base["kind"] in _DIRECT:
+                if key == "special_reaction_events" and isinstance(base.get("kind"), str) and base["kind"] in DIRECT_PROFILES:
                     _direct_profile(base, ability, self.evidence, self.snapshot, where)
                 offsets = template["offsets"]
                 size = len(offsets)

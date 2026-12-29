@@ -126,6 +126,14 @@ test('existing native file imports only the version observed by this Agent', asy
   await assert.rejects(run(input,a), /not_observed/)
   observe({}, {kind:'present',version}, a)
   await assert.rejects(run(input,b), /not_observed/)
+  for(const attempt of [
+    {...input,preview:true},{...input,request:{preview:true}},
+    {action:'edit',expected_revision:0,plan:{},preview:true}
+  ]){
+    await assert.rejects(run(attempt,a),e=>e.code==='invalid_request' && e.details?.writes===false &&
+      /preview/.test(e.message))
+    assert.equal(calls.length,0)
+  }
   await run(input,a)
   assert.deepEqual(calls[0].slice(0,4), ['alice','candidate.edit',
     {expected_revision:0,plan:new NativePlanFile(Buffer.from(content))},'import'])

@@ -1,10 +1,15 @@
-.genshin-dsh-workbench .gs-window-notice{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:34em;line-height:1.5;padding:4px 8px;border:1px solid currentColor;border-radius:6px}
+.genshin-dsh-workbench .gs-window-notice{display:flex;align-items:center;flex-wrap:wrap;gap:6px;max-width:min(100%,34em);font-size:12px;line-height:1.5;padding:4px 8px;border:1px solid var(--border);border-radius:6px;overflow-wrap:anywhere}
 /* Host design tokens follow DSH's active theme, including manually selected dark mode. */
 .genshin-dsh-workbench{
   --panel:var(--dsw-alias-bg-base,Canvas);--text:var(--dsw-alias-label-primary,CanvasText);
   --muted:var(--dsw-alias-label-secondary,GrayText);--border:var(--dsw-alias-border-l3,color-mix(in srgb,CanvasText 18%,transparent));
   --accent:var(--dsw-alias-brand-primary,#4875bd);--bg:var(--dsw-alias-bg-layer-1,Canvas);
-  --color-control-selected:color-mix(in srgb,var(--accent) 12%,var(--panel));
+  --gs-action:#175ba6;--gs-focus:#478cff;
+  --gs-link:color-mix(in srgb,var(--text) 42%,#3887e4);
+  --gs-secondary:color-mix(in srgb,var(--text) 78%,var(--panel));
+  --gs-tint:color-mix(in srgb,#468ee7 9%,var(--panel));
+  --gs-line:color-mix(in srgb,#468ee7 33%,var(--border));
+  --color-control-selected:var(--gs-tint);
   --color-surface-elevated:var(--dsw-alias-bg-layer-2,var(--bg));--color-axis-lane-even:var(--panel);
   --color-text-primary:var(--text);--color-border-subtle:var(--border);--color-border-strong:var(--border);
   --color-focus-ring:var(--accent);--color-axis-damage:#b85d23;--color-axis-exhausted:var(--muted);
@@ -19,17 +24,39 @@
   h3{font-size:clamp(16px,1.65vw,21px);font-weight:650;line-height:1.4}
   button,select{font:inherit;color:inherit}
   button,select,summary{cursor:pointer}
-  button,select{border:1px solid var(--border);background:var(--panel);border-radius:6px;padding:5px 10px;font-size:13px;line-height:1.45}
-  button:hover:not(:disabled),summary:hover{color:var(--accent)}
-  button:focus-visible,summary:focus-visible,select:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  button,select{border:1px solid var(--border);background:var(--panel);border-radius:7px;padding:5px 10px;font-size:13px;line-height:1.5;max-width:100%;overflow-wrap:anywhere}
+  button:hover:not(:disabled),summary:hover{color:var(--gs-link)}
+  button:focus-visible,summary:focus-visible,select:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--gs-focus);outline-offset:1px}
   button:disabled{opacity:.5;cursor:default}
   button[aria-pressed=true]{background:var(--color-control-selected);border-color:var(--accent);color:var(--text);font-weight:650}
   nav,.gs-workbench-header,.gs-plan-heading,.gs-summary,.gs-context,.gs-document-actions,.gs-axis-bar,.gs-zoom,.timeline-filters,.gs-axis-footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .gs-workbench-header{justify-content:space-between;padding-bottom:14px;border-bottom:1px solid var(--border)}
-  .gs-workbench-header nav button:not(.gs-open){border-color:transparent;background:transparent}
-  .gs-workbench-header .gs-open{border-color:transparent;background:var(--text);color:var(--panel);padding-inline:15px}
-  .gs-workbench-header .gs-open:hover{color:var(--panel);opacity:.87}
-  .gs-file-state:not(:empty){margin:12px 0;padding:8px 12px;background:var(--panel);border:1px solid var(--border);border-radius:6px}
+  .gs-workbench-header{gap:6px 14px;padding:0 0 9px;border-bottom:1px solid var(--border)}
+  .gs-workbench-header h2{display:flex;align-items:center;gap:7px;white-space:nowrap}
+  .gs-workbench-header svg{color:var(--gs-link)}
+  .gs-workbench-header nav{margin-inline-start:auto;gap:6px 12px;min-width:0;max-width:100%}
+  .gs-workbench-header nav>div{display:flex;flex-wrap:wrap;gap:3px}
+  .gs-workbench-header .gs-pages{padding:3px;background:var(--color-surface-elevated);border-radius:9px;border:1px solid var(--border)}
+  .gs-workbench-header nav button{border-color:transparent;background:transparent;padding:4px 9px;white-space:normal;line-height:1.5}
+  .gs-workbench-header nav button:hover:not(:disabled){background:var(--gs-tint)}
+  .gs-workbench-header .gs-review-shortcut{color:var(--gs-link);background:var(--gs-tint);border-color:var(--gs-line);font-weight:600}
+  .gs-file-state:not(:empty),section[aria-label=插件版本提示]{margin:0 0 8px;padding:8px 12px;background:var(--panel);border:1px solid var(--border);border-radius:7px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+  section[aria-label=插件版本提示]{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .gs-file-state[role=alert],section[aria-label=插件版本提示],.gs-calculation [role=alert],.gs-editor>[role=alert] {border-inline-start:3px solid #c87a24;padding-inline-start:10px}
+  .gs-reader,.gs-reader-tools,.gs-document-actions,.gs-calculation{min-width:0;max-width:100%}
+  .gs-reader-tools,.gs-reader-buttons,.gs-calculation,.gs-reader-status{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .gs-reader-status{font-size:13px;color:var(--gs-secondary);margin:6px 0 10px}
+  .gs-reader-empty{padding:clamp(12px,2.2cqi,24px);background:var(--panel);border:1px dashed var(--border);border-radius:12px;gap:12px 20px}
+  .gs-reader-empty>div:first-child{flex:1 1 320px}
+  .gs-reader-empty h3{font-size:16px}
+  .gs-reader-empty p{font-size:13px;color:var(--gs-secondary);margin:5px 0;line-height:1.6}
+  .gs-reader-empty .gs-open{padding-inline:16px;border-color:var(--gs-line);color:var(--gs-link);font-weight:600;background:var(--gs-tint)}
+  .gs-calculation{justify-content:flex-end;line-height:1.6;font-size:13px;overflow-wrap:anywhere}
+  .gs-calculation>p:not(:empty),.gs-calculation>details{flex-basis:100%}
+  .gs-calculation>p:empty{display:none}
+  .gs-calculation [role=status]{font-size:12px;color:var(--gs-secondary)}
+  .gs-calculation details{max-width:min(100%,48em)}
+  .gs-calculation details code{font-size:12px;user-select:text}
+  .gs-calculation [role=alert],.gs-editor>[role=alert]{background:color-mix(in srgb,#ca861f 8%,var(--panel));padding-block:7px;overflow-wrap:anywhere}
   .gs-plan-heading{align-items:center;justify-content:space-between;padding:18px 0;gap:12px}
   .gs-plan-heading>div{min-width:0}.gs-plan-heading h3{overflow-wrap:anywhere}
   .gs-context,.gs-sample-note,.gs-axis-footer,.gs-summary,.gs-records summary{font-size:12px;color:var(--muted)}
@@ -71,6 +98,9 @@
     .genshin-axis-detail{width:100%;border-left:0;border-top:1px solid var(--border);height:clamp(180px,32vh,280px)}
     .timeline-filters>label{margin-left:0}.gs-document-actions{justify-content:flex-start}
     .gs-plan-heading{padding:10px 0}.gs-workbench-header{padding-bottom:7px}
+    .gs-workbench-header nav{margin-inline:0;justify-content:space-between;width:100%}
+    .gs-workbench-header nav button{padding:4px 6px}
+    .gs-calculation{justify-content:flex-start}
   }
 }
 @scope (.genshin-dsh-workbench) {
@@ -81,7 +111,7 @@
   .gs-team-grid dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;margin:8px 0}
   .gs-team-grid dd{margin:0;text-align:right}
 }
-.genshin-dsh-workbench.gs-shell {padding:8px 12px;position:relative}
+.genshin-dsh-workbench.gs-shell {padding:10px clamp(9px,1.2vw,18px);position:relative}
 /* The desktop caption sits over the web viewport. A fixed panel leaves
    the normal frame padding, so reserve the Host's live inset here too. */
 .genshin-dsh-workbench.gs-shell.gs-wide {
@@ -92,15 +122,57 @@ html[data-windows-titlebar] .genshin-dsh-workbench.gs-shell.gs-wide {
   top:var(--dsh-windows-titlebar-height,var(--dsh-frame-top-clearance,40px))
 }
 .gs-shell [hidden] {display:none!important}
-.gs-shell .gs-workbench-header {margin:0 0 6px;align-items:center;flex-wrap:wrap}
-.gs-shell .gs-workbench-header h2 {font-size:16px}
-.gs-shell .gs-workbench-header button[aria-pressed=true] {border-color:var(--accent);background:var(--color-control-selected);color:var(--text)}
+.gs-shell .gs-workbench-header {margin:0 0 10px;align-items:center;flex-wrap:wrap}
+.gs-shell .gs-workbench-header h2 {font-size:17px;font-weight:650}
+.gs-shell .gs-intro,.gs-shell .gs-receipt {
+  flex:none;margin:0 0 10px;border:1px solid var(--border);border-radius:10px;
+  padding:12px 16px;font-size:13px;line-height:1.55;overflow-wrap:anywhere;background:var(--panel)
+}
+.gs-shell .gs-intro {max-height:min(380px,48vh);overflow:auto;padding:clamp(12px,1.6cqi,22px);border-color:var(--gs-line);background:linear-gradient(115deg,var(--gs-tint),var(--panel) 65%)}
+.gs-shell .gs-intro .gs-guide-title,.gs-shell .gs-intro-action,.gs-shell .gs-receipt {
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px
+}
+.gs-shell .gs-guide-title {justify-content:space-between;font-size:17px}
+.gs-shell .gs-guide-title button{background:transparent;color:var(--gs-secondary);font-size:12px}
+.gs-shell .gs-intro-action {padding-block:6px;color:var(--text)}
+.gs-shell .gs-intro ol {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;
+  padding:0;margin:14px 0 0;counter-reset:guide;list-style:none
+}
+.gs-shell .gs-intro li {display:flex;flex-direction:column;align-items:flex-start;gap:5px;counter-increment:guide}
+.gs-shell .gs-intro li strong {font-size:15px}
+.gs-shell .gs-intro li+li {padding-inline-start:18px;border-inline-start:1px solid var(--border)}
+.gs-shell .gs-intro li strong::before {
+  content:counter(guide);display:inline-grid;place-items:center;border-radius:50%;width:22px;height:22px;
+  margin-right:7px;background:var(--gs-tint);color:var(--gs-link);font-size:12px;border:1px solid var(--gs-line)
+}
+.gs-shell .gs-intro li p {flex:1;color:var(--gs-secondary);margin:2px 0 6px;line-height:1.7}
+.gs-shell .gs-intro li:first-child strong::before {background:var(--gs-action);color:white}
+.gs-shell :is(.gs-begin,.gs-calculate,.gs-review-primary){background:var(--gs-action);color:white;border-color:var(--gs-action);font-weight:600}
+.gs-shell :is(.gs-begin,.gs-calculate,.gs-review-primary):hover:not(:disabled){background:#104981;color:white;border-color:#104981}
+.gs-shell .gs-receipt {padding:8px 12px}
+.gs-shell .gs-receipt-saved {background:color-mix(in srgb,#1e9974 8%,var(--panel));border-inline-start:4px solid #1b886a}
+.gs-shell .gs-receipt>div {flex:1 1 260px;min-width:0}
+.gs-shell .gs-receipt strong {margin-right:10px}
+.gs-shell .gs-saved-location {display:block;margin-top:3px;line-height:1.5;color:var(--gs-secondary)}
+.gs-shell .gs-receipt-error {border-inline-start:4px solid #bf6925}
+.gs-shell .gs-receipt-origin {background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0}
+@container (max-width:760px) {
+  .gs-shell .gs-intro ol {grid-template-columns:1fr;gap:12px}
+  .gs-shell .gs-intro li {gap:2px}
+  .gs-shell .gs-intro li+li {border-top:1px solid var(--border);padding-top:10px;padding-inline-start:0;border-inline-start:none}
+}
+.gs-shell .gs-workbench-header button[aria-pressed=true] {border-color:var(--gs-line);background:var(--gs-tint);color:var(--gs-link)}
+.gs-shell .gs-pages button[aria-pressed=true]{background:var(--panel);border-color:var(--border);box-shadow:0 1px 3px #0001;color:var(--text)}
 .gs-shell .gs-editor-host,.gs-shell .gs-space,.gs-shell .gs-editor {display:flex;flex-direction:column;min-height:0;flex:1}
 .gs-shell:has(.gs-editor-host:not([hidden])) {display:flex;flex-direction:column}
 .gs-shell .gs-editor iframe {border:1px solid var(--border);border-radius:8px;width:100%;box-sizing:border-box;flex:1;min-height:310px}
 .gs-shell .gs-editor-bar,.gs-shell .gs-space-picker,.gs-shell .gs-history {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 5px}
 .gs-shell .gs-history {max-height:175px;overflow:auto}
 .gs-shell .gs-editor-bar small {color:var(--muted)}
+.gs-shell .gs-save-options {padding:8px;background:var(--color-control-selected);border-radius:7px;line-height:1.5}
+.gs-shell .gs-space-picker label {display:flex;align-items:center;gap:6px;font-size:13px;min-width:0}
+.gs-shell .gs-space-picker label select {min-width:0;max-width:min(28rem,48cqi)}
 .gs-shell .gs-services:not([hidden]) {display:block;max-width:960px;margin:12px auto}
 
 .genshin-dsh-workbench.gs-shell {display:flex;flex-direction:column}
@@ -121,6 +193,7 @@ html[data-windows-titlebar] .genshin-dsh-workbench.gs-shell.gs-wide {
 .gs-dock {align-self:flex-start}
 .gs-shell .gs-history textarea {width:100%;min-height:64px;resize:vertical}
 @container (max-width:760px){
+  .gs-split {--gs-single-pane:1}
   .gs-split:has(.gs-conversation:not([hidden])) .gs-primary,.gs-grip {display:none}
   .gs-conversation {width:100%!important;max-width:none}
 }
@@ -131,3 +204,53 @@ html[data-windows-titlebar] .genshin-dsh-workbench.gs-shell.gs-wide {
 .gs-points .gs-point>span {flex:1 1 220px;overflow-wrap:anywhere}
 .gs-points select,.gs-points input {max-width:100%}
 .gs-point-preview td {white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* A narrow split pane is independent of the outer DSH window. */
+.gs-shell .gs-primary {container-type:inline-size;scroll-padding:8px}
+.gs-shell :is(.gs-editor-host,.gs-editor,.gs-space,.gs-space-picker,.gs-editor-bar) {min-width:0;max-width:100%;overflow-wrap:anywhere}
+.gs-shell .gs-space-picker {font-size:13px;line-height:1.45}
+.gs-shell .gs-editor-bar small {font-size:12px;line-height:1.5;color:var(--gs-secondary)}
+.gs-shell .gs-editor-bar.gs-saved {font-size:13px;line-height:1.55;padding:6px 9px;border-inline-start:3px solid #20846c;background:color-mix(in srgb,#20846c 6%,var(--panel))}
+.gs-shell .gs-editor-bar.gs-saved strong {flex:1 1 12rem;min-width:0}
+.gs-shell .gs-editor progress {accent-color:var(--gs-action);max-width:100%}
+.gs-shell .gs-editor>.gs-history {line-height:1.6;font-size:13px;padding:8px 10px;border-radius:8px;background:var(--gs-tint)}
+.gs-shell .gs-editor>.gs-history>p {flex-basis:100%}
+.gs-shell .gs-editor>.gs-history textarea {font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--gs-line);padding:6px 9px;border-radius:5px}
+.gs-shell .gs-chat-head {border-bottom:1px solid var(--border);padding:6px 10px;font-size:14px}
+.gs-shell .gs-chat-head button {padding:3px 8px;font-size:12px}
+.gs-shell .gs-grip {width:11px;flex:none;background:linear-gradient(90deg,transparent 5px,var(--border) 5px 6px,transparent 6px)}
+.gs-shell .gs-grip:hover,.gs-shell .gs-grip:focus-visible {background:var(--gs-tint)}
+.gs-shell .gs-assistant-control {background:var(--gs-tint);line-height:1.5;overflow:auto;max-height:min(46%,360px)}
+.gs-assistant-control .gs-assistant-mode label {display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;white-space:nowrap}
+.gs-assistant-mode select {min-width:0;max-width:100%;flex:1}
+.gs-assistant-progress {margin-block:4px;overflow-wrap:anywhere}
+.gs-assistant-progress summary {color:var(--gs-link,currentColor);font-weight:550}
+.gs-assistant-progress>div {margin-block:5px}
+.gs-assistant-resume {display:grid;gap:5px;grid-template-columns:minmax(0,1fr);font-size:13px;line-height:1.55;overflow-wrap:anywhere;padding:8px 0}
+.gs-assistant-resume>[role=status] {font-size:12px;color:var(--gs-secondary,currentColor)}
+.gs-assistant-resume .gs-review-buttons {display:flex;flex-wrap:wrap;gap:6px;margin-block:0}
+.gs-shell .gs-assistant-resume .gs-review-buttons button {max-width:100%;white-space:normal}
+.gs-shell :is(.gs-reader-status,.gs-file-state,.gs-calculation [role=status])[data-loading=true]:not(:empty)::before {
+  content:'';display:inline-block;width:12px;height:12px;margin-inline-end:6px;border-radius:50%;
+  border:2px solid var(--gs-line);border-top-color:var(--gs-link);animation:gs-loading .9s linear infinite;vertical-align:-1px
+}
+@keyframes gs-loading {to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce) {
+  .gs-shell [data-loading=true]::before {animation:none!important}
+}
+@container (max-width:520px) {
+  .gs-shell .gs-workbench-header {gap:5px 8px;padding-bottom:6px}
+  .gs-shell .gs-workbench-header nav {gap:4px}
+  .gs-shell .gs-workbench-header .gs-pages {flex:1 1 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .gs-shell .gs-workbench-header :is(.gs-utilities,.gs-pages) button {font-size:12px;padding:4px 2px}
+  .gs-shell .gs-workbench-header .gs-utilities {gap:14px}
+  .gs-shell .gs-guide-title {font-size:15px}
+  .gs-shell .gs-primary .gs-editor-bar button,.gs-shell .gs-space-picker button {padding-inline:7px}
+  .gs-shell .gs-history,.gs-shell .gs-editor-bar,.gs-shell .gs-space-picker {flex-shrink:0}
+  .gs-shell .gs-assistant-mode select {font-size:12px}
+  .gs-shell .gs-grip {display:none}
+}
+@container(max-width:330px) {
+  .gs-shell .gs-workbench-header .gs-pages {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .gs-shell .gs-workbench-header .gs-utilities {gap:4px}
+}

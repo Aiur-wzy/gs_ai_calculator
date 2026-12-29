@@ -11,8 +11,8 @@ from genshin_db.release_profile import (
     DatabaseReleaseError, load_database_release_manifest, manifest_fingerprint,
 )
 
-PREVIEW_MANIFEST = "57546f4b961ba05f02058b4f6dbef67cae0d17e1f22b551608d485d714b06e4a"
-PREVIEW_PAIR = "dev-1.0.7-db-7.3.50-r1"
+PREVIEW_MANIFEST = "163cd3ea196ab0170c38c625a857f183c2037d449a9350fc5f31a63c89821a2f"
+PREVIEW_PAIR = "dev-1.0.8-db-7.3.52-r1"
 
 
 def matches_preview(manifest):

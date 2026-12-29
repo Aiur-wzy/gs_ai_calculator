@@ -4,6 +4,8 @@
 
 ## 任务与专卡
 
+- [从题面选打法，比较合法的时序和配装](workflow/objective.md)
+- [允许参考时，按疑问选一份异队示范，了解成品深度和复核方法](workflow/examples/index.md)
 - [保留原题、解释资料与实际执行对照](workflow/task-evidence.md)
 - [按需披露、资料缓存与上下文恢复](workflow/context-use.md)
 - [来源采用、事件盘点与实际执行核对](workflow/coverage-and-review.md)

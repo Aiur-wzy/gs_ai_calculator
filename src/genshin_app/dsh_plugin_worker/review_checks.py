@@ -52,9 +52,10 @@ def summarize(levels, execution):
                          a["rows"] - a["start_samples"] for a in samples.get("actors", [])))
 
 
-def current_checks(jobs, plan, execution):
+def current_checks(jobs, plan, execution, *, focus=None):
     try:
-        result = summarize(talent_review(plan, jobs), execution)
+        levels = talent_review(plan, jobs)
+        result = summarize(levels, execution)
         conflicts = declared_roll_conflicts(plan)
         if conflicts:
             result["counts"]["declared_roll_conflicts"] = len(conflicts)
@@ -64,6 +65,16 @@ def current_checks(jobs, plan, execution):
         equipment = equipment_source_review(plan)
         if equipment:
             result["counts"]["equipment_source_conflicts"] = equipment["conflicting_groups"]
+        # Keep review cards free of plan identifiers. Only the originating
+        # document's progress tool may include actionable details.
+        if focus is not None:
+            slots = [{k: row[k] for k in ("actor", "slot", "table_level", "undeclared", "different",
+                                          "ability_ids", "ability_ids_truncated") if k in row}
+                     for row in (levels or {}).get("items", []) if row.get("undeclared") or row.get("different")]
+            if slots:
+                focus["level_slots"] = slots
+            if conflicts:
+                focus["roll_limits"] = [{"character": c["character"], "first": c["issues"][0]} for c in conflicts]
         return result
     except ExecutionCancelled:
         raise

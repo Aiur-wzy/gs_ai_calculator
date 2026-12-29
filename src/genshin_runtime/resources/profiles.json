@@ -259,6 +259,14 @@
       ],
       "fields": {},
       "types": {}
+    },
+    {
+      "id": "upstream-c8358b07-readable-schema-v1",
+      "commits": [
+        "c8358b0778556b0b2fa4797281b9f9142d673ea1"
+      ],
+      "fields": {},
+      "types": {}
     }
   ]
 }

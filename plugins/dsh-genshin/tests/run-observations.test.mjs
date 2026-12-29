@@ -12,6 +12,20 @@ const entry={primary:{run:'last',document:null},planning:()=>false}
 const reply={view:'summary',offset:0,run_observations:notes,artifact_sha256:'hash'}
 const check=(e={},a={},r={})=>toolAdvice({...entry,...e},'gs_review_result',{run_id:'last',...a},{...reply,...r})
 
+test('low or zero formula counts stay available without implying a defect or requesting an edit',()=>{
+  const active={...entry,current:{text:'核查增益覆盖'},primary:{...entry.primary,revision:4}}
+  for(const matched_rows of [0,1,4]){
+    const coverage={selected_hit_rows:4,matched_union_rows:matched_rows,unmatched_groups:matched_rows?0:1,
+      items:[{matched_rows,scope:'team',windows:2,benefit_type_id:'benefit.stat_pct.atk'}]}
+    const progress={revision:4,execution:{buff_coverage:coverage}}
+    assert.equal(toolAdvice(active,'gs_candidate',{action:'progress'},progress),undefined)
+    assert.equal(toolAdvice(active,'gs_candidate',{action:'diagnostics',request:{view:'buff_coverage'}},coverage),undefined)
+    const page=replyPages().offer('session',null,'gs_candidate',coverage)
+    assert.equal(page.items[0].matched_rows,matched_rows)
+    assert.equal(page.selected_hit_rows,4)
+  }
+})
+
 test('the board and energy check return targeted advice only for the working revision',()=>{
   const active={row:{task:{}},current:{},planning:()=>false,methods:['candidate.arrange','candidate.fill'],
     primary:{document:null,revision:4,phase:'rotation'}}

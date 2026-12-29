@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import re
 
 from .equipment.files import fingerprint, input_view
 from .equipment.schema import PlanError
@@ -232,39 +233,72 @@ def _special(plan, payload):
             "mechanics_model.special_reaction_events")
 
 
+_READ_BINDINGS = ("先读取本稿 /effect_bindings，核实本次目标的 binding_id。"
+                  "将选定编号填入 payload.binding_ids，不能留空或重复。")
+
+
+def refresh_targets(payload):
+    """Validate only the requested targets, without reading a plan or composing one."""
+    if not isinstance(payload, dict) or set(payload) - {"binding_ids", "materialization"}:
+        _error("binding_refresh 只接受 binding_ids 和 materialization。", path="payload")
+    materialization = payload.get("materialization", False)
+    if type(materialization) is not bool:
+        _error("materialization 需为布尔值，只有 true 才请求重绑材料化输入。", path="payload.materialization")
+    ids = payload.get("binding_ids", [])
+    if (not isinstance(ids, list) or not (ids or materialization) or
+            any(not isinstance(i, str) or not i.strip() for i in ids) or len(set(ids)) != len(ids)):
+        _error("请指定非空、不重复的 payload.binding_ids。只重绑材料化输入时用 materialization:true。",
+               path="payload.binding_ids", recovery=_READ_BINDINGS)
+    return ids, materialization
+
+
 def _refresh(plan, payload, report):
-    original_basis = fingerprint(input_view(plan))
-    if payload.get("materialization") is True:
+    ids, materialization = refresh_targets(payload)
+    if materialization:
         from .equipment.agent_execution_materialization import (
             new_agent_execution_materialization,
         )
         extensions = plan.get("extensions", {})
         old = extensions.get("agent_execution_materialization")
         topology = extensions.get("event_topology")
-        if not isinstance(old, dict) or not isinstance(topology, dict):
-            _error("没有可重新绑定的材料化输入或当前事件拓扑。", "agent_materialization_topology_required")
+        if (not isinstance(old, dict) or not isinstance(topology, dict) or not old.get("materialization_id")
+                or not all(isinstance(old.get(k), list) for k in ("sources", "entries"))):
+            _error("没有可重新绑定的材料化输入或当前事件拓扑。", "agent_materialization_topology_required",
+                   path="extensions", recovery="核对本稿 extensions 的 agent_execution_materialization 和 event_topology。")
+    if ids:
+        _refresh_effects(plan, ids, report)
+    if materialization:
+        # Bind the resulting coverage state, including any withdrawn review.
         updated = new_agent_execution_materialization(plan, topology, old["materialization_id"])
         updated.update(sources=copy.deepcopy(old["sources"]), entries=copy.deepcopy(old["entries"]))
         extensions["agent_execution_materialization"] = updated
-        if not payload.get("binding_ids"):
-            return
+
+
+def _refresh_effects(plan, ids, report):
     if not isinstance(report, dict) or not isinstance(report.get("plan"), dict):
-        _error("请先组合当前候选，绑定辅助需要真实当前报告。", "authoring_current_composition_required")
-    if fingerprint(input_view(report["plan"])) != original_basis:
-        _error("组合报告对应的输入已变化，请先重新组合；未回填旧指纹。", "authoring_composition_stale")
-    ids = payload.get("binding_ids")
-    if not isinstance(ids, list) or not ids or any(not isinstance(item, str) for item in ids) or len(set(ids)) != len(ids):
-        _error("请明确本次要恢复的binding_ids，不批量确认未指定来源。")
+        _error("指定的装备效果需要本稿的组合报告。", "authoring_current_composition_required",
+               path="payload.binding_ids", recovery="核对原输入并提供同稿的组合报告。")
+    if fingerprint(input_view(report["plan"])) != fingerprint(input_view(plan)):
+        _error("组合报告对应的输入已变化，未回填旧指纹。", "authoring_composition_stale",
+               path="payload.binding_ids", recovery="先核对当前稿与报告的输入指纹，再用同稿报告预览。")
+    changes = []
     for identity in ids:
-        bindings = [row for row in plan["effect_bindings"] if row.get("binding_id") == identity]
-        requirements = [row for row in report.get("effect_requirements", []) if row.get("binding_id") == identity]
+        bindings = [row for row in plan.get("effect_bindings", []) if isinstance(row, dict)
+                    and row.get("binding_id") == identity]
+        requirements = [row for row in report.get("effect_requirements", []) if isinstance(row, dict)
+                        and row.get("binding_id") == identity]
         if len(bindings) != 1 or len(requirements) != 1:
-            _error("当前绑定与报告条目不能唯一匹配。", path="binding_ids", id=identity)
-        current = requirements[0]["source_fingerprint"]
-        if bindings[0]["coverage"].get("source_fingerprint") != current:
-            bindings[0]["coverage"].update(state="unreviewed", reviewed_by=None)
-        bindings[0]["source_fingerprint"] = current
-        bindings[0]["coverage"]["source_fingerprint"] = current
+            _error("当前绑定与报告条目不能唯一匹配。", path="payload.binding_ids", id=identity, recovery=_READ_BINDINGS)
+        current = requirements[0].get("source_fingerprint")
+        if not isinstance(bindings[0].get("coverage"), dict) or not isinstance(current, str) or not re.fullmatch(
+                r"[0-9a-f]{64}", current):
+            _error("缺少现有覆盖记录或有效来源指纹。", path="payload.binding_ids", id=identity, recovery=_READ_BINDINGS)
+        changes.append((bindings[0], current))
+    for binding, current in changes:
+        coverage = binding["coverage"]
+        if binding.get("source_fingerprint") != current or coverage.get("source_fingerprint") != current:
+            coverage.update(state="unreviewed", reviewed_by=None)
+        binding["source_fingerprint"] = coverage["source_fingerprint"] = current
 
 
 def build_fragment(original, request, *, composition_report=None):

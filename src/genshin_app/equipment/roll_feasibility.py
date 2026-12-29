@@ -96,6 +96,21 @@ def aggregate_roll_feasibility(artifacts, rolls):
         result["issues"].append({"code": "shared_slot_capacity_exceeded", "requested": total,
             "maximum_allocatable_upper_bound": delivered,
             "message": "多个属性争用相同可用部位，无法在聚合升级容量内同时放入。"})
+    # Slot capacity alone can spend the same scarce initial line on several
+    # pieces. A stat can occupy at most one initial line on each eligible
+    # piece, and never more initial lines than its total requested rolls.
+    # Fractional budgets represent estimates, not an item request.
+    if not result["issues"] and demand and all(float(v).is_integer() for v in demand.values()):
+        initial = {p: min(int(demand[p]), sum(m != p for m in mains)) for p in props}
+        lines = min(sum(initial.values()), 4 * len(mains))
+        enhancements = upgrades * len(mains)
+        if total > lines + enhancements:
+            result["issues"].append({
+                "code": "initial_line_capacity_exceeded", "requested": total,
+                "initial_by_stat": initial, "initial_upper_bound": lines,
+                "upgrade_upper_bound": enhancements, "maximum": lines + enhancements,
+                "message": f"按本次分布，五件最多有 {lines} 条有效初始词条和 {enhancements} 次强化。"
+                           "可重新分配词条，指定理论面板可保留。"})
     result["status"] = "infeasible" if result["issues"] else "bounds_passed"
     result["reason"] = ("仅提示；不修改面板，不阻止直接给定成品面板。" if result["issues"] else
                         "未违反已检查的必要上界；不代表已生成或证明五件真实圣遗物。")

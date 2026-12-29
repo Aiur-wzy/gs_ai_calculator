@@ -14,11 +14,15 @@ from genshin_engine.execution_control import ExecutionCancelled
 
 from . import task_records
 from .buff_coverage import coverage_summary
+from .cast_comparison import component_example
+from .damage_review import damage_examples
+from .decisive_income import decisive_income
 from .energy_hits import timing_summary
 from .energy_sources import burst_credit_timing, energy_sources
 from .factor_review import executed_factors
 from .hit_review import missed_hits
 from .jobs import digest
+from .mechanic_review import db_element, formation
 from .panel_review import panel_review
 from .protocol import WorkerError
 from .prototype_fields import declaration_summary
@@ -79,7 +83,7 @@ def _characters(plan, database, board):
     # A manually entered display label is not a reliable database identity.
     if rows:
         with equipment_read_session(database):
-            for row in rows:
+            for index, row in enumerate(rows):
                 for kind, identity, field, lookup in (
                         ("character", row["db_character_id"], "name", queries.get_character_detail),
                         ("weapon", row["weapon_id"], "weapon_name", queries.get_weapon_detail)):
@@ -87,6 +91,17 @@ def _characters(plan, database, board):
                         try:
                             item = lookup(database, identity, version_line=row["version_line"], sections=[kind])
                             row[field] = _text(item[kind].get("name"))
+                            if kind == "character":
+                                member = _object(team[index]) if board else _object(gear.get(row["id"]))
+                                ref = _object(member.get("character_ref"))
+                                if board and (ref.get("kind") != "database" or ref.get("entity_type") != "character"
+                                              or ref.get("database_id") != identity):
+                                    continue
+                                if not board and ref.get("version_line") != _object(member.get("data_version")).get("version_line"):
+                                    continue
+                                elem = db_element(item[kind], ref, board_element=member.get("element") if board else None)
+                                if elem:
+                                    row["element"] = elem
                         except (queries.NotFoundError, OSError, ValueError, sqlite3.Error):
                             row[field] = None
     return rows, len(team) > len(rows) or any(row["id"] is None for row in rows)
@@ -111,12 +126,14 @@ def input_summary(plan, database):
         return None
     board = plan.get("kind") == "genshin-whiteboard"
     characters, truncated = _characters(plan, database, board)
+    team = formation(characters, plan) if not truncated else None
     model = plan if board else _object(plan.get("rotation_model"))
     abilities = model.get("abilities")
     by_id = {item["id"]: item for item in (abilities if isinstance(abilities, list) else [])
              if isinstance(item, dict) and _text(item.get("id"))}
     duration = plan.get("duration") if board else _object(plan.get("manual_template")).get("loop_duration")
     return {"kind": _text(plan.get("kind")), "duration": _number(duration), "characters": characters,
+            **({"resonance": team} if team else {}),
             **({} if board else {"declarations": declaration_summary(plan)}),
             "characters_truncated": truncated, **_actions(model.get("actions"), abilities=None if board else by_id)}
 
@@ -148,22 +165,59 @@ def _burst_samples(bursts):
             "scope": "只汇总当前输入内的爆发记录。start_samples 仅含可核对的起手余额，未覆盖项请查原始事件。"}
 
 
-def execution_summary(calculated):
+def _optional(check, *args):
+    # Additional review data must not change the availability of existing checks.
+    try:
+        return check(*args)
+    except ExecutionCancelled:
+        raise
+    except (ValueError, TypeError, AttributeError, IndexError, KeyError, ArithmeticError):
+        return None
+
+
+def _followup(check, *args):
+    try:
+        return check(*args)
+    except ExecutionCancelled:
+        raise
+    except Exception:  # noqa: BLE001 - never retry a progress read for an optional sample.
+        return None
+
+
+def execution_summary(calculated, *, observation=None):
     from genshin_app.calculation_assistance import energy_summary
 
     result = calculated["result"]
     rotation = _object(result.get("rotation_check"))
     log = rotation.get("event_log")
     # A checked repeat window is not another user-supplied rotation.
-    actions = [row for row in log if row.get("type") == "action" and row.get("status") == "passed"
-               and row.get("source_cycle", row.get("cycle")) == 0] if log else None
+    actions = trace = None
+    if observation is not None and log:
+        from .action_observation import Handover
+        trace = _followup(Handover, calculated)
+        if trace and trace.eligible:
+            actions = _followup(trace.starts, log)
+        if actions is None or not trace.pair or not trace.eligible:
+            trace = None
+    if actions is None and log:
+        actions = [row for row in log if row.get("type") == "action" and row.get("status") == "passed"
+                   and row.get("source_cycle", row.get("cycle")) == 0]
     energy = energy_summary(result, calculated["plan"])
     bursts = [row for row in energy["bursts"] if row.get("source_cycle") == 0]
     checks = energy["energy_check"]
     counts = Counter()
     by_system = Counter()
     complete = True
-    for hit in result["hits"]:
+    for i, hit in enumerate(result["hits"]):
+        if trace:
+            try:
+                trace.hit(i, hit)
+                if not trace.eligible:
+                    trace = None
+            except ExecutionCancelled:
+                raise
+            except Exception:  # noqa: BLE001 - a partial join cannot affect the progress read.
+                trace = None
         counts[hit["character"], hit["skill"], tuple(hit.get("damage_type_ids", []))] += hit.get("count", 1)
         system = _text(hit.get("damage_system"))
         amount = _number(hit.get("expected"))
@@ -172,17 +226,26 @@ def execution_summary(calculated):
         else:
             # The recorded amount already includes count and result_weight.
             by_system[system] += amount
+    if trace and (candidate := _followup(trace.candidate)):
+        observation.update(candidate)
     groups = [{"character": _text(cid), "skill": _text(skill), "damage_type_ids": [_text(t) for t in kinds[:8]],
                "count": count} for (cid, skill, kinds), count in list(counts.items())[:24]]
     window = _object(result.get("damage_report_window"))
     total = result.get("calculation_totals", result["summary"])
+    comparison = {}
+    coverage = coverage_summary(calculated, comparison=comparison)
+    components = _optional(component_example, calculated)
     return {
         "total_damage": total.get("total_damage"),
         "by_character": total.get("by_character", {}),
         "by_system": dict(by_system) if complete else None,
+        "damage_examples": _optional(damage_examples, result["hits"], total.get("total_damage"),
+                                     result.get("damage_explanations")),
         "hit_outcomes": missed_hits(log),
         "multipliers": executed_factors(result["hits"]),
-        "buff_coverage": coverage_summary(calculated),
+        "buff_coverage": coverage,
+        **({"component_example": components} if components else {}),
+        **({"cast_comparison": comparison} if comparison else {}),
         "validation_scope": result.get("validation_scope"),
         "observations": _object(_object(_object(calculated.get("report")).get(
             "default_assistance")).get("observations")).get("summary"),
@@ -195,6 +258,7 @@ def execution_summary(calculated):
                    "sources": energy_sources(calculated["plan"], log) if isinstance(log, list) else None,
                    "hit_timing": timing_summary(calculated["plan"], result),
                    "credit_timing": burst_credit_timing(bursts, log),
+                   "decisive_income": _optional(decisive_income, calculated["plan"], log),
                    "declared_income_event_count": energy["declared_income_event_count"],
                    "energy_check": {key: checks.get(key) for key in (
                        "status", "opening_status", "cycle_status", "checked_cycles", "completed_cycles", "failed_cycle")},
@@ -306,9 +370,10 @@ def _host_sources(turns, total, notes):
     }
 
 
-def progress(jobs, owner, *, user_turns=None, user_turn_count=None):
+def progress(jobs, owner, *, user_turns=None, user_turn_count=None, pilot_topics=(), recheck=None, source_effects=False):
     for _ in range(2):
-        snapshot = _progress(jobs, owner, user_turns, user_turn_count)
+        snapshot = _progress(jobs, owner, user_turns, user_turn_count, pilot_topics,
+                             recheck=recheck, source_effects=source_effects)
         # A simultaneous edit, retry or completion can race an expensive
         # saved-package check. Never publish the old run as the new head.
         with jobs.connection() as db:
@@ -318,7 +383,7 @@ def progress(jobs, owner, *, user_turns=None, user_turn_count=None):
     raise WorkerError("progress_changed", "读取期间方案或运行已变化，请刷新进度。", retry="refresh_then_resubmit")
 
 
-def _progress(jobs, owner, user_turns, user_turn_count):
+def _progress(jobs, owner, user_turns, user_turn_count, pilot_topics=(), *, recheck=None, source_effects=False):
     with jobs.connection() as db:
         db.execute("BEGIN")
         head = db.execute("SELECT revision,sha,input FROM candidates WHERE owner=?", (owner,)).fetchone()
@@ -333,6 +398,7 @@ def _progress(jobs, owner, user_turns, user_turn_count):
     scope = (evidence_scope(database_snapshot(jobs.database), database_path=jobs.database)
              if notes or calculated else None)
     resources = _query_resources(jobs, owner, draft, notes)
+    saved_notes = notes
     if user_turns is not None:
         # Append only to this private comparison. Host text never enters the
         # task journal, shared resource cache, candidate, or a run receipt.
@@ -351,10 +417,29 @@ def _progress(jobs, owner, user_turns, user_turn_count):
         run["calculation_currency"] = currency
         run["can_accept"] = (json.loads(latest["result"]).get("qualification", {}).get("can_accept")
                              if currency == "current" else None)
-    execution = execution_summary(calculated) if currency == "current" else None
+    observation = None
+    if ((recheck or {}).get("observation") and run and run.get("can_accept") is True
+            and run.get("calculation_status") == "complete"):
+        from .action_observation import unregistered
+        if _followup(unregistered, saved_notes):
+            observation = {}
+    execution = execution_summary(calculated, observation=observation) if currency == "current" else None
+    focus = {}
+    checks = current_checks(jobs, draft["plan"], execution, focus=focus) if execution else None
+    if execution and draft["plan"].get("kind") == "genshin-plan":
+        from .revision_review import boundary_samples
+        views = ["mechanic_review", "revision_review"]
+        focus.update(acceptance_effect="none", run_id=run["run_id"], samples=boundary_samples(calculated["result"]),
+                     available_views=views, requests={view: {"action": "diagnostics",
+                     "request": {"view": view, "run_id": run["run_id"]}} for view in views})
     publication = publication_review(draft["plan"], jobs.database)
-    return {"revision": draft["revision"], "input_sha256": draft["input_sha256"], "task_revision": task_revision,
+    reply = {"revision": draft["revision"], "input_sha256": draft["input_sha256"], "task_revision": task_revision,
             **({"publication_review": publication} if publication else {}),
             "input": input_summary(draft["plan"], jobs.database), "task_review": review, "panel_review": panels,
             "run": run, "execution": execution,
-            **({"review_checks": current_checks(jobs, draft["plan"], execution)} if execution else {})}
+            **({"review_checks": checks, "review_focus": focus} if execution else {})}
+    if pilot_topics:
+        from .pilot_facts import with_progress
+        return with_progress(reply, pilot_topics, draft, saved_notes, calculated, scope, recheck=recheck,
+                             observation=observation, source_effects=source_effects)
+    return reply

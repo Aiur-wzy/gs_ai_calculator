@@ -1,26 +1,108 @@
+import {evidenceGuide} from './flow/evidence-query.mjs'
+import {pilotGuide} from './flow/pilot-protocol.mjs'
+
 // Examples show protocol shapes, never a database identity or a runnable answer.
 // Never invent a new command for an older worker that hasn't advertised it.
 // Route to fields in the existing capability-filtered reference. Sections never
 // supply examples the selected component did not advertise.
 const sections={
-  start:['建队、排轴、流程与准备','order start discover describe arrange multi switch_review prepare steps publication_review talent_review'],
-  data:['查技能、装备、资料与配平面板','data publication_review talent_review checked_ranks panel_check panel_reselect'],
+  start:['目标、建队与排轴','objective objective_draft draft_use order start discover describe arrange spacing multi switch_review prepare steps publication_review talent_review'],
+  data:['查资料、配平与比较面板','panel_choice data publication_review talent_review checked_ranks panel_check panel_reselect'],
   fill:['填动作、跨段复用、倍率与命中','fill action_inputs extra ready retry select_parts select_parts_usage multi talent_review checked_ranks manual_multipliers talent_source inspect_input inspect_actions prototype_defaults groups_note grouping groups_usage migrate migration_note author'],
-  effects:['装备效果、增益覆盖与修订','effect_requirements effect_review bind_current_handlers equipment_sources buff_check coverage buff_coverage recipients crit_scope buff_fix runtime_layers matches review author'],
-  energy:['动作耗时、产球、到账与缺能','events action_inputs shortfall_window pending_energy_gap ready event_check energy_provider credit_timing weapon_trigger_review frontline_hits reaction_window reaction_check energy_hit_timing trigger_check particle_removal energy_source_trial source_check energy_trial verify'],
+  effects:['装备效果、增益覆盖与修订','effect_requirements effect_review effect_inventory bind_current_handlers equipment_sources buff_check coverage buff_coverage recipients crit_scope buff_fix runtime_layers matches review author'],
+  energy:['接球、回能与输入试算','events action_inputs shortfall_window pending_energy_gap ready event_check energy_provider credit_timing weapon_trigger_review frontline_hits reaction_window reaction_check energy_hit_timing trigger_check particle_removal energy_source_trial source_check energy_trial verify'],
   reactions:['元素附着、派生事件、区域和计数','elemental events application_review no_application icd_groups icd_review icd_source icd_use icd_sources icd_replace icd_splits icd_fix nonapplying_splits field_areas counter_window counter_use counter_hits reaction_window reaction_check'],
-  review:['预检、实算与送审前的核对','steps event_check pending_energy_gap review_checks run_observations verify matches review publication_review equipment_sources credit_timing'],
+  review:['核实结果、比较与送审','compare_results steps event_check pending_energy_gap effect_inventory cast_comparison review_checks run_observations verify matches review publication_review equipment_sources credit_timing'],
 }
 const guideTopics=Object.fromEntries(Object.entries(sections).map(([name,[label]])=>[name,label]))
-export function candidateGuide(hello,request={}) {
+export function candidateGuide(hello,request={},mode='build',support={},pilots,study) {
   if(!request||typeof request!=='object'||Array.isArray(request)||
      Object.keys(request).some(k=>k!=='topic')||
      (Object.hasOwn(request,'topic')&&(typeof request.topic!=='string'||!Object.hasOwn(sections,request.topic))))
     throw Error('guide_topic_invalid：request 只填 topic，可选 '+Object.keys(sections).join('、')+'。省略 request 查完整目录。')
   const guide=fullGuide(hello)
-  const topics={example:{action:'guide',request:{topic:'fill'}},sections:{...guideTopics}}
+  // Do not advertise unavailable diagnostics via the low-level feature list.
+  const extra=mode==='flow' && pilotGuide(hello,pilots,request.topic,study)
+  if(extra)guide.pilots=extra
+  guide.features=guide.features.filter(f=>!/^candidate\.(inspect|progress)\.pilot_facts\./.test(f) &&
+    !/^candidate\.(?:preflight|progress|inspect)\.(?:source_effects|recheck|income_locator)\./.test(f) &&
+    !/^candidate\.inspect\.evidence\.recheck\./.test(f) &&
+    !/^candidate\.inspect\.evidence\.(requirements|sources|impact)\./.test(f) && f!=='data.counter_origins.examples.v1')
+  if(!support.evidence || !['flow','build','review','optimize'].includes(mode))
+    guide.features=guide.features.filter(feature=>!String(feature).startsWith('candidate.inspect.evidence.'))
+  if(['flow','build','optimize'].includes(mode)){
+    guide.objective='先按 task 分清目标、必须打完的动作与可调项。自主输出默认争取能接续的全队期望 DPS 最高。为末击和下轮起手倒推留时，从最早合法衔接起排。比较早切多打的伤害与等球、等附着的收益。只复算时照原案。取舍示例见 references/workflow/objective.md。'
+    guide.panel_choice='先看每次 Q 前谁接到球，充能按原题占用预算。上限不要求用满。总量检查通过仍要核五件分配。补入新收入后可否换回输出词条？核转伤、队友损失和末击，固定面板照用。'
+    guide.compare_results='算通后回看最初取舍。固定目标、敌人、初态、版本、窗口和机制依据，补漏后重立基线。只比较能完成要求的同口径结果。保留可复算的较好稿，采用改动后正式复算。无可调项、没有新依据或试算不可用时按原委托收尾。'
+    const has=view=>hello.methods.includes('candidate.inspect') && hello.features?.includes('candidate.inspect.'+view+'.v1')
+    if(has('objective_draft')){
+      guide.objective_draft={action:'diagnostics',request:{view:'objective_draft'}}
+      guide.draft_use='有动作稿后查时序，原生稿还可看已声明资源。request 可按题面带 window（正秒数）、fps，未指定时省略。不传 run_id。核 result.data 的实际提示，缺记录不能证明能打完。'
+    }
+    if(has('objective_trials')){
+      guide.objective_trials={action:'diagnostics',request:{view:'objective_trials',actor:'a',limit:3}}
+      guide.objective_use='仅在允许调副词条、原生稿采用有来源的自配面板、按全队固定窗口比较时使用。只许改某人就指定 request.actor 角色键，省略自动选一人。limit 为 1 至 4，window 用当前稿已定的正秒数，可省略。仅 result.data.status=compared 时核 baseline、trials 和 best。按 reason 区分 improved 与 keep_baseline。编排回执 objective_check 可直接看相同窗口下的分差，excluded 只解释未入选原因。换配前先核题面，改稿后重算。'
+    }
+    if(has('input_trials')){
+      guide.input_trial={action:'diagnostics',request:{view:'input_trials',include_baseline:true,
+        trials:[{id:'swap',stats:{a:{energy_recharge:1.5,crit_rate:0.65}}}]}}
+      guide.input_use='可计算的原生稿按需试算。示例仅示格式。stats 用明确面板改后绝对值，1.5 表示 150% 充能。先按预算配平再替换示例。也可用普通输入 operations，临时公共实体只试可核验的面板。各项独立从原稿起算。核 result.data.trials 的执行、能量和伤害，tested 本身不说明已通过。'
+    }
+    if(guide.input_trial||guide.objective_trials||guide.energy_trial)
+      guide.trial_scope='输入与回能试算只用当前稿副本，不传 run_id 或 expected_revision。用同一 document，核对试算前后 revision 和 input_sha256，过时即弃。失败保留原稿，不重复失败请求。试算不改稿、不送审。'
+  }
+  if(mode==='flow'){
+    guide.scope='当前是编排拉表。主稿按回执自动预检、复核和对照修订。查看 flow 的事实和待核范围，按题面独立判断。对照稿、试验稿及临时 plan 不会替换主稿。'
+    if(support.scope || support.evidence || support.comparison){
+      guide.assistance_help={
+        scope:'flow 只讲主稿。assistance.scope.target 是本次文档，primary 是主稿。run.relation 说明运行与本稿的关系。history 和 same_input_history 都是旧稿，unknown 仅能按原编号核对。文档名与稿号一起看。',
+        ...(support.scope?{operation:'unconfirmed 是未核实操作。先看同稿 summary、read 或原审核状态。acknowledged 只表示收到回执，是否已保存看审核结果。'}:{}),
+        ...(support.evidence?{evidence:'declared 是输入口径，observed 是保存的记录。遇到 unknown，可用 read 的 tool 和 args 追查。单击受益不证明整轮覆盖，单笔缺口不能相加。'}:{}),
+        ...(support.comparison?{comparison:'先看对照来源和变化项。同分也可能改变开大条件。一起换了多项就只比较整组，试算采纳后要在目标稿上复算。'}:{})}
+    }
+    const supports=feature=>hello.features?.includes('candidate.'+feature+'.v1')
+    if(supports('fill.damage_entry'))
+      guide.damage_entry='首次出现一种计算方式时查看 damage_entry。手填层数和系数不随战斗更新。动态直伤示例见 guide 的 reactions 页 events.direct_action_add。约定静态时可保留。'
+    if(supports('progress.damage_examples'))
+      guide.damage_examples='首份完整回执看 core_review.damage。sample 只代表一行，ranges 给出同体系取值范围。其他体系查 progress 的 execution.damage_examples。'
+    if(supports('progress.decisive_income'))
+      guide.decisive_income='首份回执的 core_review.energy 给出去掉单笔收入后首次受影响的动作，deficit 为假设缺口。查 progress 的 execution.energy.decisive_income，逐笔查 diagnostics 的 mechanic_review，传 actor 查看 resource_review.decisive_credits。'
+  }
+  if(mode==='review'){
+    const keep=new Set(['worker_version','features','data','run_observations','effect_evidence','selected_rules','worked_examples'])
+    if(hello.methods.includes('candidate.inspect'))
+      for(const k of ['application_review','icd_groups','icd_review','buff_check','matches','buff_coverage','reaction_window','energy_hit_timing','trigger_check','mechanic_review','revision_review','review_focus'])keep.add(k)
+    for(const k of Object.keys(guide))if(!keep.has(k))delete guide[k]
+    if(guide.data.panel_selection){
+      delete guide.data.panel_selection
+      delete guide.data.select
+    }
+    guide.data.note='查询面板只代表这次查询的配装。请与所查原稿和运行逐项核对。'
+    if(guide.reaction_window)guide.reaction_check='只看原运行反应记录。request 只填 view 和 run_id。反应机会不能证明能量到账。'
+    if(guide.mechanic_review)guide.review_focus='只读模式只列原稿与实算证据。mechanic_review 可按 actor、start_action 和 check_action 查两动作间的命中时点。'
+    guide.scope='当前只读。附着和增益声明查当前稿。复查历史结算须指定原文档和运行，查 gs_review_result。'
+  }
+  if(support.evidence && ['flow','build','review','optimize'].includes(mode)){
+    const reader=evidenceGuide(hello,request.topic)
+    if(reader)guide.evidence=reader
+  }
+  if(support.reminders && mode==='flow')
+    guide.scope+=' 同号稿件先核对 document、revision 与输入摘要。恢复或导入后即使内容相同，历史运行仍属于原稿。用 task 找主稿、summary 查本稿，progress 核对本次执行。'
+  const topics={example:{action:'guide',request:{topic:mode==='review'?'review':'fill'}},sections:{...guideTopics}}
   if(!Object.hasOwn(request,'topic'))return {topics,...guide}
-  const keys=['worker_version','supported','features',...sections[request.topic][1].split(' ')]
+  const keys=['worker_version','supported','features','scope',...sections[request.topic][1].split(' ')]
+  if(extra)keys.push('pilots')
+  if(['start','review'].includes(request.topic))keys.push('assistance_help')
+  if(['review','effects','fill','energy','reactions','start'].includes(request.topic))keys.push('evidence')
+  if(['data','energy','review'].includes(request.topic))
+    keys.push('objective_trials','objective_use','input_trial','input_use','trial_scope')
+  if(['fill','reactions','review'].includes(request.topic))keys.push('damage_entry','damage_examples')
+  if(['energy','review'].includes(request.topic))keys.push('decisive_income')
+  if(['start','data','review'].includes(request.topic))keys.push('selected_rules')
+  if(['effects','review'].includes(request.topic))keys.push('effect_evidence')
+  if(['start','energy','reactions','review'].includes(request.topic))keys.push('mechanic_review','review_focus')
+  if(['start','review','fill'].includes(request.topic))keys.push('revision_review')
+  if(['start','review'].includes(request.topic))keys.push('worked_examples')
   const fields=Object.fromEntries(keys.filter(k=>Object.hasOwn(guide,k)).map(k=>[k,guide[k]]))
   return {topics,topic:request.topic,...fields}
 }
@@ -29,6 +111,17 @@ function fullGuide({methods,worker_version,features=[]}) {
   const supports=action=>methods.includes('candidate.'+action)
   const skill='action.elemental_skill'
   return {...(worker_version==null?{}:{worker_version}),supported:methods.filter(m=>m.startsWith('candidate.')),features,
+    worked_examples:{tool:'gs_read_skill',resource:'references/workflow/examples/index.md',
+      when:'不确定成品深度或如何验证关键条件时，选一个异队短例。用当前资料和本次运行独立判断。'},
+    ...(supports('inspect') && features.includes('candidate.inspect.mechanic_review.v1')?{
+      mechanic_review:{action:'diagnostics',request:{view:'mechanic_review'}},
+      review_focus:'用 progress.review_focus.requests 查同稿实算。mechanic_review 加 actor 查本人动作、命中与计数来源，再选 start_action 和 check_action 看每击到门槛的时间。共鸣机会和实际入账分查。缺等级声明、词条上界、计伤边界分别见 review_focus。'}:{}),
+    ...(supports('inspect') && features.includes('candidate.inspect.revision_review.v1')?{
+      revision_review:{action:'diagnostics',request:{view:'revision_review'}}}:{}),
+    ...(features.includes('candidate.preflight.selected_rules.v1')?{
+      selected_rules:'建队或预检可返回当前输入的命座与配装索引。compare 对读基础和变化条款，title_only 仅是同名线索。保留未修改的条件。'}:{}),
+    ...(features.includes('artifact.review.effect_evidence.v1')?{
+      effect_evidence:'汇总或 hits 页可给一个实算样本。沿原 run_id 用 read 展开，condition 看条件取样和采用值，context 只有同刻附着。按 manual_columns 和下标查 calculated 的 /plan/manual_template/buffs，区分公式直接引用与属性传递，同一收益只计一次。没有单列仍要查面板、倍率和独立事件。'}:{}),
     ...(features.includes('candidate.publication_review.v1')?{
       publication_review:'progress 和 preflight 对照当前队伍的角色、武器和套装。看 notice_count 与 unresolved，查明实际涉及的实体。使用前核实原题授权，缺少时用 publication_request，资料线填在每个 entities 条目内。此处只查状态，不代替用户答复。'}:{}),
     ...(supports('inspect')?{
@@ -36,7 +129,15 @@ function fullGuide({methods,worker_version,features=[]}) {
       effect_review:'预检查到 effect_pending 时先读当前组合要求，可传 expected_revision 和 request.binding_id。报告里的 gs_compose 对应此处的 compose。无需运行编号。用原文判断哪些收益应生效，核对所用来源和已有绑定，不能把未处理项直接标为已覆盖。'}:{}),
     ...(features.includes('candidate.fill.bind_current_handlers.v1')?{
       bind_current_handlers:'新建星月反应模型可用 fill 的 request.bind_current_handlers=true。按 reaction_profiles 查实际类型，另传 request.special_reaction_model，含 schema_version:1 与 replacements。保留资格、来源与机制参数，省略 handler_bindings。预览核对 selected_handlers，再提交。已有指定版本和标识请按原协议核实，不覆盖。'}:{}),
-    order:supports('arrange')?'从空白排轴时先核对实体，再用 {action:"new_board"}，省略 request。arrange 先只加 team，随后单独追加 segments。准备动作阶段无需先查完所有天赋。已有稿件先读 progress。':'请按可用操作编辑。',
+    order:supports('arrange')?'从空白排轴时先核对实体，再用 {action:"new_board"}，省略 request。arrange 先只加 team，随后单独追加 segments。准备动作阶段无需先查完所有天赋。已有稿件先读 progress。整稿导入或替换会直接写入，import 和 edit 不支持预览。':'请按可用操作编辑。',
+    ...(supports('arrange')&&features.includes('candidate.arrange.steps.v1')?{spacing:{
+      example:{action:'arrange',expected_revision:2,preview:true,request:{segments:[{id:'loop',starts:[0,12],fps:60,
+        steps:[['cast','a',skill,36],['swap','b','action.switch',8],['q','b','action.elemental_burst',96]]}]}},
+      usage:'连续动作可用 steps 代替同段 actions。每行 [编号,角色,动作类型,至下一起手间隔,可选变体]。starts 始终为秒。填 fps 时用整数帧，省略时用秒。末项间隔计入 spacing 余量。可混用不同段，按实际间隔显式换人，先完成白板再 prepare。另用 fill 声明占用、命中、冷却和取消。'}}:{}),
+    ...(features.includes('candidate.preflight.effect_inventory.v1')?{
+      effect_inventory:'首次送算前看 preflight 的 effect_inventory。按待核来源查 compose 的 effect_requirements，另核对手工来源、条件和分段。待核数与手工窗口数都不代表生效数。'}:{}),
+    ...(features.includes('candidate.progress.cast_comparison.v1')?{
+      cast_comparison:'送审前看 progress.execution.cast_comparison。only_here 只表示两击间引用不同。按需要用同一 run_id 查 diagnostics 的 hit_matches 或 buff_coverage，核实触发和期限，正常差异无需改动。'}:{}),
     ...(supports('fill')&&features.includes('candidate.fill.switch_at_end.v1')?{
       action_inputs:'查看 fill 或 preflight 返回的 action_inputs.missing 和 example_ids。actions[] 里 occupation、switch_after 都是相对起手的秒数。若确认所选动作分别在占用结束时才允许切人，可一次写 switch_after:"occupation_end"，逐个使用同项或已填的结束时点。需提前取消的动作另填秒数。能力的 cooldown 和 energy 要明确声明，不适用才写 null。勿用批量改状态代替。'}:{}),
     ...(supports('preflight')&&features.includes('candidate.preflight.shortfall_window.v1')?{
@@ -56,6 +157,7 @@ function fullGuide({methods,worker_version,features=[]}) {
     data:{tool:'gs_query_data',character:{view:'context_summary',request:{characters:[{id:'角色整数 ID',levels:[10,13],
       sections:['character','skills','talents','extra_info','annotations']}]}},
       character_sections:'命座看 talents。被动看 extra_info 里的 inherent_skill，此处也收录子技能。',
+      rule_sources:'本页原文索引。资格、额外收益与触发条件分别核对。只有资格不能推定收益已经进公式。',
       ...(features.includes('data.reaction_profiles.v1')?{reaction_filter:'reaction_profiles 可选 request.reaction_type 指定一种反应。模板与资格按该族筛选，共用规则保留。'}:{}),
     ...(features.includes('data.runtime_guide.v1')?{runtime_help:{view:'runtime_guide',request:{action:'attack_metadata_profile'}},
         runtime_query:{view:'runtime',request:{action:'attack_metadata_profile',character_id:'角色整数 ID',slot:'skill'}},
@@ -244,11 +346,13 @@ function fullGuide({methods,worker_version,features=[]}) {
       frontline_hits:'在 energy_hit_timing 的 request 增加 frontline_cooldown，秒数取实际成功触发冷却。frontline.earliest 是已匹配前台命中按间隔选出的最早一组，按 next_frontline_offset 续传 frontline_offset。查 unmatched_rows 和命中条件，不直接当成成功次数。'}:{}),
     ...(features.includes('candidate.inspect.reaction_window.v1')?{
       reaction_window:{action:'diagnostics',request:{view:'reaction_window',run_id:'已计算编号'}},
-      reaction_check:'检查共鸣、被动等按反应触发的效果。先查 observed，再传 reaction_types 数组和共享 cooldown 秒数，可选 ready_at、trigger_owner、target_id、offset、limit。仅列截止前实际反应中的候选时点。改稿后须重算核对，不能把伤害次数、固定冷却网格或机会数当作到账。'}:{}),
+      reaction_check:'先只查 view 和 run_id，看 observed。单传 limit 也会进入筛选。筛选需 reaction_types 数组和正 cooldown 秒数，可选 ready_at、trigger_owner、target_id、offset、limit（最多 40）。不传 start、end。候选反应时点不代表资源到账。'+
+        (features.includes('candidate.inspect.reaction_window.prefix.v1')?
+          '缺能中断时可查已核实的执行段。partial 为真时只含 before_seconds 之前的反应，改稿后重查全段。':'')}:{}),
     ...(features.includes('candidate.inspect.energy_hit_timing.v1')?{
       energy_hit_timing:{action:'diagnostics',request:{view:'energy_hit_timing',action_owner:'a',
         event_type:'energy_direct',trigger_character:'a',limit:12}},
-      trigger_check:'查已完成的运行。按来源选 energy_direct 或 energy_spawn，action_owner 为关联动作角色，trigger_character 可另选。可按 source_kind、element 筛选产球，按 damage_system、damage_type_id 筛选伤害。逐项核对前后命中、前后台与触发条件，按 next_offset 翻页。冷却结束时仍须等到有效触发。定时、反应和延期回能另查依据。'}:{}),
+      trigger_check:'查历史实算时指定原 request.run_id。event_type 选 energy_direct 或 energy_spawn。关联动作角色 action_owner 与触发角色 trigger_character 都要传，可不同。可按 source_kind、element 筛选产球，按 damage_system、damage_type_id 筛选伤害。逐项核对前后命中、前后台与触发条件，按 next_offset 翻页。冷却结束时仍须等到有效触发。定时、反应和延期回能另查依据。'}:{}),
     ...(features.includes('candidate.fill.particle_removal.v1')?{
       particle_removal:'先核对实际武器、前台与触发。只在确认填错时，fill 传当前 expected_revision 和 preview:true，request 内写 source，并原样复制 preflight.energy_review.without_group 或 energy_source_trial 回执 excluded 下的 particle_removal。它将移除选中的产球及关联到账。可同时用 actions[].rotation_events 补有依据的替代事件。核对数量、命中、概率、飞行和冷却后再提交，重新预检和计算。'}:{}),
     ...(features.includes('candidate.inspect.counter_window.v1')?{

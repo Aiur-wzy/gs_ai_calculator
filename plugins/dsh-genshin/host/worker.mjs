@@ -45,7 +45,12 @@ export class WorkerChannel {
         payload = undefined
         const pending = this.#pending.get(response.request_id)
         if (!pending || response.protocol !== 1 || typeof response.ok !== 'boolean') throw new Error('worker_response_invalid')
+        if (response.ok ? !Object.hasOwn(response,'data') || Object.hasOwn(response,'error') ||
+          pending.delivery && (!response.data || typeof response.data!=='object' || Array.isArray(response.data)) :
+          Object.hasOwn(response,'data') || typeof response.error?.code!=='string' ||
+          !response.error.code || typeof response.error?.message!=='string') throw new Error('worker_response_invalid')
         this.#pending.delete(response.request_id)
+        if (!response.ok && pending.delivery) pending.delivery.rejection=response.error
         if (response.ok) pending.resolve(response.data)
         else pending.reject(Object.assign(new Error(JSON.stringify({ code: response.error?.code ?? 'worker_request_failed',
           message: response.error?.message, details: response.error?.details, recovery: response.error?.retry })),
@@ -65,7 +70,7 @@ export class WorkerChannel {
     this.#end()
     await this.#handle.done.catch(() => {})
   }
-  async request(method, params = {}, scope, operation, signal) {
+  async request(method, params = {}, scope, operation, signal, delivery) {
     signal?.throwIfAborted()
     if (this.#closed) throw new Error('worker_disconnected')
     const request_id = randomUUID()
@@ -85,10 +90,14 @@ export class WorkerChannel {
     // One write per frame prevents concurrent requests from interleaving.
     // Once admitted, wait for the durable receipt even if this caller cancels.
     const result = await new Promise((resolve, reject) => {
-      this.#pending.set(request_id, { resolve, reject })
+      this.#pending.set(request_id, { resolve, reject, delivery })
+      // Local observation only. No operation id, callback or state is put in
+      // the request frame. A transport write is not a business receipt.
+      if(delivery)delivery.entered=true
       try { this.#handle.stdin.write(frame, err => { if (err) this.#end() }) }
       catch { this.#end() }
     })
+    if(delivery)delivery.receipt=result
     signal?.throwIfAborted()
     return result
   }

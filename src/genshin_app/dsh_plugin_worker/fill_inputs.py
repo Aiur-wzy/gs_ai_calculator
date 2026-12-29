@@ -14,6 +14,7 @@ from genshin_app.input_editing import execution_issues, prepare_input_edit
 from genshin_app.whiteboard_schema import MAX_ACTIONS, PANEL_KEYS
 from genshin_engine.damage_report_window import CONTRACT
 
+from .action_evidence import DIRECT_DAMAGE, needs_hit_binding
 from .authoring import _limited
 from .fill_events import (
     COLLECTIONS,
@@ -26,7 +27,7 @@ from .fill_events import invalid as _invalid
 from .fill_events import micros as _time
 from .fill_events import relative_order as _order
 from .handoff_notes import refresh_enemy_note
-from .protocol import WorkerError, fields, identifier, integer
+from .protocol import ArgumentError, WorkerError, fields, identifier, integer
 from .prototype_fields import complete_prototypes, declaration_summary
 from .rotation_advice import action_inputs
 
@@ -483,7 +484,7 @@ def _gaps(plan):
     special = model.get("special_reaction_events", [])
     yield from _event_gaps(plan, model, special)
     linked = {r.get("action_id") for key in ("hit_events", "hit_patterns") for r in model.get(key, [])}
-    linked.update(r.get("action_id") for r in special if r.get("kind") in ("direct_lunar_damage", "direct_stellar_damage"))
+    linked.update(r.get("action_id") for r in special if r.get("kind") in DIRECT_DAMAGE)
     paid = {row.get("action_id") for row in rotation["events"] if row.get("type") == "energy_spend"}
     abilities = {row["id"]: row for row in rotation["abilities"]}
     for action in rotation["actions"]:
@@ -491,8 +492,8 @@ def _gaps(plan):
         energy = ability.get("energy")
         if energy and not energy.get("delivery") and action["id"] not in paid:
             yield {"code": "energy_spend_missing", "action_id": action["id"]}
-        if (action["id"] not in linked and action["id"] not in report.get("non_damage_action_ids", [])
-                and ability.get("action_type_id") not in ("action.switch", "action.wait")):
+        if (action["id"] not in linked
+                and needs_hit_binding(ability, action["id"], report.get("non_damage_action_ids", []))):
             yield {"code": "check_hit_binding", "action_id": action["id"]}
 
 
@@ -531,9 +532,9 @@ def fill(session, document, request, *, jobs=None):
     if "individual" in request and "icd_splits" not in request:
         _invalid("individual 仅用于逐条选择 icd_splits。", "individual")
     if document.get("plan_version") != 3 or not isinstance(document.get("rotation_model"), dict):
-        raise WorkerError("authoring_native_plan_required", "请先 prepare 白板，或提供带动作模型的原生 v3 方案。")
+        raise ArgumentError("authoring_native_plan_required", "请先 prepare 白板，或提供带动作模型的原生 v3 方案。")
     if "expected_input_fingerprint" in request and request["expected_input_fingerprint"] != fingerprint(input_view(document)):
-        raise WorkerError("agent_stale_revision", "输入指纹已改变，请刷新后再补入。")
+        raise ArgumentError("agent_stale_revision", "输入指纹已改变，请刷新后再补入。")
     source = request["source"]
     if not isinstance(source, str) or not source.strip() or len(source) > 1024:
         _invalid("请在 source 提供不超过1024字的明确依据或假设。", "source")

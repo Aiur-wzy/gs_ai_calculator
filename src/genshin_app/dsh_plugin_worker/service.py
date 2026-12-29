@@ -7,6 +7,7 @@ import re
 import secrets
 import sqlite3
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 from genshin_app.calculation_delivery_files import LIMITS
@@ -20,6 +21,7 @@ from .jobs import Jobs
 from .protocol import (
     MAX_FRAME,
     VERSION,
+    ArgumentError,
     WorkerError,
     failure,
     fields,
@@ -36,10 +38,29 @@ METHODS = (
     "whiteboard.draft", "whiteboard.bytes", "whiteboard.abandon", "whiteboard.review", "whiteboard.apply", "whiteboard.recover", "whiteboard.current",
 )
 CHUNK_BYTES = 512 * 1024
+_PROFILE_RECOVERY = frozenset({"candidate.read", "candidate.assist", "candidate.change"})
 
 
 def _stamp(stat):
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+
+
+def _edit_arguments(params, operation):
+    fields(params, ("expected_revision", "plan"), ("include_damage_entry",))
+    review = params.get("include_damage_entry", False)
+    if type(review) is not bool:
+        raise ArgumentError("invalid_request", "include_damage_entry 只能为布尔值。")
+    return integer(params["expected_revision"], 0, 2**53 - 1), identifier(operation), review
+
+
+def _submit_arguments(params, operation):
+    identifier(operation)
+    if "plan" in params:
+        fields(params, ("plan",))
+        return {"plan": params["plan"]}
+    fields(params, ("expected_revision", "input_sha256"))
+    return {"revision": integer(params["expected_revision"], 1, 2**53 - 1),
+            "expected_sha": identifier(params["input_sha256"])}
 
 
 class Worker:
@@ -83,7 +104,9 @@ class Worker:
         except (PlanError, EquipmentError) as exc:
             if isinstance(exc, PlanError) and isinstance(exc.details, list):
                 from .run_diagnostics import schema_error
-                return failure(rid, schema_error(exc))
+                # A schema error in a late projection does not prove that
+                # an edit or run submission was rejected before publication.
+                return failure(rid, schema_error(exc, prewrite=method == "candidate.preflight"))
             details = exc.details if isinstance(exc.details, dict) else {}
             safe = {k: details[k] for k in ("maximum", "minimum", "phase", "cause_reason", "total_rows", "path", "index") if k in details}
             return failure(rid, WorkerError(exc.reason, str(exc)[:384], details=safe))
@@ -112,21 +135,37 @@ class Worker:
                 if not re.fullmatch(r"worker-[0-9a-f]{32}", build_id):
                     raise ValueError("invalid_worker_identity")
             features = []
+            if "candidate.edit" in self.methods:
+                features.append("candidate.edit.damage_entry.v1")
             if "artifact.review" in self.methods:
                 features.append("artifact.review.observations.v1")
+                features.append("artifact.review.effect_evidence.v1")
             if "candidate.arrange" in self.methods:
                 features.append("candidate.arrange.switch_review.v1")
+                features.append("candidate.arrange.steps.v1")
             if {"candidate.arrange", "candidate.preflight"}.issubset(self.methods):
+                features.append("candidate.preflight.selected_rules.v1")
+                if "candidate.inspect" in self.methods:
+                    features.append("candidate.preflight.source_effects.v1")
                 features.append("candidate.preflight.talent_review.v1")
                 features.append("candidate.preflight.weapon_triggers.v1")
             if "candidate.preflight" in self.methods:
+                features.append("candidate.preflight.effect_inventory.v1")
                 features.append("candidate.preflight.event_order.v1")
                 features.append("candidate.preflight.energy_review.v1")
                 features.append("candidate.preflight.pending_energy_gap.v1")
                 features.append("candidate.preflight.shortfall_window.v1")
                 features.append("candidate.preflight.manual_refs.v1")
             if "candidate.progress" in self.methods:
+                features.append("candidate.progress.pilot_facts.v1")
+                if "candidate.inspect" in self.methods:
+                    features.append("candidate.progress.source_effects.v1")
+                features.append("candidate.progress.recheck.v1")
                 features.append("candidate.progress.credit_timing.v1")
+                features.extend(("candidate.progress.damage_examples.v1", "candidate.progress.decisive_income.v1"))
+                features.append("candidate.progress.cast_comparison.v1")
+            if "candidate.fill" in self.methods:
+                features.append("candidate.fill.damage_entry.v1")
             if {"candidate.progress", "candidate.preflight"}.issubset(self.methods):
                 features.append("candidate.publication_review.v1")
                 features.append("candidate.enemy_reductions.v1")
@@ -150,8 +189,18 @@ class Worker:
                                  "candidate.fill.select_parts.v1",
                                  "candidate.fill.declared_ready.v1", "candidate.fill.panel_reference.v1"))
             if "candidate.inspect" in self.methods:
+                features.append("candidate.inspect.evidence.sources.effects.v1")
+                features.extend(("candidate.inspect.pilot_facts.v1", "candidate.inspect.evidence.requirements.v1",
+                                 "candidate.inspect.evidence.sources.v1", "candidate.inspect.evidence.impact.v1"))
+                features.extend(("candidate.inspect.evidence.recheck.v1", "candidate.inspect.income_locator.v1"))
+                features.extend(("candidate.inspect.evidence.v1", "candidate.inspect.evidence.actions.v1",
+                                 "candidate.inspect.evidence.damage.v1", "candidate.inspect.evidence.energy.v1"))
+                features.extend(("candidate.inspect.input_trials.v1", "candidate.inspect.objective_draft.v1",
+                                 "candidate.inspect.objective_trials.v1"))
                 features.append("candidate.inspect.application_review.v1")
+                features.extend(("candidate.inspect.mechanic_review.v1", "candidate.inspect.revision_review.v1"))
                 features.extend(("candidate.inspect.energy_hit_timing.v1", "candidate.inspect.reaction_window.v1"))
+                features.append("candidate.inspect.reaction_window.prefix.v1")
                 features.append("candidate.inspect.frontline_hits.v1")
                 features.extend(("candidate.inspect.counter_window.v1", "candidate.inspect.icd_groups.v1",
                                  "candidate.inspect.hit_groups.v1",
@@ -165,8 +214,10 @@ class Worker:
             if {"whiteboard.review", "candidate.progress"}.issubset(self.methods):
                 features.append("whiteboard.review.checks.v1")
             if "data.query" in self.methods:
+                features.append("data.qualification.rule_sources.v1")
                 features.extend(("data.runtime_guide.v1", "data.energy_origins.v1", "data.attack_origins.v1",
-                                 "data.counter_origins.v1", "data.energy_origins.source_candidates.v1"))
+                                 "data.counter_origins.v1", "data.counter_origins.examples.v1",
+                                 "data.energy_origins.source_candidates.v1"))
                 features.append("data.panel_options.substat_rolls.v1")
                 features.extend(("data.character_appendices.v1", "data.reaction_profiles.v1", "data.catalog.v1",
                                  "data.qualification.members.v1", "data.panel_options.v1", "data.registry.v1"))
@@ -245,8 +296,16 @@ class Worker:
                                   "WHERE owner=? ORDER BY rowid DESC LIMIT 50", (owner,))
                 return {"recent": [dict(row) for row in rows]}
         if method == "candidate.progress":
+            from .pilot_facts import progress_topics
             from .progress import progress
-            fields(params, optional=("user_turns", "user_turn_count"))
+            fields(params, optional=("user_turns", "user_turn_count", "pilot_topics", "recheck", "source_effects"))
+            if "pilot_topics" in params or "recheck" in params:
+                params = {**params, "pilot_topics": progress_topics(params)}
+            if "recheck" in params and "candidate.inspect" not in self.methods:
+                raise WorkerError("invalid_request", "复查仅限可读取本稿证据的组件。")
+            if "source_effects" in params and (params["source_effects"] is not True or
+                    "sources" not in params.get("pilot_topics", ()) or "candidate.inspect" not in self.methods):
+                raise WorkerError("invalid_request", "只有已请求 sources 的进度查询可附 source_effects=true。")
             if "user_turns" in params:
                 if not isinstance(params["user_turns"], list):
                     raise WorkerError("invalid_request", "user_turns 须为宿主提供的原题数组。")
@@ -272,23 +331,25 @@ class Worker:
             from .authoring import apply_recipe
             return apply_recipe(self.jobs, owner, method, params, operation)
         if method == "candidate.change":
-            fields(params, ("action", "expected_revision"), ("request", "preview"))
-            action, request = identifier(params["action"]), params.get("request", {})
-            keys = {"new_board": (), "new_plan": (), "receive": ("share",), "prepare": (), "patch": ("operations",), "restore": ("revision",)}
-            if action not in keys or type(params.get("preview", False)) is not bool:
-                raise WorkerError("unsupported_edit", "可用 new_board、new_plan、receive、prepare、patch 或 restore。")
-            fields(request, keys[action])
-            if action == "receive":
-                identifier(request["share"])
-            if action == "restore":
-                integer(request["revision"], 1, 2**53-1)
-            return self.jobs.change(owner, identifier(operation), integer(params["expected_revision"], 0, 2**53-1),
-                                    action, request, params.get("preview", False))
+            from .authoring import change_arguments
+            return self.jobs.change(owner, *change_arguments(params, operation))
         if method == "candidate.inspect":
-            fields(params, ("action",), ("request",))
+            from .pilot_facts import pilot_topics
+            request = params.get("request")
+            can_project = (params.get("action") == "diagnostics" and isinstance(request, dict)
+                           and request.get("view") in ("objective_draft", "revision_review"))
+            fields(params, ("action",), ("request", "pilot_topics", "recheck") if can_project else ("request",))
             if params["action"] == "diagnostics":
                 from .inspect_run import inspect_run
-                return inspect_run(self.jobs, owner, params.get("request", {}))
+                if "recheck" in params:
+                    fields(params["recheck"], ("locate_income",))
+                    if params["recheck"]["locate_income"] is not True or params.get("pilot_topics") != ["impact"]:
+                        raise WorkerError("invalid_request", "仅能在改稿影响对照中定位收入。")
+                    return inspect_run(self.jobs, owner, request, pilot_topics=("impact",), locate_income=True)
+                if "pilot_topics" in params:
+                    return inspect_run(self.jobs, owner, request, pilot_topics=pilot_topics(params, ("impact",)))
+                return inspect_run(self.jobs, owner, params.get("request", {}),
+                                   repair_profiles=_PROFILE_RECOVERY.issubset(self.methods))
             draft = self.jobs.candidate(owner)
             if draft["plan"] is None:
                 raise WorkerError("candidate_empty", "请先建立或导入候选。")
@@ -319,13 +380,14 @@ class Worker:
             fields(params)
             return self.jobs.candidate(owner)
         if method == "candidate.edit":
-            fields(params, ("expected_revision", "plan"))
-            expected = integer(params["expected_revision"], 0, 2**53 - 1)
-            return self.jobs.edit(owner, identifier(operation), expected, params["plan"])
+            from .authoring import validate_write_arguments
+            expected, op, review = validate_write_arguments(_edit_arguments, params, operation)
+            return self.jobs.edit(owner, op, expected, params["plan"], include_damage_entry=review)
         if method == "candidate.preflight":
             from genshin_app.rotation_check import preflight_with_composition
 
             from .application_review import application_review
+            from .effect_inventory import effect_inventory
             from .energy_sources import pending_energy_gap, preflight_energy_review
             from .equipment_sources import equipment_source_review
             from .factor_review import enemy_reductions
@@ -336,11 +398,18 @@ class Worker:
             from .rotation_advice import action_inputs, shortfall_window
             from .talent_review import talent_review
             from .weapon_triggers import weapon_trigger_review
-            fields(params)
+            fields(params, optional=("source_effects",))
+            if "source_effects" in params and (params["source_effects"] is not True or
+                    not {"candidate.arrange", "candidate.inspect"}.issubset(self.methods)):
+                raise WorkerError("invalid_request", "预检的可选 source_effects 只接受布尔真。")
             draft = self.jobs.candidate(owner)
             if draft["plan"] is None:
                 raise WorkerError("candidate_empty", "请先导入或编写候选。")
-            with self.jobs.database_read_scope():
+            # Reuse validated definitions only within this preflight of the pinned database.
+            from genshin_db.equipment_queries import equipment_read_session
+
+            snapshot = equipment_read_session(self.database) if self.jobs.immutable_database else nullcontext()
+            with self.jobs.database_read_scope(), snapshot:
                 from .domain_state import workspace
                 with workspace(self.jobs, owner, draft["revision"]) as session:
                     try:
@@ -348,14 +417,24 @@ class Worker:
                             draft["plan"], self.database, candidate_session=session)
                     except PlanError as exc:
                         from .buff_corrections import missing_manual_refs
-                        from .run_diagnostics import schema_error
+                        from .run_diagnostics import (
+                            optional_profile_recovery,
+                            schema_error,
+                        )
                         refs = missing_manual_refs(draft["plan"]) if not exc.details else None
                         if not refs:
+                            if isinstance(exc.details, list) and _PROFILE_RECOVERY.issubset(self.methods):
+                                error = schema_error(exc)
+                                optional_profile_recovery(error.details, draft["plan"], draft["revision"])
+                                raise error from exc
                             raise
                         error = schema_error(exc)
                         error.details.update(manual_refs=refs, revision=draft["revision"])
                         raise error from exc
                 levels = talent_review(draft["plan"], self.jobs)
+                from .selected_rules import selected_rules
+                loaded = [] if params.get("source_effects") else None
+                rules = selected_rules(draft["plan"], self.database, loaded=loaded)
                 publication = publication_review(draft["plan"], self.database)
                 resources = weapon_trigger_review(draft["plan"], self.database)
             areas = field_area_review(draft["plan"].get("mechanics_model"))
@@ -368,7 +447,14 @@ class Worker:
             conflicts = declared_roll_conflicts(draft["plan"])
             reductions = enemy_reductions(draft["plan"].get("manual_template"))
             equipment = equipment_source_review(draft["plan"])
+            inventory = effect_inventory(draft["plan"], report)
+            line = None
+            if loaded and rules:
+                from .source_parts import preflight_line
+                line = preflight_line(draft["plan"], loaded, draft)
             return {"revision": draft["revision"], "input_sha256": draft["input_sha256"], "preflight": check,
+                    **({"source_effects": line} if line else {}),
+                    **({"effect_inventory": inventory} if inventory else {}),
                     **({"action_inputs": inputs} if inputs else {}),
                     **({"shortfall_window": window} if window else {}),
                     **({"pending_energy_gap": gap} if gap else {}),
@@ -377,23 +463,22 @@ class Worker:
                     **({"publication_review": publication} if publication else {}),
                     **({"declared_roll_conflicts": conflicts} if conflicts else {}),
                     **({"talent_review": levels} if levels else {}),
+                    **({"selected_rules": rules} if rules else {}),
                     **({"event_order": order} if order else {}),
                     **({"application_review": applications} if applications else {}),
                     **({"energy_review": energy_review} if energy_review else {}),
                     **({"weapon_trigger_review": resources} if resources else {}),
                     **({"field_areas": areas} if areas else {})}
         if method == "run.submit":
-            identifier(operation)
-            if "plan" in params:
-                fields(params, ("plan",))
-                return self.jobs.submit(owner, operation, plan=params["plan"])
-            fields(params, ("expected_revision", "input_sha256"))
-            return self.jobs.submit(owner, operation, revision=integer(params["expected_revision"], 1, 2**53 - 1),
-                                    expected_sha=identifier(params["input_sha256"]))
+            from .authoring import validate_write_arguments
+            args = validate_write_arguments(_submit_arguments, params, operation)
+            return self.jobs.submit(owner, operation, **args)
         if method in ("run.get", "run.cancel"):
             fields(params, ("run_id",))
             run = identifier(params["run_id"])
-            return self.jobs.get(owner, run) if method == "run.get" else self.jobs.cancel(owner, run, identifier(operation))
+            if method == "run.get":
+                return self.jobs.get(owner, run, repair_profiles=_PROFILE_RECOVERY.issubset(self.methods))
+            return self.jobs.cancel(owner, run, identifier(operation))
         if method == "artifact.review":
             fields(params, ("run_id",), ("request",))
             return self.review(owner, identifier(params["run_id"]), params.get("request"))
@@ -565,6 +650,8 @@ class Worker:
             ids = {integer(value, 1, 2**31 - 1) for value in selected}
             with equipment_read_session(self.database):
                 catalog, proof = load_database_capability_catalog(self.database)
+                from .rule_sources import qualification_sources
+                sources = qualification_sources(self.database, catalog, ids) if catalog and proof and ids else None
             if not catalog or not proof:
                 raise WorkerError("database_qualification_missing", "数据库缺少所需的已审阅资格目录。", retry="check_installation")
             authority = ("signed_pair" if proof["signed_pair"] else
@@ -572,7 +659,7 @@ class Worker:
             entries = [row for row in catalog["entries"] if not ids or row["character_id"] in ids]
             return {"qualified": True, "database_release_id": proof["manifest"]["database_release_id"],
                     "authority": authority, "fingerprint": catalog["content_hash"], "catalog": catalog_summary(catalog),
-                    "entries": entries,
+                    "entries": entries, **({"rule_sources": sources} if sources else {}),
                     "not_listed": sorted(ids.difference(row["character_id"] for row in entries)),
                     "reading": "qualified 表示目录通过校验。按角色编号、形态、runtime_support_status 及标签分别核对。"
                                "native_reaction_qualification 是反应替换资格，native_direct_damage 只允许条件直伤。"
@@ -609,10 +696,8 @@ class Worker:
             fields(source, ("operation_id",))
             return self.documents.selected_bytes(owner, identifier(source["operation_id"]))
         fields(source, ("revision",))
-        from genshin_app.equipment.files import json_bytes
-        _, _, document, _, _ = self.documents._draft_material(
+        return self.documents.draft_bytes(
             owner, integer(source["revision"], 1, 2**53 - 1))
-        return json_bytes(document)
 
     def chunk(self, owner, run, role, params):
         import os
@@ -665,14 +750,10 @@ class Worker:
                 raise WorkerError("review_resource_missing", "本次保存的计算没有这项记录。可省略 request 查看摘要，或读取 report。")
             return {**page(data, resource, pointer, offset, limit, byte_budget=DIRECT_RESULT_MAX_BYTES),
                     "run_id": run, "artifact_sha256": key[1]}
-        page = api._project_review(result, receipt, validation, prefix, parsed, lineage)
+        page = {**api._project_review(result, receipt, validation, prefix, parsed, lineage), "artifact_sha256": key[1]}
         # Only the first unfiltered summary describes the complete saved window.
-        if parsed[0] == "summary" and parsed[1] == 0 and not parsed[3]:
-            from genshin_app.equipment.files import json_bytes
-
-            from .run_observations import run_observations
-            if len(json_bytes(page)) + 2048 <= api.MAX_RESPONSE_BYTES:
-                notes = run_observations(calculated)
-                if notes:
-                    page["run_observations"] = notes
-        return {**page, "artifact_sha256": key[1]}
+        summary = parsed[0] == "summary" and parsed[1] == 0 and not parsed[3]
+        if summary or parsed[0] == "hits" and page.get("items"):
+            from .effect_evidence import add_evidence
+            add_evidence(page, calculated, run, summary=summary, max_bytes=api.MAX_RESPONSE_BYTES)
+        return page

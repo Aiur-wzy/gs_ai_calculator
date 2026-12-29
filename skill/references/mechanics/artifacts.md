@@ -15,14 +15,14 @@
 
 ### 元素共鸣（队伍属性加成，用户 2026-09-02 要求标注）
 
-队伍中存在 2 名同元素角色时触发对应共鸣（双元素），为全队提供属性加成。**共鸣加成计入面板，是拉表必须核对的来源层之一**。
+先核对完整队伍的共鸣资格。常驻属性查面板，条件增益逐击查取样，产球查资源流水。已计入的收益只算一次。
 
 | 共鸣 | 触发 | 伤害相关效果 | 拉表处理 |
 |---|---|---|---|
 | 热诚之火（双火） | 2 火 | 攻击力 +25% | 计入攻击区百分比加成 |
-| 愈疗之水（双水） | 2 水 | 生命上限 +25% | 生命模型角色计入生命区；攻击模型忽略 |
+| 愈疗之水（双水） | 2 水 | 生命上限 +25% | 核对生命倍率、生命转属性以及依赖生命上限的效果 |
 | 强能之雷（双雷） | 2 雷 | 指定反应生成雷微粒 | 计入能量账，按下文核对实际反应与共享冷却 |
-| 粉碎之冰（双冰） | 2 冰 | 攻击冰附着/冻结目标时暴击率 +15% | 计入暴击区（条件性，需确认目标附着状态） |
+| 粉碎之冰（双冰） | 2 冰 | 攻击冰附着/冻结目标时暴击率 +15% | 查[该击目标的条件取样](../app-mechanics/sources/target-conditions.md)，本击打完才挂冰无法证明命中前有冰。用户指定常驻时注明假设 |
 | 坚定之岩（双岩） | 2 岩 | 处于护盾庇护或附近有月笼时造成伤害 +15%，造成伤害时降低目标岩抗 | 计入传统增伤区（条件：护盾或附近月笼；不作月曜普通增伤）；岩抗削减入抗性区 |
 | 蔓生之草（双草） | 2 草 | 元素精通 +50；触发草系反应后再给精通 | 计入精通（反应计算），持续 buff 按覆盖处理 |
 | 迅捷之风（双风） | 2 风 | 体力消耗−15%、移动速度＋10%、技能冷却−5% | **无伤害加成**；冷却缩短可能影响排轴 |
@@ -32,7 +32,7 @@
 
 ### 反应触发的回能怎么排
 
-先用完整队伍核实共鸣条件。上游 [7.3.50 队伍参数表](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/4919a2dd6159828a24b9b9f82e60eac1fee29245/ExcelBinOutput/TeamResonanceExcelConfigData.json) 中强能之雷的两项参数为 1 和 5，与 [7.2.54](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/770b88c8baccce9ff8923f5fbc95978671342232/ExcelBinOutput/TeamResonanceExcelConfigData.json) 一致。按 7.3.50 的 [天赋绑定](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/4919a2dd6159828a24b9b9f82e60eac1fee29245/BinOutput/Talent/TeamTalents/ConfigTalent_TeamResonance.json) 与 [共鸣机制](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/4919a2dd6159828a24b9b9f82e60eac1fee29245/BinOutput/Ability/Temp/TeamAbilities/ConfigAbility_TeamResonance.json)，在范围内对怪物触发超载、感电、月感电、超导、星超导、原激化、超激化或超绽放时，满足冷却条件便生成 1 颗雷微粒，队伍共享 5 秒冷却。换快照须复核触发集合和参数。
+先用完整队伍核实共鸣条件。上游 [7.3.52 队伍参数表](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/c8358b0778556b0b2fa4797281b9f9142d673ea1/ExcelBinOutput/TeamResonanceExcelConfigData.json) 中强能之雷的两项参数为 1 和 5，与 7.3.50 和 [7.2.54](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/770b88c8baccce9ff8923f5fbc95978671342232/ExcelBinOutput/TeamResonanceExcelConfigData.json) 一致。按 7.3.52 的 [天赋绑定](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/c8358b0778556b0b2fa4797281b9f9142d673ea1/BinOutput/Talent/TeamTalents/ConfigTalent_TeamResonance.json) 与 [共鸣机制](https://gitlab.com/GuraFoundation/YuanShenResources/-/blob/c8358b0778556b0b2fa4797281b9f9142d673ea1/BinOutput/Ability/Temp/TeamAbilities/ConfigAbility_TeamResonance.json)，在范围内对怪物触发超载、感电、月感电、超导、星超导、原激化、超激化或超绽放时，满足冷却条件便生成 1 颗雷微粒，队伍共享 5 秒冷却。换快照须复核触发集合和参数。
 
 1. 在逐事件结果里找已执行的合格反应。只查反应发生时点，排除未通过附着、能力直伤、领域结算和已被替换的普通反应。多个目标共用一条队伍时钟。
 2. 从首个满足条件的反应开始，冷却结束后等下一个合格反应。冷却内的反应不刷新时钟。支持 `reaction_window` 的插件可先查本次运行的 `observed`，再用其中实际存在的反应类型和 `cooldown` 复核时点。

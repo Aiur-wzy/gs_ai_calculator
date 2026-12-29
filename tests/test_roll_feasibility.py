@@ -54,3 +54,29 @@ def test_two_crit_types_cannot_count_unrelated_initial_lines_as_upgrades():
     assert out["status"] == "infeasible"
     assert out["requested_type_slot_upper_bounds"] == [7, 7, 7, 7, 6]
     assert out["issues"][0]["maximum_allocatable_upper_bound"] == 34
+
+
+def test_few_initial_lines_can_preclude_an_otherwise_admissible_42_roll_panel():
+    mains = {**construction("FIGHT_PROP_ATTACK_PERCENT"), "circlet": "FIGHT_PROP_CRITICAL"}
+    rolls = [roll("FIGHT_PROP_ATTACK_PERCENT", 1), roll("FIGHT_PROP_CRITICAL", 14),
+             roll("FIGHT_PROP_CRITICAL_HURT", 24), roll("FIGHT_PROP_CHARGE_EFFICIENCY", 3)]
+    out = aggregate_roll_feasibility(mains, rolls)
+    assert out["authority"] == "advisory_only" and out["status"] == "infeasible"
+    issue, = out["issues"]
+    assert issue["code"] == "initial_line_capacity_exceeded"
+    assert issue["initial_upper_bound"] == 13 and issue["upgrade_upper_bound"] == 25
+    assert issue["maximum"] == 38 and issue["requested"] == 42
+    # Same total, but five initial EM lines are possible.
+    rolls[0] = roll("FIGHT_PROP_ELEMENT_MASTERY", 5)
+    rolls[2]["count"] = 20
+    assert aggregate_roll_feasibility(mains, rolls)["status"] == "bounds_passed"
+
+
+def test_initial_line_bound_merges_duplicates_and_respects_fractional_panels():
+    mains = {**construction("FIGHT_PROP_HP_PERCENT"), "circlet": "FIGHT_PROP_CRITICAL_HURT"}
+    rows = [roll("FIGHT_PROP_HP_PERCENT", 1), roll("FIGHT_PROP_CRITICAL_HURT", 14),
+            roll("FIGHT_PROP_CRITICAL", 24), roll("FIGHT_PROP_DEFENSE", 1),
+            roll("FIGHT_PROP_DEFENSE", 2)]
+    assert aggregate_roll_feasibility(mains, rows)["issues"][0]["initial_by_stat"]["FIGHT_PROP_DEFENSE"] == 3
+    rows[0]["count"] = 0.5
+    assert aggregate_roll_feasibility(mains, rows)["status"] == "bounds_passed"

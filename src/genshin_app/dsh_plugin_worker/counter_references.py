@@ -43,17 +43,25 @@ def _project(value, parameters):
     return {"expression": name, "status": "unresolved"}
 
 
-def counter_groups(db, closure, request, offset, limit):
+def counter_groups(db, closure, request, offset, limit, *, examples=False):
     context = {k: closure["snapshot"][k] for k in ("snapshot_id", "version_line")}
     key = request.get("key")
     if "key" in request and not short_text(key):
         raise WorkerError("invalid_request", "key 请使用目录给出的计数名称。")
     abilities = {a["definition_id"]: a for a in closure["definitions"] if a["definition_kind"] == "ability"}
     seen, rows = set(), defaultdict(list)
+    steps = {}
     skipped = 0
 
     def visit(source, query, payload):
         nonlocal skipped
+        if examples and source["definition_kind"] == "modifier" and isinstance(payload, dict):
+            mixins = payload.get("modifierMixins")
+            for i, mixin in enumerate(mixins if isinstance(mixins, list) else []):
+                seq = mixin.get("modifierNameSteps") if isinstance(mixin, dict) else None
+                if isinstance(seq, list) and 1 < len(seq) <= 32 and all(short_text(s) for s in seq):
+                    steps[source["definition_id"]] = {**query, "relative_pointer": f"/modifierMixins/{i}/modifierNameSteps"}
+                    break
         for pointer, node, interval in _operations(payload):
             identity = source["source_path"], source["json_pointer"] + pointer
             if identity in seen:
@@ -93,10 +101,93 @@ def counter_groups(db, closure, request, offset, limit):
         cache = {}
         page = [_detail(db, context, cache, *row) for row in page]
     end = offset + len(page)
-    return {"status": "references" if entries else "no_reachable_reference",
+    result = {"status": "references" if entries else "no_reachable_reference",
             "mode": "counter_writes" if key is not None else "additive_counters",
             "key": key, "scan": scan, "total": len(entries), "offset": offset, "items": page,
             "next_request": {**context_request, "offset": end} if end < len(entries) else None}
+    if examples and key is None:
+        try:
+            result["examples"] = _examples(db, context, entries, rows, steps)
+        except (KeyError, TypeError, IndexError, OverflowError):
+            # A malformed optional projection must not invalidate a complete
+            # catalog. Snapshot, cancellation and permission errors propagate.
+            result["examples"] = {"status": "no_sample", "items": [], "game_facts_verified": False,
+                                  "reason": "无法核对样例字段，请按目录中的 detail_request 读取。"}
+    return result
+
+
+def _examples(db, context, entries, rows, steps):
+    """Sample distinctive writes from this same bounded scan. Never simulate the counter."""
+    from genshin_app.equipment.files import json_bytes
+
+    def signature(sample):
+        def scalar(value):
+            if isinstance(value, dict):
+                return value.get("literal", value.get("ability_default", value.get("expression", "?")))
+            return value
+        return tuple(scalar(sample.get(k)) for k in ("operation", "value", "minValue", "maxValue",
+                                                      "interval", "useLimitRange"))
+
+    timed, stepped = [], []
+    for entry in entries:
+        ops = rows[entry["key"]]
+        if any(r[4]["definition_id"] in steps for r in ops):
+            stepped.append(entry)
+        elif any(r[1] is not None and r[0]["$type"] == "AddGlobalValue" for r in ops):
+            timed.append(entry)
+    cache, items = {}, []
+    for entry in timed[:1] + stepped[:1] + entries:
+        if len(items) == 2:
+            break
+        key = entry["key"]
+        if any(s["key"] == key for s in items):
+            continue
+        ops = rows[key]
+        # Prefer an Add with a timer, then a different Add. Preserve original
+        # detail indexes. A "set" or "clear" is never reported as a gain.
+        order = sorted(range(len(ops)), key=lambda i: (ops[i][0]["$type"] != "AddGlobalValue",
+                                                        ops[i][1] is None, i))
+        samples, unresolved = [], []
+        for i in order:
+            node, timer, query, owner, source = ops[i]
+            if owner and owner["definition_id"] not in cache and len(cache) >= 2:
+                owner = None
+            detail = _detail(db, context, cache, node, timer, query, owner, source)
+            sample = {k: detail[k] for k in ("operation", "value", "minValue", "maxValue",
+                                              "interval", "useLimitRange") if k in detail}
+            deferred = node["$type"] == "AddGlobalValue" and sample.get("value", {}).get("status") == "unresolved"
+            if deferred:
+                if len(unresolved) < 2 and not any(signature(sample) == signature(prev) for _, prev in unresolved):
+                    unresolved.append((i, sample))
+                continue
+            if any(signature(sample) == signature(prev) for _, prev in samples):
+                continue
+            samples.append((i, sample))
+            if len(samples) == 2:
+                break
+        samples.extend(unresolved[:2 - len(samples)])
+        indexes = [i for i, _ in samples]
+        start = 0 if max(indexes) < 8 else min(indexes)
+        if start > 10000:
+            continue
+        read = {**entry["detail_request"], "offset": start, "limit": 8}
+        item = {"key": key, "total": len(ops), "detail_request": read,
+                "samples": [{"index": i, **s} for i, s in samples if start <= i < start + 8]}
+        if start:
+            item.update(prefix_omitted=True, first_request={**read, "offset": 0})
+        for i, row in enumerate(ops):
+            lookup = steps.get(row[4]["definition_id"])
+            if lookup:
+                item["steps"] = {"write_index": i, "fragment_request": lookup}
+                break
+        items.append(item)
+    out = {"status": "partial" if items else "no_sample", "items": items, "game_facts_verified": False,
+           "usage": "样本按原行 index 回查，非时间顺序。见 scan 的跳过项。同名可能不同目标。"
+                    "同修饰器步进表可能含空位。零间隔、上限、默认值和步数不能证明收益或命中次数。"}
+    while items and len(json_bytes(out)) > 2560:
+        items.pop()
+        out["status"] = "limited"
+    return out
 
 
 def _detail(db, context, cache, node, interval, query, ability, source):

@@ -8,6 +8,8 @@
 
 CLI 是本地计算工具，不是模型客户端。外部 Agent 负责理解任务、查询和填写输入；普通查询和计算命令不会自行调用付费模型。
 
+可从 [Skill 入口](../skill/SKILL.md)找到当前任务需要的说明。排轴时先查[动作耗时资料](../skill/references/data/action-timing.md)。核对完成度时，按疑问选择[教学案例](../skill/references/workflow/examples/index.md)，再针对本队查清参数、触发和适用命中。
+
 ## 2. 核对正在使用的版本
 
 使用随发行版提供的 `GenshinCalc.exe`。在小安装器所选目录或完整便携包的 `app` 子目录中打开 PowerShell。先完成[数据库安装](install.md)，再查询本版入口：
@@ -18,7 +20,7 @@ CLI 是本地计算工具，不是模型客户端。外部 Agent 负责理解任
 .\GenshinCalc.exe system check-update
 ```
 
-App 和数据库的当前发行标识可从更新状态中核对。本版应识别为 **`app-1.0.7`** 和 **`db-7.3.50-r1`**。`capabilities` 描述工具能力，`db status` 显示所用资料，`system check-update` 会尝试联系已配置的正式更新入口。使用已校验且已装好的应用和数据进行普通计算时，可离线运行。
+App 和数据库的当前发行标识可从更新状态中核对。本版应识别为 **`app-1.0.8`** 和 **`db-7.3.52-r1`**。`capabilities` 描述工具能力，`db status` 显示所用资料，`system check-update` 会尝试联系已配置的正式更新入口。使用已校验且已装好的应用和数据进行普通计算时，可离线运行。
 
 将相同版本的 `skill/SKILL.md` 和 CLI 入口交给 Agent。安装版默认读取所选安装目录下的 `data`。便携版默认读取便携包自己的 `data`。如需选择另一个已经受验的数据目录，把 `--data-dir` 放在子命令前。源码环境的计算同样须通过版本和数据库校验。详见[构建说明](build.md)。
 

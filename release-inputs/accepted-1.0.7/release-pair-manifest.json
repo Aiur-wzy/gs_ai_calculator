@@ -1,0 +1,27 @@
+{
+  "app": {
+    "app_release_id": "app-1.0.7",
+    "app_version": "1.0.7",
+    "artifact_manifest": {
+      "contract": "genshin-package-file-manifest-v1",
+      "path": "PACKAGE-FILES.sha256",
+      "sha256": "5290b0b1c585e4584216c9480dccd8410efa5d71311c58930e2b58619793b6dc"
+    },
+    "contract_sha256": "fd3757929e93c0c7686c7265061dfae02e4f8be6e68ccb2e5fb62192dd024a20",
+    "data_contract_version": 1,
+    "logic_profile": "genshin-calculation-v1",
+    "required_database_release_id": "db-7.3.50-r1"
+  },
+  "channel": "stable",
+  "contract": "genshin-release-pair-manifest-v2",
+  "database": {
+    "database_release_id": "db-7.3.50-r1",
+    "manifest_sha256": "e7dfb699ba4ad0462d5d2059294396b76776739097eabe6bf505e1262cc48f81",
+    "release_core_sha256": "8fa9a4e89f0643076d3bf1ee0222b49398fb5e460ca7b6442d7ee7c76517047d"
+  },
+  "pair_policy": "exact",
+  "pair_sequence": 15,
+  "release_pair_id": "pair-1.0.7-db-7.3.50-r1",
+  "released_at": "2026-12-14T08:11:30.080485+00:00",
+  "schema_version": 2
+}

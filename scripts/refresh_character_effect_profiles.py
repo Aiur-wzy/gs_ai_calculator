@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "src"))
 from scripts import review_effects_7350 as readable
+from scripts.review_effects_7352 import check_quill_transition
 from genshin_db import runtime_action_resource as sequences, runtime_talent_level as talents
 from genshin_db.runtime_catalog import fingerprint, resolve_pointer
 from genshin_db.runtime_limited_hit_benefit import get_runtime_limited_hit_benefit_profile
@@ -106,7 +107,7 @@ def refresh_quill(baseline, candidate, old, new):
             if transition:
                 require(prior[2] == live[2] and live[4] == readable.QUILL[idx][0],
                         "冰翎父节点、引用图或适用边界与 7.3.50 复核记录不同")
-            else:
+            elif not check_quill_transition(old, new, idx, prior, live):
                 require(prior[:3] == live[:3], "选中的冰翎完整父节点、引用目标或适用边界变化")
             compare_parameters(prior[3]["payload"], live[3]["payload"])
             proud = live[3]

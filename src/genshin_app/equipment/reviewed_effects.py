@@ -4,7 +4,11 @@ from __future__ import annotations
 import math
 
 SNAPSHOT = "770b88c8baccce9ff8923f5fbc95978671342232"
-REVIEWED_COMMITS = frozenset((SNAPSHOT, "4919a2dd6159828a24b9b9f82e60eac1fee29245"))
+REVIEWED_COMMITS = frozenset((
+    SNAPSHOT,
+    "4919a2dd6159828a24b9b9f82e60eac1fee29245",
+    "c8358b0778556b0b2fa4797281b9f9142d673ea1",
+))
 HOMA_BRANCHES = ("maximum_hp", "hp_to_atk", "low_hp_to_atk")
 HOMA_NAMES = {"maximum_hp": "生命上限提高", "hp_to_atk": "按生命上限常驻加攻", "low_hp_to_atk": "半血以下额外加攻"}
 RESOURCE_WEAPONS = {

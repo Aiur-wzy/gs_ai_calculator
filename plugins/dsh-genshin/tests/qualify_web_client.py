@@ -152,56 +152,71 @@ def main():
             install(distribution)
         else:
             (profile/"cordis.patch.yml").write_text(json.dumps([config]),encoding="utf-8")
-        proc = subprocess.Popen([*cli,"--profile","browser-qa","--no-open","--host","127.0.0.1","--port","0"],
-            stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env,
-            cwd=base if args.clean_runtime else None)
-        url = []
-        lines=[]
-        def collect():
-            for raw in iter(proc.stdout.readline,b""):
-                text=raw.decode("utf-8",errors="replace").strip()
-                token=re.search(r"https?://127\.0\.0\.1:\d+/[^\s]*",text)
-                if token and "?" in token.group(0) and not url: url.append(token.group(0))
-                lines.append(re.sub(r"https?://[^\s]+","<local URL>",text)[:350])
-        thread=threading.Thread(target=collect,daemon=True); thread.start()
-        try:
-            deadline=time.monotonic()+45
-            while proc.poll() is None and not url and time.monotonic()<deadline: time.sleep(.1)
-            if not url:
-                raise RuntimeError("Host did not advertise the authorized local URL. " + "\n".join(lines[-14:]))
-            report=output/"browser.json"
-            result=subprocess.run([args.node.resolve(strict=True),Path(__file__).with_name("browser-client.mjs"),
-                args.browser.resolve(strict=True),base/"chromium",args.native.resolve(strict=True),args.calculated.resolve(strict=True),report,
-                "kit" if args.kit_rehearsal else "cold" if args.cold_install else "available" if args.with_feed else "unconfigured", product["app"]["app_version"],
-                product["database"]["database_release_id"],"mixed" if args.legacy_host else "current",exe,db,profile],
-                input=url[0].encode(),timeout=15000 if args.kit_rehearsal else 420)
-            if not report.is_file(): raise RuntimeError("headless browser did not return evidence")
-            evidence=json.loads(report.read_bytes())
-            if args.kit_rehearsal:
-                evidence["qa_offline_archive_sha256"]=sha256(kit)
-            evidence["host_system_only_path"] = args.clean_runtime
-            evidence["manager_and_host_empty_windows_profile_paths"] = args.clean_runtime
-            if args.clean_runtime and (Path(env["LOCALAPPDATA"])/"GenshinCalcStable/data/genshin.db").exists():
-                raise RuntimeError("unexpected standalone database in the isolated install")
-            evidence["dependency_override"] = bool(args.legacy_host and args.zod)
-            if args.legacy_host:
-                evidence["legacy_host_tarball_sha256"]=sha256(args.legacy_host)
-            if args.cold_install:
-                evidence["isolated_channel_bundle_sha256"]=sha256(distribution)
-            evidence.update({"bundle_sha256":sha256(args.tarball),
-                "isolated_profile":True,"upstream_host":host_version,"user_profile_modified":False,
-                "update_source":"ephemeral signed offline QA feed" if args.with_feed else "unconfigured",
-                "windows_install_confirmation_clicked":bool(evidence.get("managed_install_completed")),
-                "harness":"plugins/dsh-genshin/tests/qualify_web_client.py",
-                "files":{role:{"bytes":path.stat().st_size,"sha256":sha256(path)}
-                    for role,path in (("native",args.native),("calculated",args.calculated))}})
-            report.write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-            print(json.dumps({"passed":evidence["passed"],"problem":evidence.get("problem"),"output":str(report)},ensure_ascii=False))
-            return result.returncode
-        finally:
-            if proc.poll() is None: proc.terminate()
-            proc.wait(timeout=15)
-            thread.join(timeout=1)
+        def exercise_host(reopen=False):
+            proc = subprocess.Popen([*cli,"--profile","browser-qa","--no-open","--host","127.0.0.1","--port","0"],
+                stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=env,
+                cwd=base if args.clean_runtime else None)
+            url = []
+            lines=[]
+            def collect():
+                for raw in iter(proc.stdout.readline,b""):
+                    text=raw.decode("utf-8",errors="replace").strip()
+                    token=re.search(r"https?://127\.0\.0\.1:\d+/[^\s]*",text)
+                    if token and "?" in token.group(0) and not url: url.append(token.group(0))
+                    lines.append(re.sub(r"https?://[^\s]+","<local URL>",text)[:350])
+            thread=threading.Thread(target=collect,daemon=True); thread.start()
+            try:
+                deadline=time.monotonic()+45
+                while proc.poll() is None and not url and time.monotonic()<deadline: time.sleep(.1)
+                if not url:
+                    raise RuntimeError("Host did not advertise the authorized local URL. " + "\n".join(lines[-14:]))
+                report=output/("reopened.json" if reopen else "browser.json")
+                test_env = dict(os.environ, GENSHIN_QA_REOPEN_REVIEW="1" if reopen else "0")
+                if reopen:
+                    test_env.pop("GENSHIN_QA_USER_SAVE",None)
+                result=subprocess.run([args.node.resolve(strict=True),Path(__file__).with_name("browser-client.mjs"),
+                    args.browser.resolve(strict=True),base/("chromium-restart" if reopen else "chromium"),
+                    args.native.resolve(strict=True),args.calculated.resolve(strict=True),report,
+                    "kit" if args.kit_rehearsal else "cold" if args.cold_install else "available" if args.with_feed else "unconfigured", product["app"]["app_version"],
+                    product["database"]["database_release_id"],"mixed" if args.legacy_host else "current",exe,db,profile],
+                    env=test_env, input=url[0].encode(),timeout=15000 if args.kit_rehearsal else 420)
+                if not report.is_file(): raise RuntimeError("headless browser did not return evidence")
+                evidence=json.loads(report.read_bytes())
+                if args.kit_rehearsal:
+                    evidence["qa_offline_archive_sha256"]=sha256(kit)
+                evidence["host_system_only_path"] = args.clean_runtime
+                evidence["manager_and_host_empty_windows_profile_paths"] = args.clean_runtime
+                if args.clean_runtime and (Path(env["LOCALAPPDATA"])/"GenshinCalcStable/data/genshin.db").exists():
+                    raise RuntimeError("unexpected standalone database in the isolated install")
+                evidence["dependency_override"] = bool(args.legacy_host and args.zod)
+                if args.legacy_host:
+                    evidence["legacy_host_tarball_sha256"]=sha256(args.legacy_host)
+                if args.cold_install:
+                    evidence["isolated_channel_bundle_sha256"]=sha256(distribution)
+                evidence.update({"bundle_sha256":sha256(args.tarball),
+                    "isolated_profile":True,"upstream_host":host_version,"user_profile_modified":False,
+                    "update_source":"ephemeral signed offline QA feed" if args.with_feed else "unconfigured",
+                    "windows_install_confirmation_clicked":bool(evidence.get("managed_install_completed")),
+                    "harness":"plugins/dsh-genshin/tests/qualify_web_client.py",
+                    "files":{role:{"bytes":path.stat().st_size,"sha256":sha256(path)}
+                        for role,path in (("native",args.native),("calculated",args.calculated))}})
+                report.write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+                print(json.dumps({"passed":evidence["passed"],"problem":evidence.get("problem"),"output":str(report)},ensure_ascii=False))
+                return result.returncode,evidence
+            finally:
+                if proc.poll() is None: proc.terminate()
+                proc.wait(timeout=15)
+                thread.join(timeout=1)
+
+        code,evidence = exercise_host()
+        if code == 0 and (evidence.get("seededTestHistory") or
+                          (evidence.get("approvedByTester") and evidence.get("receiptLinksBack"))):
+            # The first CLI and Chromium have both exited. Reuse the isolated
+            # profile only and compare the original ticket and its saved report.
+            code,reopened = exercise_host(reopen=True)
+            if code == 0 and not reopened.get("sameSavedReviewAndReport"):
+                raise RuntimeError("Missing review evidence after host restart")
+        return code
 
 
 if __name__=="__main__":

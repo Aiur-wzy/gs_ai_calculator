@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {WorkerChannel} from '../host/worker.mjs'
+import {sampleForDatabase} from '../client-src/sample/identity.mjs'
 import {readFile,writeFile,readdir} from 'node:fs/promises'
 import {dirname,join} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -77,6 +78,48 @@ async function selectAxis(label) {
 const axis=()=>evaluate(`(()=>{const el=document.querySelector('.genshin-axis');if(!el)return null;const b=el.querySelector('#timeline')?.getBoundingClientRect();
   return {rows:el.querySelectorAll('.tl-lane-label').length,marks:el.querySelectorAll('[data-event-id]').length,pixelWidth:b?.width,pixelHeight:b?.height}})()`)
 const report={schema:'dsh-plugin-browser-acceptance-v1',passed:false,rendering:'real headless Chromium',model_calls:0}
+// Exercise actual CSS layout at narrow and scaled logical sizes. Device
+// scale affects rasterization only, so reduce the CSS viewport as well.
+const journey=process.env.GENSHIN_QA_JOURNEY==='1'&&versionMode==='current'&&feed==='available'
+async function guideUnobstructed(){
+  if(!journey)return
+  await until(async()=>{
+    if(await clickVisible("document.body.innerText.includes('预览版说明')&&[...document.querySelectorAll('button')].find(x=>x.innerText==='继续')"))return false
+    if(await clickVisible("document.body.innerText.includes('添加 API Key')&&document.querySelector('button[aria-label=关闭]')"))return false
+    return evaluate(`(()=>{const el=document.querySelector('#gs-start-here button')
+      if(!el)return false
+      const b=el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))&&!document.body.innerText.includes('预览版说明')})()`)
+  },'guide reachable without a Host overlay',10)
+}
+async function testWidths(stage,original){
+  if(!journey)return
+  const results=[]
+  async function resize(width,height,deviceScaleFactor){
+    await command('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor,mobile:false})
+    await evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))")
+    await delay(240)
+  }
+  for(const size of [[960,640,1.25],[640,540,1.5],[440,648,1]]){
+    await resize(...size)
+    if(stage==='guide')await guideUnobstructed()
+    const measurement=await evaluate(`(()=>{
+      const root=document.querySelector('.genshin-dsh-workbench')
+      const read=el=>({width:el.clientWidth,overflow:Math.max(0,el.scrollWidth-el.clientWidth)})
+      const active=[root,...root.querySelectorAll('.gs-workbench-header,.gs-intro,.gs-primary,.gs-reader-tools,.gs-review-card,.gs-review,.gs-editor-bar,.gs-space-picker,.gs-assistant-control')].filter(x=>x.offsetWidth>0)
+      const controls=[...root.querySelectorAll('.gs-workbench-header button,.gs-intro button,.gs-review button,.gs-review select,.gs-reader-tools button')].filter(x=>x.offsetWidth>0)
+      const clipped=controls.filter(x=>{const box=x.getBoundingClientRect(),outer=root.getBoundingClientRect()
+        return box.left<outer.left-1||box.right>outer.right+1||x.tagName==='BUTTON'&&x.scrollWidth>x.clientWidth+2})
+      return {panel:root.clientWidth,controls:controls.length,clipped:clipped.map(b=>b.innerText.slice(0,20)),
+        overflow:active.filter(x=>read(x).overflow>2).map(x=>[x.className,read(x).overflow])}
+    })()`)
+    results.push({size,...measurement})
+    await writeFile(join(dirname(reportFile),stage+'-'+size[0]+'.png'),Buffer.from((await command('Page.captureScreenshot',{format:'png'})).data,'base64'))
+    assert.ok(measurement.controls>0 && measurement.panel>0,'workbench visible')
+  }
+  ;(report.sizes??={})[stage]=results
+  await resize(...original,1)
+}
 try{
   const endpoint=await until(async()=>{
     if(child.exitCode!==null)throw new Error('headless_browser_exited')
@@ -108,6 +151,21 @@ try{
   report.opened_more_menu=more
   await until(()=>evaluate("!!document.querySelector('main.genshin-dsh-workbench')"),'workbench')
   report.navigation=true
+  if(journey&&process.env.GENSHIN_QA_REOPEN_REVIEW==='1'){
+    const {verifyReopened}=await import('./review-journey.mjs')
+    await verifyReopened({report,reportFile,evaluate,clickText,until,clickVisible,command})
+    assert.deepEqual(errors,[])
+  }else{
+  if(feed!=='kit'&&feed!=='cold'&&versionMode!=='mixed'){
+    await until(()=>evaluate("!!document.querySelector('#gs-start-here')?.offsetWidth"),'first-run guide')
+    report.firstVisitGuide=await evaluate("document.querySelectorAll('#gs-start-here li').length")
+    assert.equal(report.firstVisitGuide,3)
+    await guideUnobstructed()
+    await writeFile(join(dirname(reportFile),'first-run.png'),Buffer.from((await command('Page.captureScreenshot',{format:'png'})).data,'base64'))
+    await testWidths('guide',[1440,900])
+    await clickText('收起指引')
+    await until(()=>evaluate("!document.querySelector('#gs-start-here')"),'collapsible guide')
+  }
   const coldInstall=feed==='cold'||feed==='kit'
   if(coldInstall){
     if(feed==='kit'){
@@ -220,14 +278,21 @@ try{
   report.first_open=await until(async()=>{const a=await axis();return a?.rows&&a?.marks&&a},'action timeline before opening any file')
   report.first_open_visible=await evaluate(`(()=>{const r=document.querySelector('.tl-axis-shell').getBoundingClientRect();return r.width>250 && r.top>=0 && r.top<innerHeight-40 && r.height>40})()`)
   assert.ok(report.first_open_visible,'timeline is visible without scrolling')
+  const sampleLink="[...document.querySelectorAll('.gs-primary button')].find(b=>b.offsetWidth&&b.innerText==='查看示例报告')"
+  if(versionMode!=='mixed'){
+    assert.ok(await evaluate("!!("+sampleLink+")"))
+    report.sampleDatabase=await until(async()=>{
+      const note=await evaluate("document.querySelector('.gs-sample-note')?.textContent")
+      return note?.includes(expectedDatabase)&&!note.includes('仅供查看')&&expectedDatabase
+    },'matched sample for the running database')
+  }
   assert.ok(await evaluate("document.querySelector('main.genshin-dsh-workbench').innerText.includes('示例')"))
   await evaluate("Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>{})))")
   const screenshot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false})
   await writeFile(join(dirname(reportFile),'workbench.png'),Buffer.from(screenshot.data,'base64'))
-  const examples={'db-7.2.54-r1':'two-noblesse.plan.json','db-7.3.50-r1':'two-noblesse-7.3.50.plan.json'}
-  const fixture=examples[expectedDatabase]
-  assert.ok(fixture,'No reviewed browser fixture for '+expectedDatabase)
-  const smallInput=fileURLToPath(new URL('../client-src/sample/'+fixture,import.meta.url))
+  const pair=sampleForDatabase(expectedDatabase)
+  assert.ok(pair,'No reviewed browser fixture for '+expectedDatabase)
+  const smallInput=fileURLToPath(new URL('../client-src/sample/'+pair.stem+'.plan.json',import.meta.url))
   const nativeCase=JSON.parse(await readFile(smallInput,'utf8'))
   const formatted=join(dirname(profile),'qa-bom-crlf.plan.json')
   await writeFile(formatted,'\ufeff'+JSON.stringify(nativeCase,null,3).replaceAll('\n','\r\n')+'\r\n',{flag:'wx'})
@@ -270,6 +335,9 @@ try{
   await clickText('查看本次结果')
   await selectAxis('伤害轴')
   report.manual_damage=await until(async()=>{const a=await axis();return a?.marks&&a},'calculated example damage timeline')
+  await clickText('打开计算报告')
+  report.calculatedReport=await until(()=>evaluate("[...document.querySelectorAll('.gs-space:not([hidden]) button')].some(b=>b.offsetWidth&&b.innerText==='查看报告三轴')"),'calculation opens the result rather than the source plan',60)
+  await clickText('快速看轴')
   report.native_input_format='UTF-8 BOM, CRLF, three-space indentation'
   if(process.env.GENSHIN_QA_FAILURE_DETAILS==='1'){
     const bad=structuredClone(nativeCase)
@@ -425,7 +493,10 @@ try{
       return {stdin:p.stdin,stdout:p.stdout,done:new Promise(resolve=>p.on('exit',exitCode=>resolve({exitCode}))),terminate:()=>p.kill()}
     }}
     const worker=new WorkerChannel(provider,{command:exe,args:['--immutable-database'],cwd:dirname(exe),database:db,stateDir:join(dir,ids[0])})
-    const session='review-navigation-qa'
+    const home=join(dirname(profile),'dsh','sessions')
+    const conversations=journey?(await readdir(home,{recursive:true}).catch(()=>[])).filter(name=>/(^|[\\/])session-[a-f0-9-]{36}$/.test(name)):[]
+    const session=conversations.length===1?conversations[0].split(/[\\/]/).at(-1):'review-navigation-qa'
+    if(journey)report.freshSessionCount=conversations.length
     let inbox
     try{
       await worker.request('runtime.hello',{})
@@ -444,7 +515,13 @@ try{
       const reviewButton=label=>`[...document.querySelectorAll('[data-region=review] button')].find(b=>b.offsetWidth>0&&!b.disabled&&b.innerText===${JSON.stringify(label)})`
       await clickText('方案审核')
       await until(()=>evaluate('!!('+reviewButton('查看结果排轴')+')'),'review axes available',40)
-      await evaluate(reviewButton('查看结果排轴')+'.click()')
+      if(await evaluate("document.body.innerText.includes('添加 API Key') && document.body.innerText.includes('开始使用')"))
+        await clickVisible("document.querySelector('button[aria-label=关闭]')")
+      await until(()=>evaluate("!document.body.innerText.includes('添加 API Key')"),'review unobstructed')
+      const selectedReview=await evaluate("document.querySelector('[data-region=review] [data-ticket]').getAttribute('data-ticket')")
+      await writeFile(join(dirname(reportFile),'review.png'),Buffer.from((await command('Page.captureScreenshot',{format:'png'})).data,'base64'))
+      await testWidths('review',[1000,760])
+      await until(()=>clickVisible(reviewButton('查看结果排轴')),'clickable review axes')
       await until(()=>evaluate("document.querySelector('.genshin-axis')?.getBoundingClientRect().width>0"),'review opens visible reader')
       report.reviewAxes={}
       for(const mode of ['动作轴','效果轴','伤害轴']){
@@ -452,20 +529,46 @@ try{
         const value=await until(async()=>{const a=await axis();return a?.marks&&a.pixelWidth>0&&a},'nonempty '+mode)
         report.reviewAxes[mode]=value.marks
       }
-      await clickText('方案审核')
+      await clickText('返回这份审核')
       await until(()=>evaluate('!!('+reviewButton('打开计算报告')+')'),'review report available')
-      await evaluate(reviewButton('打开计算报告')+'.click()')
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-region=review] [data-ticket]')].map(el=>el.dataset.ticket)"),[selectedReview])
+      await until(()=>clickVisible(reviewButton('打开计算报告')),'clickable review report')
       await until(()=>evaluate("[...document.querySelectorAll('.gs-space:not([hidden]) button')].some(b=>b.offsetWidth&&b.innerText==='查看报告三轴')"),'review opens verified report',90)
+      await until(()=>evaluate("!!document.querySelector('.gs-receipt button')?.offsetWidth"),'editor return to review')
+      await evaluate("[...document.querySelectorAll('.gs-space:not([hidden]) button')].find(b=>b.offsetWidth&&b.innerText==='查看报告三轴').click()")
+      await until(()=>evaluate("document.querySelector('.genshin-axis')?.getBoundingClientRect().width>0"),'three axes from opened report')
+      await clickText('返回这份审核')
+      await until(()=>evaluate('!!('+reviewButton('打开计算报告')+')'),'review from report axes')
+      assert.deepEqual(await evaluate("[...document.querySelectorAll('[data-region=review] [data-ticket]')].map(el=>el.dataset.ticket)"),[selectedReview])
+      report.reviewReturnByTicket=true
       const current=await inbox.status(session,run.run_id)
       assert.equal(current.state,'waiting_for_user')
       report.reviewStillPending=true
+      if(journey){
+        const {exerciseRecovery}=await import('./review-journey.mjs')
+        await exerciseRecovery({profile,hostProfile,session,initial:selectedReview,run,plan,invoke,inbox,
+          root:join(dirname(dir),'review-inbox',ids[0]),reportFile,report,
+          reviewButton,clickVisible,until,evaluate,command,clickText,selectNavigation})
+      }
     }finally{await inbox?.close();await worker.close()}
   }
+  if(versionMode!=='mixed'){
+    await clickText('快速看轴')
+    await clickText('查看内置计算示例')
+    await until(()=>clickVisible(sampleLink),'sample report link')
+    await until(()=>evaluate("[...document.querySelectorAll('.gs-space:not([hidden]) button')].some(b=>b.offsetWidth&&b.innerText==='查看报告三轴')"),'sample report verified',90)
+    report.sampleReportOpened=true
+  }
   assert.deepEqual(errors,[])
+  if(journey)for(const page of Object.values(report.sizes??{}))for(const test of page){
+    assert.deepEqual(test.overflow,[], 'unexpected horizontal scroll at '+test.size+' '+JSON.stringify(test.overflow))
+    assert.deepEqual(test.clipped,[], 'unreachable controls at '+test.size+' '+test.clipped.join(','))
+  }
   assert.equal(initialStatus,'计算引擎已连接')
   assert.equal(report.update_component_rows.length,4)
   assert.ok(report.update_component_rows.some(row=>row[0]==='计算引擎' && row[1].includes(expectedWorker)))
   assert.ok(report.update_component_rows.some(row=>row[0]==='游戏数据库' && row[1].includes(expectedDatabase)))
+  }
   report.passed=true
 }catch(error){
   report.problem=error.message

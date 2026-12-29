@@ -28,35 +28,55 @@ def _trial(jobs, owner, draft, query):
                   input_sha256=draft["input_sha256"])
 
 
-def inspect_run(jobs, owner, request):
+def inspect_run(jobs, owner, request, *, pilot_topics=(), locate_income=False, repair_profiles=False):
     if not isinstance(request, dict):
         raise WorkerError("invalid_diagnostic_query", "请用对象指定诊断范围。")
     query = dict(request)
     run = identifier(query.pop("run_id")) if "run_id" in query else None
     draft = jobs.candidate(owner)
     rev, sha = draft["revision"], draft["input_sha256"]
+    facts = {}
+    extras = {"pilot_facts": facts} if "impact" in pilot_topics else {}
+    if extras and locate_income:
+        extras["locate_income"] = True
+    if query.get("view") == "evidence":
+        # Absence of run_id deliberately requests declarations, even when a
+        # newer successful result exists. Never recover a live job here.
+        from .mechanism_evidence import inspect_evidence
+        data, source = inspect_evidence(jobs, owner, draft, run, query)
+        return _reply(data, **source)
+    if query.get("view") in ("objective_draft", "objective_trials"):
+        if run is not None:
+            raise WorkerError("invalid_diagnostic_query", "排轴取舍和配装对照只读当前输入，请省略 run_id。")
+        from .objective_read import current_objective
+        reply = _reply(current_objective(jobs, owner, draft, query, **extras), source="current_input_trial",
+                       revision=rev, input_sha256=sha)
+        if facts:
+            from .pilot_facts import attach
+            return attach(reply, facts)
+        return reply
     if query.get("view") == "application_review":
         from .application_review import inspect_application_review
         if run is not None:
-            raise WorkerError("invalid_diagnostic_query", "附着声明只读取当前输入，请省略 run_id。")
+            raise WorkerError("invalid_diagnostic_query", "附着声明只读取当前输入，不能指定历史 run_id。")
         return _reply(inspect_application_review(draft["plan"], query), source="current_input",
                       revision=rev, input_sha256=sha)
     if query.get("view") == "icd_groups":
         from .icd_groups import inspect_icd_groups
         if run is not None:
-            raise WorkerError("invalid_diagnostic_query", "附着冷却分组只读取当前输入，请省略 run_id。")
+            raise WorkerError("invalid_diagnostic_query", "附着冷却分组只读取当前输入，不能指定历史 run_id。")
         return _reply(inspect_icd_groups(draft["plan"], query), source="current_input",
                       revision=rev, input_sha256=sha)
     if query.get("view") == "buff_groups":
         from .buff_corrections import inspect_buff_groups
         if run is not None:
-            raise WorkerError("invalid_diagnostic_query", "增益分组只读取当前输入，请省略 run_id。")
+            raise WorkerError("invalid_diagnostic_query", "增益分组只读取当前输入，不能指定历史 run_id。")
         return _reply(inspect_buff_groups(draft["plan"], query), source="current_input",
                       revision=rev, input_sha256=sha)
     if query.get("view") == "hit_groups":
         from .hit_groups import inspect_hit_groups
         if run is not None:
-            raise WorkerError("invalid_diagnostic_query", "命中分组只读取当前输入，请省略 run_id。")
+            raise WorkerError("invalid_diagnostic_query", "命中分组只读取当前输入，不能指定历史 run_id。")
         return _reply(inspect_hit_groups(draft["plan"], query), source="current_input",
                       revision=rev, input_sha256=sha)
     if query.get("view") in ("energy_trials", "input_trials"):
@@ -72,7 +92,7 @@ def inspect_run(jobs, owner, request):
             raise WorkerError("matching_run_required", "当前版本还没有计算记录。可以先预检，或用 gs_run 的 list 找到历史编号，"
                               "再在 request 中指定 run_id。")
         run = row[0]
-    receipt = jobs.get(owner, run)
+    receipt = jobs.get(owner, run, repair_profiles=repair_profiles)
     same = receipt.get("input_revision") == rev and receipt["input_sha256"] == sha
     source = {"run_id": run, "state": receipt["state"], "revision": receipt.get("input_revision"),
               "input_sha256": receipt["input_sha256"], "matches_current_revision": same}
@@ -84,6 +104,49 @@ def inspect_run(jobs, owner, request):
     if receipt["state"] != "settled":
         raise WorkerError("diagnostic_result_unavailable", "该次计算尚无可读结果。请用 gs_run 的 get 查看状态。",
                           details={"run_id": run, "state": receipt["state"]})
+    if query.get("view") in ("mechanic_review", "revision_review"):
+        from genshin_app.task_evidence_scope import (
+            calculation_currency,
+            database_snapshot,
+            evidence_scope,
+        )
+
+        from .mechanic_review import inspect_mechanics
+        from .progress import _characters
+        from .revision_review import inspect_changes
+
+        def current_head():
+            with jobs.connection() as db:
+                head = db.execute("SELECT revision,sha FROM candidates WHERE owner=?", (owner,)).fetchone()
+                latest = jobs.matching_run(db, owner, rev, sha)
+                return (head and head["revision"] == rev and head["sha"] == sha and latest
+                        and latest["id"] == run and latest["state"] == "settled")
+        if (not same or not jobs.database or (draft["plan"] or {}).get("kind") != "genshin-plan"
+                or not current_head()):
+            raise WorkerError("matching_run_required", "当前稿须有对应的最新实算。历史记录请按原编号查阅。")
+        key, _, saved, _, _, _, calculated = jobs.reviewed_calculation(owner, run)
+        # Match the run and progress readers. Immutable components may live in
+        # read-only directories, while ordinary databases still need their lock.
+        with jobs.database_read_scope():
+            scope = evidence_scope(database_snapshot(jobs.database), database_path=jobs.database)
+            if (not saved.get("result_fingerprint")
+                    or saved.get("result_fingerprint") != receipt.get("receipt", {}).get("result_fingerprint")
+                    or calculation_currency(calculated, draft["plan"], scope, trusted_result=True) != "current"):
+                raise WorkerError("matching_run_required", "当前数据库、计算口径或输入与本次实算不一致。")
+            if query["view"] == "revision_review":
+                data = inspect_changes(jobs, owner, draft, run, scope, calculated, query,
+                                       status=receipt.get("calculation_status"),
+                                       can_accept=receipt.get("qualification", {}).get("can_accept"), **extras)
+            else:
+                characters, truncated = _characters(draft["plan"], jobs.database, False)
+                data = inspect_mechanics(draft["plan"], calculated, [] if truncated else characters, query)
+        if not current_head():
+            raise WorkerError("progress_changed", "对照期间主稿或运行已变化，请刷新。")
+        reply = _reply(data, source="saved_calculation", artifact_sha256=key[1], **source)
+        if facts and receipt.get("calculation_status") == "complete" and receipt.get("qualification", {}).get("can_accept") is True:
+            from .pilot_facts import attach
+            return attach(reply, facts, run=reply, fingerprint=saved["result_fingerprint"])
+        return reply
     if query.get("view") in ("hit_matches", "buff_coverage", "energy_source_trial", "energy_hit_timing",
                              "counter_window", "reaction_window"):
         from .buff_coverage import buff_coverage

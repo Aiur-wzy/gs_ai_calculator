@@ -5,6 +5,26 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {recordDocument,transition} from '../host/task-document.mjs'
 import {reviewFinding} from '../host/task-evidence.mjs'
+import {draftRelation} from '../host/draft-check.mjs'
+
+test('a calculation belongs to an exact input and unique run, regardless of list order',()=>{
+  const sha='a'.repeat(64), other='b'.repeat(64)
+  const run={run_id:'r2',input_revision:10,input_sha256:sha}
+  const row={run_id:'r2',sha,state:'settled',same_input_bytes:true,matches_current_revision:true}
+  const past={...row,run_id:'r1',sha:other,same_input_bytes:false,matches_current_revision:false}
+  const doc={revision:10,input_sha256:sha}
+  for(const rows of [[row,past],[past,row]])assert.equal(draftRelation(run,{...doc,recent_runs:rows}),'matched')
+  for(const rows of [null,[],[row,row],[past],[{...row,sha:other}],[{...row,state:'running'}],
+    [{...row,same_input_bytes:false}],[{...row,matches_current_revision:undefined}]])
+    assert.equal(draftRelation(run,{...doc,recent_runs:rows}),'unknown')
+  for(const extra of [{revision:9},{input_sha256:other},{input_sha256:sha.slice(0,12)},{revision:undefined}])
+    assert.equal(draftRelation(run,{...doc,recent_runs:[row],...extra}),'unknown')
+  assert.equal(draftRelation(run,{...doc,revision:11,recent_runs:[past]}),'changed')
+  const progress={...run,state:'settled',can_accept:true,calculation_currency:'current',calculation_status:'complete'}
+  assert.equal(draftRelation(run,{...doc,run:progress},'progress'),'matched')
+  for(const extra of [{run_id:'r1'},{input_revision:9},{input_sha256:other},{calculation_currency:'stale'},{can_accept:false},{state:'queued'}])
+    assert.equal(draftRelation(run,{...doc,run:{...progress,...extra}},'progress'),'unknown')
+})
 
 test('a committed note gets the live turn comparison without journalling the task or a second write',async()=>{
   const head={revision:3,task_revision:2,input_sha256:'input',run:{run_id:'r',state:'settled'}}
@@ -109,6 +129,42 @@ test('combat animation terms preserve the actual request, stops and ordinary que
   }
   for(const text of ['计算时用冲刺取消。取消本次任务','请停止排轴，先解释取消后摇','先别继续计算',
     '请取消计算','解释一下为什么这么排轴','如何计算伤害','是否需要拉表','cancel the simulation'])
+    assert.equal(turn(text),undefined,text)
+})
+test('a direct request to 算 damage or DPS is an instruction, not just a mention of a metric',()=>{
+  const ask=(text,task)=>taskTurn({messages:[{id:'m1',source:{kind:'user'},content:[{type:'text',text}]}]},task)
+  const sample='帮我算这四人的两轮伤害，缺少配装先问我，核对后送审。'
+  for(const text of [sample,'请算这队的伤害。','请帮我算甲、乙、丙、丁全程 40 秒的总伤害和 DPS',
+    '帮我算这队 20 秒 dps，先不送审。','帮我算下全队总伤害！','帮我算一轮，沿用当前配装。',
+    '请算一下这队的 20 秒 DPS 并送审。']){
+    assert.deepEqual(ask(text),{text,message:'m1',hash:digest(text),reset:false})
+  }
+  for(const text of ['> '+sample,'「'+sample+'」','`'+sample+'`','```\n'+sample+'\n```',
+    '示例：'+sample,'请解释“帮我算一下队伍伤害”这句话。','帮我算伤害，这句话怎么理解？',
+    '帮我算这队伤害。先不算。','帮我算这四人的伤害，暂停。','先不算，帮我算这四人的伤害。',
+    '帮我算这队的 DPS？','能帮我算这队的伤害吗','帮我算这队的伤害可以吗。','帮我算这队的伤害，这句话通顺吗',
+    '帮我算 DPS 的公式是什么意思','帮我算如何提升这队伤害','伤害和 DPS','帮我算明天的预算','帮我算一下房贷利息',
+    '帮我算这次伤害赔偿金额','帮我算 1+1','帮我算 10 USDPS']){
+    assert.equal(ask(text),undefined,text)
+    assert.equal(ask(text,{}),undefined,text)
+  }
+  for(const text of ['读取审核意见并继续修改','请按反馈修改、复算并重新送审。']){
+    assert.equal(ask(text),undefined,text)
+    assert.equal(ask(text,{})?.reset,false,text)
+    assert.equal(ask('“'+text+'”',{}),undefined,text)
+  }
+})
+test('取消 as a combat list item preserves the request without masking a separate stop',()=>{
+  const turn=text=>taskTurn({messages:[{id:'original',source:{kind:'user'},content:[{type:'text',text}]}]})
+  const request='请从空白排轴。动作间隔、取消、必要的等待和接球由你确定。'
+  for(const text of [request,'请计算，后摇、 取消 、衔接按实测安排。','帮我排轴，切人、取消、冲刺都要计时。']){
+    assert.equal(turn(text)?.text,text,text)
+    assert.equal(turn(text)?.message,'original')
+  }
+  for(const text of [request+'取消',request+'请取消当前任务。','暂停。'+request,
+    '请拉表。动作间隔、取消计算、接球。','请拉表。动作间隔、取消、别做了。',
+    '请计算。保存、取消、退出。','怎么估计排轴的动作间隔、取消、等待？',
+    '> '+request,'请计算。取消。后摇、取消、冲刺都要计时。'])
     assert.equal(turn(text),undefined,text)
 })
 test('preflight and declarations preserve incomplete and failed checks in the workflow',()=>{
@@ -252,6 +308,13 @@ test('rotation advice only directs the current input to its own evidence',()=>{
       action_inputs:{basis:'authored_actions',example_ids:{occupation:'model controlled text'}}})?.suggestion??''
   assert.match(note(7),/shortfall_window\.credits/)
   assert.match(note(7),/action_inputs/)
+  const cooldown=toolAdvice(state,'gs_candidate',{action:'preflight'},{revision:7,
+    action_inputs:{basis:'authored_actions',missing:{},example_ids:{},
+      skill_actions_without_declared_cooldown:{'action.elemental_skill':2}}})
+  assert.match(cooldown.suggestion,/未声明独立冷却/)
+  assert.doesNotMatch(cooldown.suggestion,/按组 fill/)
+  const timing=advice({...state,primary:{...state.primary,phase:'timing'}})
+  assert.match(timing.suggestion,/不在场或动作重叠.*冷却或次数不足时/)
   assert.doesNotMatch(note(7),/model controlled text/)
   assert.doesNotMatch(note(6),/shortfall_window|action_inputs/)
   assert.doesNotMatch(note(7,{document:'other'}),/shortfall_window|action_inputs/)
@@ -294,6 +357,15 @@ test('only current, typed talent evidence guides the author',()=>{
   const pending={pending_level_slots:2,items:[{candidate_level:12,actor:'unsafe'}]}
   assert.match(help('fill',2,pending).suggestion,/level_ranks.*不能直接/)
   assert.doesNotMatch(help('preflight',2,pending).suggestion,/unsafe|12/)
+  const slot={status:'pending',level_ranks:[3],candidate_level:13,declared:{13:2}}
+  const hint=(row,action='fill')=>help(action,2,{pending_level_slots:1,items:[row]}).suggestion
+  for(const action of ['fill','preflight']){
+    assert.match(hint(slot,action),/已有等级声明.*自动核验仍未完成/)
+    assert.doesNotMatch(hint(slot,action),/手填实际等级/)
+    for(const invalid of [{undeclared:1},{declared:{12:1,13:1}},{declared:{13:0}},{level_ranks:[]}]){
+      assert.match(hint({...slot,...invalid},action),/手填实际等级/)
+    }
+  }
   assert.deepEqual(help('fill',1,pending),advice(entry))
 })
 test('comparison prompts retain the primary and uncertain follow-ups do not trigger continuation',async()=>{

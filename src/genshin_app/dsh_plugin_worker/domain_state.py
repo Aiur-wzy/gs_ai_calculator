@@ -61,7 +61,7 @@ def publish(db, owner, revision, sha, staged):
 
 
 @contextmanager
-def workspace(jobs, owner, revision, document=None, *, required=False):
+def workspace(jobs, owner, revision, document=None, *, required=False, create=True):
     from genshin_app.agent_chat.artifact_candidate import ArtifactCandidateSession
     from genshin_app.agent_chat.candidate import CandidateSession
 
@@ -92,7 +92,7 @@ def workspace(jobs, owner, revision, document=None, *, required=False):
                 raise WorkerError("checkpoint_changed", "输入与保存的依据不一致，不能沿用确认。")
         elif required:
             raise WorkerError("checkpoint_missing", "当前修订没有可沿用的依据。")
-        elif document is None:
+        elif document is None or not create:
             yield None
             return
         else:

@@ -127,6 +127,14 @@ def get_runtime_status(db_path, version_line="release"):
         return {"version_line": version_line, **runtime_datasets(conn)[COMPONENT]["lines"][version_line]}
 
 
+def bind_source_cache(conn, db_path, line):
+    """Share the bounded _Nodes cache across readers of one line in one transaction."""
+    cache = borrow_read_cache(db_path, COMPONENT)
+    if cache is not None:
+        conn.runtime_source_cache = cache.setdefault((line, "sources"), collections.OrderedDict())
+    return cache
+
+
 @contextmanager
 def _read(db_path, line, expected=None):
     validate_line(line)
@@ -136,7 +144,7 @@ def _read(db_path, line, expected=None):
         raise RuntimeConfigError("运行配置数据库不存在", "dataset_unavailable", 409)
     with equipment_read_session(db_path):
         conn = borrow_read_connection(db_path)
-        cache = borrow_read_cache(db_path, COMPONENT)
+        cache = bind_source_cache(conn, db_path, line)
         state = cache.get(line)
         if state is None:
             state = runtime_datasets(conn)[COMPONENT]["lines"][line]
@@ -149,7 +157,6 @@ def _read(db_path, line, expected=None):
             if source_commit is not None and source_commit != state["upstream_commit"]:
                 raise RuntimeConfigError("运行配置与角色/装备不属于同一commit", "mixed_snapshot", 500)
             cache[line] = state
-        conn.runtime_source_cache = cache.setdefault((line, "sources"), collections.OrderedDict())
         if expected is not None and expected != state["snapshot_id"]:
             raise RuntimeConfigError("运行配置snapshot已变化", "snapshot_changed", 409, state)
         yield conn, {"version_line": line, **state}

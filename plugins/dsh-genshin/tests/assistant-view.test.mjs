@@ -15,7 +15,7 @@ function fixture(t) {
     switchMode(sessionId,mode,version) {
       calls.push(['change',sessionId,mode,version])
       if((states.get(sessionId)?.version??0)!==version)throw Error('assistant_mode_changed')
-      const row={sessionId,mode,version:version+1,available:true,
+      const row={sessionId,mode:mode==='guided'?'build':mode,...(mode==='guided'?{guided:true}:{}),version:version+1,available:true,
         task:{revision:3,stage:'正在核对',document:'甲',turns:['private']}}
       states.set(sessionId,row)
       return row
@@ -25,8 +25,78 @@ function fixture(t) {
   const service=registerPluginView(ctx,class{},null,null,null,null,null,assistant)
   const client=(peer=owner(),signal=new AbortController().signal)=>Object.assign(Object.create(service),
     {ctx:{invocation:{peer,signal}}})
-  return {client,states,calls}
+  return {client,states,calls,assistant}
 }
+
+test('pending review refresh is scoped to the owner, session and still-visible request',{skip:process.platform!=='win32'},async t=>{
+  const {client,states,assistant}=fixture(t)
+  const a=client()
+  states.set('A',{sessionId:'A',mode:'flow',version:1,available:true,executionState:'waiting_user',
+    flowVersion:1,supportedModes:['build','flow'],task:{stage:'已送审',revision:1},
+    flow:{phase:'deliver',calculation:'current',checks:'partial',next:'等待审核',handoff:'waiting_for_user'}})
+  const reads=[]
+  let pending=Promise.resolve('expired')
+  assistant.pendingDecision=id=>{reads.push(id);return pending}
+  assert.equal(client({...owner(),interactions:'observe'}).assistantStatus('A').reason,'confirmation_unavailable')
+  assert.deepEqual(reads,[])
+  const expired=await a.assistantStatus('A')
+  assert.equal(expired.flow.handoff,'expired')
+  assert.equal(expired.flow.calculation,'current')
+  assert.equal(expired.flow.checks,'partial')
+  assert.notEqual(expired.executionState,'waiting_user')
+  assert.match(expired.task.stage,/过期/)
+  const held=Promise.withResolvers()
+  pending=held.promise
+  const previous=a.assistantStatus('A')
+  assert.equal(a.assistantStatus('B').sessionId,'B')
+  held.resolve('applied')
+  assert.equal((await previous).reason,'assistant_mode_changed')
+  assert.equal(a.switchAssistantMode('B','build',0).version,1)
+  assert.deepEqual(reads,['A','A'])
+  const signal=new AbortController()
+  const reading=client(owner(),signal.signal).assistantStatus('A')
+  signal.abort()
+  assert.equal((await reading).reason,'assistant_disconnected')
+})
+
+test('flow selection requires capability on that window and projects only bounded public evidence',{skip:process.platform!=='win32'},t=>{
+  const {client,states}=fixture(t),a=client(),b=client()
+  a.assistantStatus('q')
+  assert.equal(a.switchAssistantMode('q','flow',0).reason,'assistant_mode_invalid')
+  states.set('q',{sessionId:'q',mode:'flow',version:3,available:true,guided:false,executionState:'active',
+    supportedModes:['build','flow','malformed'],flowVersion:1,
+    task:{revision:2,stage:'已计算',turns:['private']},
+    flow:{phase:'review',checks:'executed',calculation:'current',handoff:'not_requested',draftRevision:8,
+      overview:'报告截止 22 秒',next:'对照变化',facts:['a','b','c','private'],run_id:'private',read:{input_sha256:'private'}}})
+  const view=a.assistantStatus('q')
+  assert.deepEqual(view.supportedModes,['build','flow'])
+  assert.equal(view.flow.draftRevision,8)
+  assert.equal(view.flow.overview,'报告截止 22 秒')
+  assert.doesNotMatch(JSON.stringify(view),/private|sha256|run_id/)
+  b.assistantStatus('q')
+  assert.equal(a.switchAssistantMode('q','build',3).version,4)
+  assert.equal(b.switchAssistantMode('q','build',3).reason,'assistant_mode_changed')
+})
+
+test('guided mode projects only safe counts, never the task or next tool arguments',{skip:process.platform!=='win32'},t=>{
+  const {client,states}=fixture(t),a=client()
+  a.assistantStatus('q')
+  const guided=a.switchAssistantMode('q','guided',0)
+  assert.equal(guided.mode,'build')
+  assert.equal(guided.guided,true)
+  const task=states.get('q').task
+  task.draftRevision=7
+  task.check={relation:'matched',draft_revision:7,result_revision:7,reported_hits:0,
+    input_sha256:'private',next:{args:{run_id:'private'}}}
+  const visible=a.assistantStatus('q')
+  assert.equal(visible.task.draftRevision,7)
+  assert.equal(visible.task.check.reported_hits,0)
+  assert.doesNotMatch(JSON.stringify(visible),/private|run_id|turns/)
+  task.check.relation='unknown'
+  assert.equal(a.assistantStatus('q').task.check.reported_hits,undefined)
+  task.check.relation='injected'
+  assert.equal(a.assistantStatus('q').task.check,undefined)
+})
 
 test('mode endpoints reject non-owners, non-interactive calls and closed peers before looking up a session',t=>{
   const {client,calls} = fixture(t)

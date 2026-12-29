@@ -65,10 +65,11 @@ async function upload(api:any, job:Job, bytes:Uint8Array<ArrayBuffer>, check:()=
   let offset=0
   while(offset<bytes.length) {
     check()
-    progress('正在传入原生方案… '+Math.floor(offset*100/bytes.length)+'%')
+    progress('正在传入方案… '+Math.floor(offset*100/bytes.length)+'%')
     const data=base64(bytes.subarray(offset,offset+192*1024))
     const {received}=value(await workbenchMethod(api,'uploadCalculation',job.ticket,digest,bytes.length,offset,data))
-    if(!Number.isSafeInteger(received) || received<=offset || received>bytes.length) throw new Error('方案分段回执不连续，请重试。')
+    check()
+    if(!Number.isSafeInteger(received) || received<=offset || received>bytes.length) throw new Error('方案没有完整传入，请重试。')
     offset=received
   }
   return digest
@@ -80,10 +81,12 @@ function newJob(source:object):Job {
   return job
 }
 export function Calculation({remote,nativeCopy=false,source,sourceBytes,displayed,enabled,connecting,onCalculated,onInput}:{
-  remote:any;nativeCopy?:boolean;source:object;sourceBytes?:Uint8Array<ArrayBuffer>;displayed?:object;enabled:boolean;connecting:boolean;onCalculated:(snapshot:any)=>void;onInput:()=>void
+  remote:any;nativeCopy?:boolean;source:object;sourceBytes?:Uint8Array<ArrayBuffer>;displayed?:object;enabled:boolean;connecting:boolean;onCalculated:(snapshot:any,bytes?:Uint8Array<ArrayBuffer>)=>void;onInput:()=>void
 }) {
   const [busy,setBusy]=useState(false)
   const [cancelling,setCancelling]=useState(false)
+  const [saving,setSaving]=useState(false)
+  const [saveMessage,setSaveMessage]=useState('')
   const [notice,setNotice]=useState('')
   const [error,setError]=useState('')
   const [,refresh]=React.useReducer(n=>n+1,0)
@@ -100,7 +103,8 @@ export function Calculation({remote,nativeCopy=false,source,sourceBytes,displaye
     active.current=true
     const key=++generation.current
     function check() {if(key!==generation.current) throw new Error('stale_workbench')}
-    setBusy(true);setCancelling(false);setError('')
+    setBusy(true);setCancelling(false);setError('');setSaveMessage('')
+    setNotice('正在核对输入…')
     try {
       let receipt
       if(job.runId) {
@@ -117,7 +121,8 @@ export function Calculation({remote,nativeCopy=false,source,sourceBytes,displaye
       }
       check()
       while(['queued','running','cancelling'].includes(receipt.state)) {
-        setNotice(({queued:'等待计算…',running:'本机引擎正在计算…',cancelling:'正在取消计算…'} as Record<string,string>)[receipt.state])
+        setNotice(({queued:'已排队，正在等待本机引擎…',running:'本机引擎正在计算…',cancelling:'正在取消计算…'} as Record<string,string>)[receipt.state])
+        if(receipt.state==='cancelling')setCancelling(true)
         await new Promise(r=>setTimeout(r,750))
         check()
         receipt=value(await workbenchMethod(api,'calculationStatus',job.ticket,job.runId))
@@ -126,14 +131,14 @@ export function Calculation({remote,nativeCopy=false,source,sourceBytes,displaye
       job.receipt=receipt
       if(receipt.state!=='settled') {
         job.terminal=true
-        if(receipt.state==='cancelled'){setNotice('计算已取消。');return}
+        if(receipt.state==='cancelled'){setNotice('计算已取消。输入已保留，可以再次计算。');return}
         throw new Error(receipt.error?.message || explain(receipt.error?.details?.cause_reason || receipt.error?.code, '计算未完成，请检查原生输入。'))
       }
       if(receipt.calculation_status!=='complete' || receipt.qualification?.can_accept!==true) {
         job.terminal=true
         const issues=(receipt.qualification?.issues || []).slice(0,3)
           .map((i:any)=>i.message || i.code).filter(Boolean)
-        throw new Error('当前输入仅得到诊断结果。'+issues.join('；'))
+        throw new Error('本次未得到完整结果。请检查输入后重新计算。'+issues.join('；'))
       }
       const artifact=receipt.artifacts?.find((a:any)=>a.role==='calculated')
       if(!artifact) throw new Error(reasons.artifact_unavailable)
@@ -149,7 +154,7 @@ export function Calculation({remote,nativeCopy=false,source,sourceBytes,displaye
       },FILE_LIMIT_BYTES)
       check()
       const snapshot=readPlanFile(bytes)
-      handlers.current.onCalculated(snapshot)
+      handlers.current.onCalculated(snapshot,bytes)
       job.snapshot=snapshot
       job.bytes=bytes
       job.showing=true
@@ -172,12 +177,23 @@ export function Calculation({remote,nativeCopy=false,source,sourceBytes,displaye
     const key=generation.current
     setCancelling(true)
     try{value(await workbenchMethod(api,'cancelCalculation',job.ticket,job.runId))}
-    catch(e:any){if(key===generation.current){setError(e.message || '取消未成功。');setCancelling(false)}}
+    catch(e:any){if(key===generation.current&&!job.receipt){setError(e.message || '取消未成功。');setCancelling(false)}}
+  }
+  async function save(job:Job){
+    if(!job.bytes||saving)return
+    const bytes=job.bytes
+    setSaving(true);setSaveMessage('请选择保存位置。')
+    try{
+      const done=await saveReviewFile('排轴.calculated.json',async()=>bytes,nativeCopy?{api,source:'calculation',ticket:job.ticket,runId:job.runId}:undefined)
+      setSaveMessage(done)
+    }catch(e){
+      setSaveMessage(e instanceof Error?e.message:'未能保存计算包，请检查文件位置。')
+    }finally{setSaving(false)}
   }
   function switchView(job:Job) {
     try{
       if(showingResult) handlers.current.onInput()
-      else handlers.current.onCalculated(job.snapshot)
+      else handlers.current.onCalculated(job.snapshot,job.bytes)
       job.showing=!showingResult;refresh();setError('')
     }catch(e:any){setError(e.message || '视图打开失败。')}
   }
@@ -187,14 +203,16 @@ export function Calculation({remote,nativeCopy=false,source,sourceBytes,displaye
     void follow(!current || current.terminal || current.snapshot ? newJob(source) : current)
   }
   const summary=current?.snapshot && current.receipt?.summary
-  return <section aria-label="本机引擎计算">
-    <button disabled={busy||!enabled} onClick={start}>
-      {current?.snapshot?'重新计算':'计算当前方案'}</button>
+  const resume=!!current?.runId&&!current.terminal&&!current.snapshot
+  return <section className="gs-calculation" aria-label="本机引擎计算">
+    <button className="gs-calculate" disabled={busy||saving||!enabled} onClick={start}>
+      {busy?'计算中…':current?.snapshot?'重新计算':resume?'继续查看本次计算':'计算当前方案'}</button>
     {busy && current?.runId && !current.receipt && <button disabled={cancelling} onClick={()=>void cancel(current)}>取消计算</button>}
-    {current?.bytes&&<button disabled={busy} onClick={()=>void saveReviewFile('排轴.calculated.json',async()=>current.bytes!,nativeCopy?{api,source:'calculation',ticket:current.ticket,runId:current.runId}:undefined).then(setNotice).catch(e=>setNotice(e instanceof Error?e.message:'保存未完成，请检查文件位置。'))}>保存完整计算包</button>}
+    {current?.bytes&&<button disabled={busy||saving} onClick={()=>void save(current)}>保存完整计算包</button>}
     {current?.snapshot && <button disabled={busy} onClick={()=>switchView(current)}>{showingResult?'返回原始输入':'查看本次结果'}</button>}
-    <p role="status">{notice || (current?.snapshot?'计算完成。':connecting?'正在连接本机插件…':'')}{summary && typeof summary.total_damage==='number' &&
+    <p role="status" data-loading={busy||connecting}>{notice || (current?.snapshot?'计算完成。':connecting?'正在连接本机插件…':'')}{summary && typeof summary.total_damage==='number' &&
       <> 总伤 {numbers.format(summary.total_damage)}{typeof summary.dps==='number' && <> · DPS {numbers.format(summary.dps)}</>}</>}</p>
+    {saveMessage&&<p role="status" data-loading={saving}>{saveMessage}</p>}
     {error && <p role="alert">{error}</p>}
     <RunProblems receipt={current?.receipt}/>
   </section>

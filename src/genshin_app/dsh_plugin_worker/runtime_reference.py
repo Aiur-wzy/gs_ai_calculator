@@ -103,9 +103,19 @@ def attack_origins(db, request):
 
 
 def counter_origins(db, request):
+    from functools import partial
+
     from .counter_references import COUNTER_GUIDE, counter_groups
 
-    return _origins(db, request, usage=COUNTER_GUIDE, project=counter_groups, optional=("key",))
+    if not isinstance(request, dict) or "examples" not in request:
+        return _origins(db, request, usage=COUNTER_GUIDE, project=counter_groups, optional=("key",))
+    if request["examples"] is not True or "key" in request or request.get("offset", 0) != 0:
+        raise WorkerError("invalid_request", "仅在第一页计数目录可指定 examples=true。详情及翻页请去掉此字段。")
+    base = {k: v for k, v in request.items() if k != "examples"}
+    result = _origins(db, base, usage=COUNTER_GUIDE, project=partial(counter_groups, examples=True))
+    if "examples" not in result:
+        result["examples"] = {"status": "no_roots", "game_facts_verified": False, "items": []}
+    return result
 
 
 def _origins(db, request, *, usage, project=None, optional=()):

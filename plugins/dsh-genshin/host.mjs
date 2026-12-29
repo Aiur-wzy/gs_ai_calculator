@@ -14,6 +14,27 @@ import { createCalculations, uiSessionPrefix } from './host/calculation.mjs'
 export const name = 'genshin-calculator'
 export const inject = ['skills', 'tools', 'subprocess', 'profileContext']
 const manifest = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
+const standardFlow = JSON.parse(await readFile(new URL('./host/flow/defaults.json', import.meta.url), 'utf8'))
+
+// Older managed profiles can retain the 0.2.0 updates-only patch. Keep the
+// same defaults there and in a fresh stable install, without editing the
+// user's profile, changing their mode or filling in a pinned lab experiment.
+export function assistantOptions({updates, assistant = {}, flowDefaults = standardFlow, worker} = {}) {
+  if (assistant?.allowFlow === false || assistant === false) return assistant
+  const stable = updates?.channel === 'stable'
+  const pinned = worker && (!stable || Object.keys(standardFlow).some(k => Object.hasOwn(assistant ?? {}, k)))
+  if (pinned || (updates?.channel && !stable)) return assistant ?? {}
+  assistant ??= {}
+  const options = {...assistant, scopedFlowSupport: true}
+  for (const group of Object.keys(standardFlow)) {
+    const overrides = assistant[group]
+    const defaults = flowDefaults?.[group]
+    if (overrides === undefined) options[group] = defaults
+    else if (overrides && typeof overrides === 'object' && !Array.isArray(overrides))
+      options[group] = {...defaults, ...overrides}
+  }
+  return options
+}
 const methods = ['action.request','action.status','candidate.assist','candidate.summary','candidate.research','data.query','candidate.change','candidate.history','candidate.inspect','run.list', 'candidate.edit', 'candidate.read', 'candidate.preflight', 'run.submit',
   'run.get', 'run.cancel', 'artifact.read', 'artifact.review', 'whiteboard.review',
   'candidate.progress','candidate.author','candidate.arrange','candidate.fill']
@@ -40,6 +61,7 @@ export async function apply(ctx, config = {}) {
   const workerState = join(root, 'work', profileId)
   const channels = new Set()
   const bindings = new Map(), jobs = new Map()
+  let activeDomain
   let stopped = false
 
   function spawn(location, stateDir) {
@@ -121,10 +143,11 @@ export async function apply(ctx, config = {}) {
       if (bindings.get(key) === binding) bindings.delete(key)
       return connect(role)
     }
+    if(role==='domain')activeDomain=connected
     return connected
   }
   // Only the Host confirmation flow is allowed to call private write methods.
-  async function invoke(sessionId, method, params, operationId, signal, selectedGeneration) {
+  async function invoke(sessionId, method, params, operationId, signal, selectedGeneration, delivery) {
       signal?.throwIfAborted()
       if (typeof sessionId !== 'string' || !sessionId) throw new Error('dsh_session_required')
       const owner = jobs.get(params?.run_id ?? params?.review?.run_id)
@@ -138,12 +161,14 @@ export async function apply(ctx, config = {}) {
       if(!connected.hello.methods.includes(method)) throw Object.assign(new Error("worker_incompatible"),{code:"worker_incompatible"})
       const { channel } = connected
       const { scope_id } = await channel.request('domain.bind', { session_id: sessionId }, null, null, signal)
-      const result = await channel.request(method, params, scope_id, operationId, signal)
+      if(delivery)delivery.runtime=connected.hello
+      const result = await channel.request(method, params, scope_id, operationId, signal,delivery)
       if (method === 'run.submit' && result.run_id) jobs.set(result.run_id, { sessionId, connected })
       if (method === 'run.get' && !['queued','running','cancelling'].includes(result.state)) jobs.delete(params.run_id)
       return result
   }
-  const inbox = createInbox(join(root,'review-inbox',profileId),invoke)
+  const inbox = createInbox(join(root,'review-inbox',profileId),invoke,
+    (id,result)=>assistant.syncReview(id,result))
   const calculations = createCalculations(invoke)
   function agentSession(id) {
     if (typeof id !== 'string' || !id || id.startsWith(uiSessionPrefix) || id.startsWith('desktop-editor:')) throw new Error('dsh_session_required')
@@ -152,14 +177,27 @@ export async function apply(ctx, config = {}) {
   const domain = {
     remember:(id,name)=>inbox.remember(agentSession(id),name),
     documents:(id,before)=>inbox.documents(agentSession(id),before),
-    updates, submitForReview:(id,run,signal)=>inbox.submit(agentSession(id),run,signal),
-    submitDraft:(id,revision,signal)=>inbox.submit(agentSession(id),null,signal,revision),
+    observesDelivery:true,
+    updates, submitForReview:(id,run,signal,gate,delivery)=>inbox.submit(agentSession(id),run,signal,undefined,gate,delivery),
+    submitDraft:(id,revision,signal,gate,delivery)=>inbox.submit(agentSession(id),null,signal,revision,gate,delivery),
     reviewStatus:(id,run)=>inbox.status(agentSession(id),run),
     componentStatus:async force=>(await view(force)).updates,
     hello: async () => (await connect()).hello,
-    async request(sessionId, method, params, operationId, signal) {
+    // Opaque to the model. The handshake belongs to a single worker channel.
+    runtimeIdentity:()=>!stopped && activeDomain && !activeDomain.historyOnly && !activeDomain.channel.closed
+      ? activeDomain.hello : null,
+    // Recovery must work against the same worker as the failed request.
+    // A retained old run cannot advertise methods for the current draft.
+    diagnosticCapabilities(session,run) {
+      const pinned=jobs.get(run)
+      if(stopped || !activeDomain || activeDomain.historyOnly || activeDomain.channel.closed ||
+        (pinned && pinned.sessionId===session && !pinned.connected.channel.closed && pinned.connected!==activeDomain))
+        return null
+      return activeDomain.hello
+    },
+    async request(sessionId, method, params, operationId, signal,delivery) {
       if (!methods.includes(method)) throw new Error('unsupported_domain_method')
-      return invoke(agentSession(sessionId),method,params,operationId,signal)
+      return invoke(agentSession(sessionId),method,params,operationId,signal,undefined,delivery)
     },
   }
   const unavailable = (error, fallback) => ({ state: 'unavailable', error: ['worker_unconfigured', 'worker_incompatible',
@@ -207,10 +245,11 @@ export async function apply(ctx, config = {}) {
   }
   // Local cached status remains usable offline. The service throttles repeat discovery.
   if(config.updates?.indexUrl||config.updates?.noticeUrl)void updates.check().catch(()=>{})
+  const assistant = createAssistant(ctx,domain,join(root,'assistant',profileId),assistantOptions(config))
+  domain.assistantModeStatus=agent=>assistant.modeReceipt(agent)
   ctx.provide('genshinPlugin', domain)
   const installed = createRequire(profile.installAnchor)
   const protocol = await import(pathToFileURL(installed.resolve('@deepseek-ai/dsh-typert-protocol')).href)
-  const assistant = createAssistant(ctx,domain,join(root,'assistant',profileId),config.assistant)
   registerPluginView(ctx, protocol.TypertRemoteService, view, updates, inbox, calculations, invoke,assistant)
   registerTools(ctx,domain,assistant)
   assistant.mount()

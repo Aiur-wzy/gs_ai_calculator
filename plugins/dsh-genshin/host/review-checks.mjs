@@ -13,17 +13,21 @@ const wording = {
   pending_slots:n=>n+' 个已用技能的等级仍需对照原文确认。'
 }
 
-export function reviewFocus(value) {
+export function reviewHints(value) {
   if(value?.version!==1 || value.acceptance_effect!=='none')return
-  if(value.scope==='historical')return ['这份报告来自另一版资料或计算规则，未用当前版本重判。']
-  if(value.scope==='unavailable')return ['未能提取本次复核提示，请查看原始报告。']
+  if(value.scope==='historical')return [{code:'historical',text:'这份报告来自另一版资料或计算规则，未用当前版本重判。'}]
+  if(value.scope==='unavailable')return [{code:'unavailable',text:'未能提取本次复核提示，请查看原始报告。'}]
   if(!['current','partial'].includes(value.scope) || !value.counts ||
       typeof value.counts!=='object'||Array.isArray(value.counts))return
   const lines=[]
   for(const [key,render] of Object.entries(wording)){
     const n=value.counts[key]
-    if(Number.isSafeInteger(n)&&n>0)lines.push(render(n))
+    if(Number.isSafeInteger(n)&&n>0)lines.push({code:key,count:n,text:render(n)})
   }
-  if(value.scope==='partial')lines.push('部分检查缺少依据或只覆盖了部分分组，请查原始记录。')
+  if(value.scope==='partial')lines.push({code:'partial',text:'部分检查缺少依据或只覆盖了部分分组，请查原始记录。'})
   return lines
+}
+
+export function reviewFocus(value) {
+  return reviewHints(value)?.map(item=>item.text)
 }

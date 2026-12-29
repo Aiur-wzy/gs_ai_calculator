@@ -2,6 +2,8 @@
 
 适用于 `connection_kind=native_api, runtime_generation=dsh_v2`。当前 `workflow=artifact` 使用[工作法](../workflow/index.md)。历史 Python／staged 只用于对应旧环境。
 
+用户允许参考时，遇到跨轮接球、条件增益或改轴后的复核问题，可用 `gs_read_skill` 读取[异队示范目录](../workflow/examples/index.md)，传 `{"resource":"references/workflow/examples/index.md"}`。只借用核对方法，按本次方案与当前资料另作判断。
+
 ## 实际能力
 
 工具以本次真实目录为准，短上下文的capabilities与实际下发schema应一致。GUI方法不是可直接调用的runtime action；有疑问先按能力索引定向读合同。上下文说有gs工具而实际函数里没有，是系统发布错误，不能据此断言数据库缺失或要求用户改回staged。

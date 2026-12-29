@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import copy
-import math
+import json
 import re
+from decimal import Decimal, Inexact, localcontext
+
+from genshin_engine.rotation_port import TICKS
 
 from .equipment.schema import PlanError
 from .input_editing import at, patch_input, resolve_operation, tokens
@@ -15,8 +18,42 @@ def _invalid(message, **details):
     raise PlanError(message, "authoring_fragment_invalid", details)
 
 
-def _number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+def _seconds(value, path):
+    if type(value) not in (int, float) or not 0 <= value <= 10**9:
+        _invalid("时点须为非负有限数字，且不超过 10 亿秒。", path=path, before=value)
+    return Decimal(str(value))
+
+
+def _ticks(value, path):
+    scaled = _seconds(value, path) * TICKS
+    if scaled != scaled.to_integral_value():
+        _invalid("时点须精确到整数微秒。", path=path, before=value)
+    return int(scaled)
+
+
+def _shifted(value, pointer, delta):
+    parts = tokens(pointer)
+    # The scheduler consumes ticks. Unscheduled extension data may use finer
+    # decimal timestamps, for which only an exactly representable sum is safe.
+    scheduled = parts[0] in {"rotation_model", "mechanics_model"} or parts[:2] in (
+        ["manual_template", "hits"], ["manual_template", "buffs"])
+    if scheduled:
+        target = Decimal(_ticks(value, pointer) + delta) / TICKS
+    else:
+        with localcontext() as context:
+            context.traps[Inexact] = True
+            try:
+                target = _seconds(value, pointer) + Decimal(delta) / TICKS
+            except Inexact:
+                _invalid("平移结果无法无损表示。", path=pointer, before=value)
+    if delta == 0:
+        return value
+    if not 0 <= target <= 10**9:
+        _invalid("平移结果超出 0 至 10 亿秒。", path=pointer, before=value, delta_us=delta)
+    after = int(target) if type(value) is int and target == target.to_integral_value() else float(target)
+    if json.loads(json.dumps(after), parse_float=Decimal, parse_int=Decimal) != target:
+        _invalid("平移结果无法无损表示。", path=pointer, before=value, delta_us=delta)
+    return after
 
 
 def _batch(plan, request, report):
@@ -42,9 +79,12 @@ def _batch(plan, request, report):
         try:
             changed, found = build_fragment(plan, nested, composition_report=report)
         except PlanError as error:
+            recovery = ("将前序编辑与刷新分开预览。确认前序改动后重新读取新稿的 /effect_bindings，再预览刷新。"
+                        if error.reason == "authoring_composition_stale" else
+                        error.details.get("recovery") if isinstance(error.details, dict) else None)
             raise PlanError(str(error), error.reason,
                             {"step_id": step["id"], "step_index": index, "cause": error.details,
-                             "writes": False, "recovery": "修正此步后重新预览整批；此前步骤尚未写入候选。"}) from error
+                             "writes": False, "recovery": recovery or "修正此步后重新预览整批。此前步骤尚未写入候选。"}) from error
         plan.update(changed)
         gaps.extend({"step_id": step["id"], **row} for row in found)
     return plan, gaps
@@ -58,12 +98,11 @@ def _move(plan, payload):
     if not isinstance(rows, list):
         _invalid("现有动作列表不是数组；请先用普通编辑修复结构。", path="/rotation_model/actions")
     matches = [(i, row) for i, row in enumerate(rows) if isinstance(row, dict) and row.get("id") == identity]
-    if not isinstance(identity, str) or not identity or len(matches) != 1 or not _number(start) or start < 0:
-        _invalid("需要唯一的现有动作ID及非负有限start。", action_id=identity, matches=len(matches), path="payload.start")
+    if not isinstance(identity, str) or not identity or len(matches) != 1:
+        _invalid("需要唯一的现有动作ID。", action_id=identity, matches=len(matches), path="payload.action_id")
     index, action = matches[0]
-    if not _number(action.get("start")):
-        _invalid("原动作没有明确start，不能推算相对时差；请直接填写动作。", action_id=identity)
-    delta = start - action["start"]
+    root = f"/rotation_model/actions/{index}"
+    delta = _ticks(start, "payload.start") - _ticks(action.get("start"), root + "/start")
     bindings = payload.get("relative_bindings", [])
     if not isinstance(bindings, list) or len(bindings) > 1024:
         _invalid("relative_bindings须为至多1024条明确字段绑定。", path="payload.relative_bindings")
@@ -73,23 +112,26 @@ def _move(plan, payload):
         if pointer in paths:
             _invalid("同一时间字段被绑定两次，未重复平移。", path=pointer)
         value = at(plan, tokens(pointer))
-        if not _number(value) or not _number(value + delta) or value + delta < 0:
-            _invalid("平移需要已有有限时间且结果非负。", path=pointer, before=value, delta=delta)
-        operations.append({"op": "replace", "path": pointer, "value": value + delta})
+        operations.append({"op": "replace", "path": pointer, "value": _shifted(value, pointer, delta)})
         paths.add(pointer)
 
     for field in ("start", "occupation_end", "switch_allowed_at"):
-        if field in action:
-            shift(f"/rotation_model/actions/{index}/{field}")
+        if action.get(field) is not None:
+            shift(f"{root}/{field}")
     for bi, binding in enumerate(bindings):
         if (not isinstance(binding, dict) or set(binding) != {"collection", "id", "fields"}
                 or not isinstance(binding.get("fields"), list) or not binding["fields"]
                 or any(not isinstance(field, str) or field not in TIME_FIELDS for field in binding["fields"])):
             _invalid("每项绑定需collection、id、fields；fields仅可指明现有时间字段。", path=f"payload.relative_bindings/{bi}")
-        for field in binding["fields"]:
-            resolved = resolve_operation(plan, {"op": "replace", "path": "/" + field,
-                "selector": {"collection": binding["collection"], "id": binding["id"]}})
-            shift(resolved["path"])
+        try:
+            for field in binding["fields"]:
+                resolved = resolve_operation(plan, {"op": "replace", "path": "/" + field,
+                    "selector": {"collection": binding["collection"], "id": binding["id"]}})
+                shift(resolved["path"])
+        except PlanError as error:
+            details = error.details if isinstance(error.details, dict) else {}
+            raise PlanError(str(error), error.reason, {"path": f"payload.relative_bindings/{bi}",
+                            **details, "binding_index": bi, "field": field}) from error
     # These are review hints, never invented links. Relative hit patterns and
     # action_delay triggers are deliberately unchanged and expand at execution.
     gaps = []

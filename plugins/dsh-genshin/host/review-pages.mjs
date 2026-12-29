@@ -6,7 +6,7 @@ const invalid = () => new Error('review_batch_invalid：批量只传 request.req
 const MAX_QUERY = 32 * 1024
 const MAX_REPLY = 96 * 1024
 
-export async function reviewPages({run_id, request}, invoke) {
+export async function reviewPages({run_id, request, document}, invoke) {
   if (!request || !Object.hasOwn(request, 'requests')) {
     return invoke('artifact.review', {run_id, ...(request === undefined ? {} : {request})})
   }
@@ -39,11 +39,17 @@ export async function reviewPages({run_id, request}, invoke) {
       throw new Error('review_batch_changed：无法确认这些页面来自同一份计算包。请核对运行编号，或逐项查看。')
     }
     digest = sha
+    // Batches keep the original per-page budget and pagination. The optional
+    // sample is available when reading a single summary or hits page.
+    if(Object.hasOwn(result,'effect_evidence')){
+      const {effect_evidence,...original}=result
+      result=original
+    }
     const size = bytes(result)
     if (size > remaining) {
       // The retained run is already an immutable, owner-checked reference.
       // Repeat only this projection using the same document and verify its SHA.
-      pages.push({page_index:index, read:{run_id,request:query}, bytes:size})
+      pages.push({page_index:index, read:{run_id,...(document===undefined?{}:{document}),request:query}, bytes:size})
     } else {
       remaining -= size
       pages.push({page_index:index, review:result})

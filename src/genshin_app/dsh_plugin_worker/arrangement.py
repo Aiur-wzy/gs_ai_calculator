@@ -12,7 +12,7 @@ from genshin_app.whiteboard_schema import (
     pending_items,
 )
 
-from .protocol import WorkerError, fields, identifier
+from .protocol import ArgumentError, WorkerError, fields, identifier
 
 
 def _invalid(message, path):
@@ -25,6 +25,64 @@ def _time(value, path, *, invalid=_invalid):
         if abs(micros - round(micros)) <= 0.0001:
             return round(micros)
     invalid("时间须为0至3600秒之间的数字，最多保留六位小数。", path)
+
+
+def _timed_segments(segments):
+    """Expand explicit spacings into ordinary offsets. Never infer cast or hit timing."""
+    normalized, spans = [], {}
+    total = 0
+    for index, segment in enumerate(segments):
+        path = f"segments/{index}"
+        if not isinstance(segment, dict) or "steps" not in segment:
+            normalized.append(segment)
+            continue
+        fields(segment, ("id", "starts", "steps"), ("fps",))
+        name = identifier(segment["id"])
+        starts, steps = segment["starts"], segment["steps"]
+        if not isinstance(starts, list) or not starts or not isinstance(steps, list) or not steps:
+            _invalid("starts 和 steps 均须为非空数组。", path)
+        total += len(starts) * len(steps)
+        if total > MAX_ACTIONS:
+            _invalid(f"紧凑分段展开后不能超过 {MAX_ACTIONS} 个动作。", path)
+        # No fps means integer microseconds internally. In frame mode round
+        # each absolute boundary once, never a per-step rounded increment.
+        fps = segment.get("fps", 1_000_000)
+        if "fps" in segment and (type(fps) is not int or not 1 <= fps <= 1_000_000):
+            _invalid("fps 须为 1 至 1000000 的整数。按秒输入时省略 fps。", path + "/fps")
+        actions, ticks = [], 0
+        for i, step in enumerate(steps):
+            field = f"{path}/steps/{i}"
+            if not isinstance(step, list) or len(step) not in (4, 5):
+                _invalid("逐行动作用 [id,角色,action_type_id,间隔,可选variant]。", field)
+            key, actor, kind, spacing = step[:4]
+            delta = spacing if "fps" in segment else _time(spacing, field + "/3")
+            if type(delta) is not int or delta < 0 or ticks + delta > 3600 * fps:
+                _invalid("间隔须非负，按帧时须为整数，单段累计至多 3600 秒。", field + "/3")
+            offset = (ticks * 1_000_000 + fps // 2) // fps
+            actions.append({"id": key, "character": actor, "action_type_id": kind, "offset": offset / 1_000_000,
+                            **({"variant": step[4]} if len(step) == 5 else {})})
+            ticks += delta
+        spans[name] = (ticks * 1_000_000 + fps // 2) // fps
+        normalized.append({"id": name, "starts": starts, "actions": actions})
+    return normalized, spans
+
+
+def _spacing_summary(segments, spans, duration):
+    """Only compare explicitly requested spans in this batch, including the last gap."""
+    end = _time(duration, "duration")
+    origins = sorted((_time(t, "starts"), s["id"]) for s in segments for t in s["starts"])
+    examples = []
+    for i, (start, name) in enumerate(origins):
+        if name not in spans:
+            continue
+        boundary = min(end, origins[i+1][0]) if i+1 < len(origins) else end
+        stop = start + spans[name]
+        examples.append({"segment": name, "start": start / 1e6, "end": stop / 1e6,
+                         "boundary": boundary / 1e6, "remaining": (boundary-stop) / 1e6})
+    examples.sort(key=lambda row: row["remaining"])
+    return {"basis": "declared_spacings_only", "acceptance_effect": "none",
+            "samples": examples[:6], "omitted": max(0, len(examples)-6),
+            "scope": "仅按本批下一段起点或白板末端算余秒，含最后一项间隔。未检查旧动作、实际占用、命中和冷却。"}
 
 
 def _actions(board, segments):
@@ -185,7 +243,7 @@ def _add_team(session, team, reason):
 
 def arrange(session, board, request):
     if board.get("kind") != "genshin-whiteboard":
-        raise WorkerError("not_whiteboard", "排轴只用于白板。原生方案的动作和事件请通过作者配方明确调整。")
+        raise ArgumentError("not_whiteboard", "排轴只用于白板。原生方案的动作和事件请通过作者配方明确调整。")
     fields(request, optional=("team", "duration", "segments", "note"))
     team, segments = request.get("team", []), request.get("segments", [])
     if not isinstance(team, list) or len(board["team"]) + len(team) > 4:
@@ -193,6 +251,7 @@ def arrange(session, board, request):
     if not isinstance(segments, list) or not (team or segments or "duration" in request):
         _invalid("请提供待追加的队伍、分段动作数组或轴长。", "segments")
     reason = request.get("note", "按明确角色、起点与偏移追加白板输入")
+    segments, spans = _timed_segments(segments)
     expanded = _actions(board, segments)
     operations = _add_team(session, team, reason)
     if "duration" in request:
@@ -212,6 +271,7 @@ def arrange(session, board, request):
     switches = _switch_review(after["actions"])
     edges = _edges(after["actions"])
     return {"authority": "authoring_only", "calculation_executed": False, "game_facts_verified": False,
+            **({"spacing": _spacing_summary(segments, spans, after["duration"])} if spans else {}),
             **({"shared_actions": shared} if shared else {}),
             **({"switch_review": switches} if switches else {}),
             **({"action_edges": edges} if edges else {}),

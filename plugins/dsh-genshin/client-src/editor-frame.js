@@ -51,7 +51,7 @@
     if(!value)throw Error('请先打开白板或原生方案。')
     return value
   }
-  async function open(path){
+  async function open(path,importing=false){
     const intent=AppDocumentOpenIntents.begin()
     const inspected=await checked('inspect_plan_file',path)
     if(inspected.kind==='genshin-candidate-input-draft'){await preview(path,inspected.file_sha);return 'preview'}
@@ -59,6 +59,7 @@
       {board:WB,editor:RT,report:RS,show:GenshinEditorBridge.show})
     setStatus(result.message,result.details)
     if(!result.opened)throw Error(result.message)
+    if(!importing)notify('replaced',inspected.file_sha)
     schedule()
   }
   function editable(plan){
@@ -79,9 +80,9 @@
     return JSONTransport.stringify({...inputs,boardPath:WB.state.path,planPath:RT.state.path,
       boardEpoch:WB.state.request,planEpoch:PL.state.sourceEpoch})
   }
-  async function adopt({key,bytes}){
+  async function replaceSharedInput({key,bytes}){
     const original=link
-    const changed='原工作区已有改动、已重新分享或已关闭。已保留当前输入。请从审核页的已应用列表另开副本。'
+    const changed='原工作区已有改动、已重新分享或已关闭。已保留当前输入。请从「方案审核」的已保存记录另开副本。'
     const same=()=>original&&link===original&&key===original.key&&
       !PL.draftChanged()&&!WB.unappliedEditor()&&original.base===baseline()
     if(!same())throw Error(changed)
@@ -95,13 +96,22 @@
     // original disk file is never a destination of this operation.
     if(kind==='whiteboard')WB.replace({board:doc,pending:[]},false)
     else PL.replace(editable(doc))
+    return kind
+  }
+  async function adopt(request){
+    let kind
+    try{kind=await replaceSharedInput(request)}
+    catch(error){notify('adopt-refused',request.key);throw error}
+    // The input is now on screen. A later checkpoint failure cannot turn a
+    // successful replacement into a refusal or restore the previous origin.
     link=null
     notify('link',null)
+    notify('adopted',request.key)
     navigate(kind==='whiteboard'?'whiteboard':'rotation')
     try{await checkpoint()}catch{
-      throw Error('已带回审核输入，但未能保存恢复点。请另存当前输入，正式文档仍在已应用列表。')
+      throw Error('已带回审核输入，但未能保存恢复点。请另存当前输入，正式文档仍在「方案审核」的已保存记录中。')
     }
-    notify('notice','审核通过的输入已带回原工作区。原磁盘文件未改动。可继续编辑、另存或重新计算。')
+    notify('notice','已带回输入并保存工作区恢复点。原文件未改动。')
   }
   function checkpoint(){
     if(!initialized||archive)return Promise.resolve()
@@ -208,10 +218,13 @@
       }
       case 'import': {
         await checkpoint()
-        if(await open((await checked('editor_import',msg.value)).path)==='preview')break
-        await checkpoint()
+        const copy=await checked('editor_import',msg.value)
+        if(await open(copy.path,true)==='preview')break
+        notify('imported',copy.file_sha)
+        try{await checkpoint()}catch{
+          throw Error('已打开副本，但未能保存恢复点。请另存需要保留的输入。')
+        }
         setStatus('已打开副本。原件会保留。要保存修改，请使用“另存为”。')
-        notify('imported')
         break
       }
       case 'save': await checkpoint();notify('saved',revision);break
@@ -231,6 +244,7 @@
         if(original!==baseline()||WB.unappliedEditor())throw Error('读取期间输入已改变，保留了你的编辑。请重新核对。')
         link=null;notify('link',null)
         restore(saved.draft)
+        notify('replaced')
         try{await checkpoint()}catch{throw Error('编辑区已显示选中的输入，但工作区没有确认保存。请先另存，再重新打开核对。')}
         notify('restored',revision);break
       }
@@ -239,7 +253,7 @@
         if(mode==='forget'){await checked('editor_forget',ref);await refreshRecent();break}
         const item=await checked('editor_reopen',ref,mode)
         if(mode==='open'){await checkpoint();await open(item.path);break}
-        notify('recent-file',{mode,bytes:item.bytes})
+        notify('recent-file',{mode,ref,bytes:item.bytes})
         break
       }
       case 'page':navigate(msg.value);break

@@ -8,6 +8,8 @@
 
 No default home or implicit installation. Never closes applications, relocates
 user work, changes a managed activation, publishes or starts a desktop window.
+Pass the same optional --flow-profile JSON to install and check to explicitly
+set and verify local assistant.flowSupport, flowPilots and flowStudy switches.
 """
 from __future__ import annotations
 
@@ -151,8 +153,69 @@ def mapping(node):
     return result
 
 
-def external_patch(original: bytes, profile: Path, worker: dict):
-    """Edit only the three scalars. Preserve comments, BOM, other rows and line endings."""
+_PILOTS = ("actions", "sources", "impact")
+_STUDY = ("mechanics", "followup")
+
+
+def read_assistant_profile(path):
+    """This is a narrowly scoped development option, never an arbitrary config overlay."""
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate assistant profile key")
+        return result
+    data = json.loads(sync.ordinary(path.absolute()).read_bytes(), object_pairs_hook=unique)
+    if (not isinstance(data, dict) or set(data) != {"assistant"}
+            or not isinstance(data["assistant"], dict)
+            or set(data["assistant"]) - {"flowSupport", "flowPilots", "flowStudy"}):
+        raise ValueError("Expected assistant.flowSupport and optionally flowPilots and flowStudy")
+    flags = data["assistant"].get("flowSupport")
+    if (not isinstance(flags, dict) or set(flags) != {"scope", "evidence", "comparison", "reminders"}
+            or not all(type(v) is bool for v in flags.values())):
+        raise ValueError("Expected four boolean flowSupport switches")
+    if "flowPilots" in data["assistant"]:
+        pilots = data["assistant"]["flowPilots"]
+        if (not isinstance(pilots, dict) or set(pilots) != set(_PILOTS)
+                or not all(type(v) is bool for v in pilots.values())):
+            raise ValueError("Expected three boolean flowPilots switches")
+    if "flowStudy" in data["assistant"]:
+        study = data["assistant"]["flowStudy"]
+        if ("flowPilots" not in data["assistant"] or not isinstance(study, dict)
+                or set(study) != set(_STUDY) or not all(type(v) is bool for v in study.values())):
+            raise ValueError("Expected flowPilots and two boolean flowStudy switches")
+    return data["assistant"]
+
+
+def read_flow_profile(path):
+    return read_assistant_profile(path)["flowSupport"]
+
+
+def _flow_edits(text, config_node, settings, flags, name="flowSupport"):
+    """Keep existing indentation, comments and user options outside the switches."""
+    node, value = config_node, settings
+    for key, new in (("assistant", {name: flags}), (name, flags)):
+        nodes = mapping(node)
+        if key not in nodes:
+            if node.flow_style:
+                pos = node.start_mark.index + 1
+                insertion = json.dumps(key) + ": " + json.dumps(new) + (", " if nodes else "")
+            else:
+                first = node.value[0][0].start_mark
+                newline = "\r\n" if "\r\n" in text else "\n"
+                pos = first.index
+                insertion = key + ": " + json.dumps(new) + newline + " " * first.column
+            value[key] = new
+            return [(pos, pos, insertion)]
+        node, value = nodes[key], value[key]
+    nodes = mapping(node)
+    if set(nodes) != set(flags) or not all(type(v) is bool for v in value.values()):
+        raise ValueError(f"Existing {name} is ambiguous or incomplete")
+    value.update(flags)
+    return [(n.start_mark.index, n.end_mark.index, json.dumps(flags[k])) for k, n in nodes.items()]
+
+
+def external_patch(original: bytes, profile: Path, worker: dict, *, flow_support=None, flow_pilots=None, flow_study=None):
+    """Edit the worker paths and, only on request, local flow support."""
     text = original.decode("utf-8")
     if any(isinstance(t, (yaml.AliasToken, yaml.AnchorToken)) for t in yaml.scan(text, Loader=yaml.SafeLoader)):
         raise ValueError("Cannot safely change a shared YAML node")
@@ -181,23 +244,67 @@ def external_patch(original: bytes, profile: Path, worker: dict):
         raise ValueError("Unexpected plugin state location")
     edits = [(nodes[k].start_mark.index, nodes[k].end_mark.index, json.dumps(worker[k], ensure_ascii=False))
              for k in keys]
+    if flow_support is not None:
+        edits.extend(_flow_edits(text, rows[index]["config"], settings, flow_support))
     for start, end, replacement in sorted(edits, reverse=True):
         text = text[:start] + replacement + text[end:]
     settings["worker"] = worker
+    if flow_support is not None:
+        # Resolve positions again: flowSupport may have just created assistant.
+        for name, flags, keys in (("flowPilots", flow_pilots, _PILOTS), ("flowStudy", flow_study, _STUDY)):
+            if flags is None:
+                if name not in settings["assistant"]:
+                    continue
+                # A pinned older experiment must not silently inherit a later treatment.
+                flags = dict.fromkeys(keys, False)
+            modified = yaml.compose(text, Loader=yaml.SafeLoader)
+            node = mapping(modified.value[index])["config"]
+            changes = _flow_edits(text, node, settings, flags, name)
+            for start, end, replacement in sorted(changes, reverse=True):
+                text = text[:start] + replacement + text[end:]
     if yaml.safe_load(text) != before:
-        raise ValueError("A non-worker field would change")
+        raise ValueError("Unexpected desktop settings would change")
     return text.encode("utf-8"), prior, sync.ordinary(state)
 
 
-def module_inventory(directory):
+def _linked_dependency(profile, path, relative):
+    """Admit a declared, unrelated top-level pnpm link as a link, never its tree."""
+    name = relative.as_posix()
+    if (name.casefold() == desktop.BUNDLE.casefold()
+            or not re.fullmatch(r"(?:@[a-zA-Z0-9_-][\w.-]*/)?[a-zA-Z0-9_-][\w.-]*", name)):
+        raise ValueError("Unexpected linked module location")
+    manifest = desktop.read(sync.ordinary(profile / "package.json"))
+    lock = yaml.safe_load(sync.ordinary(profile / "pnpm-lock.yaml").read_bytes())
+    spec = manifest["dependencies"].get(name)
+    item = lock["importers"]["."]["dependencies"].get(name)
+    if (not isinstance(spec, str) or not spec.startswith("link:") or not isinstance(item, dict)
+            or item.get("specifier") != spec or item.get("version") != spec):
+        raise ValueError("Unrecognised linked dependency or mismatched lockfile")
+    target = Path(spec[5:])
+    raw = os.readlink(path)
+    if (not target.is_absolute() or target.drive.startswith("\\") or ".." in target.parts
+            or target.is_relative_to(profile.parent) or profile.is_relative_to(target)
+            or Path(raw.removeprefix("\\\\?\\")) != target or not sync.ordinary(target).is_dir()):
+        raise ValueError("Unexpected external dependency link target")
+    return b"link\0" + name.encode() + b"\0" + raw.encode() + b"\0"
+
+
+def module_inventory(directory, *, profile=None):
     all_files, others = hashlib.sha256(), hashlib.sha256()
     modules = sync.ordinary(directory)
     if not modules.is_dir():
         raise ValueError("Missing desktop node_modules")
     for parent, dirs, files in os.walk(modules, onerror=_walk_error):
         dirs.sort()
-        for name in dirs:
-            sync.ordinary(Path(parent) / name)
+        for name in dirs.copy():
+            path = Path(parent) / name
+            if path.is_symlink():
+                binding = _linked_dependency(profile or modules.parent, path, path.relative_to(modules))
+                all_files.update(binding)
+                others.update(binding)
+                dirs.remove(name)
+            else:
+                sync.ordinary(path)
         for name in sorted(files):
             path = sync.ordinary(Path(parent) / name)
             relative = path.relative_to(modules)
@@ -240,7 +347,25 @@ def snapshot(profile, target, *, stage=False):
             (target / name).write_bytes(b"[]\n")
         else:
             shutil.copyfile(profile / name, target / name)
-    shutil.copytree(profile / "node_modules", target / "node_modules")
+    # On Windows copytree can recreate a long directory link as a file link.
+    # Copy only its binding, never data or permissions from the other project.
+    source = profile / "node_modules"
+    links = {}
+
+    def preserve_links(parent, names):
+        omitted = []
+        for name in names:
+            path = Path(parent) / name
+            if path.is_symlink():
+                relative = path.relative_to(source)
+                _linked_dependency(profile, path, relative)
+                links[relative] = os.readlink(path)
+                omitted.append(name)
+        return omitted
+
+    shutil.copytree(source, target / "node_modules", symlinks=True, ignore=preserve_links)
+    for relative, link in links.items():
+        (target / "node_modules" / relative).symlink_to(link, target_is_directory=True)
 
 
 def _known_file(profile, journal, name):
@@ -261,7 +386,7 @@ def known_profile(profile, transaction, journal):
         if not re.fullmatch(r"parked-[a-f0-9]{32}", parked):
             raise ValueError("Missing modules outside an interrupted swap")
         modules = sync.ordinary(transaction / parked)
-    if module_inventory(modules)["modules"] not in (journal["before"]["modules"], journal["after"]["modules"]):
+    if module_inventory(modules, profile=profile)["modules"] not in (journal["before"]["modules"], journal["after"]["modules"]):
         raise ValueError("Unknown module tree. Refusing to overwrite later plugin changes")
 
 
@@ -394,9 +519,15 @@ def verify(profile, ready):
             or manifest["dependencies"][desktop.BUNDLE] != "file:" + Path(package["package"]).as_posix()):
         raise ValueError("The package manager selected a different source")
     desktop.check_files(profile, package)
-    _, worker, state = external_patch(sync.ordinary(profile / PATCH).read_bytes(), profile, ready["worker"])
+    original = sync.ordinary(profile / PATCH).read_bytes()
+    _, worker, state = external_patch(original, profile, ready["worker"])
     if worker != ready["worker"]:
         raise ValueError("The desktop worker configuration differs from this delivery")
+    if "flow_support" in ready:
+        expected, _, _ = external_patch(original, profile, ready["worker"], flow_support=ready["flow_support"],
+                                        flow_pilots=ready.get("flow_pilots"), flow_study=ready.get("flow_study"))
+        if yaml.safe_load(original) != yaml.safe_load(expected):
+            raise ValueError("The desktop flowSupport, flowPilots or flowStudy configuration differs from the requested profile")
     managed_guard(state)
 
 
@@ -406,7 +537,9 @@ def install(profile, ready, previous):
         if installed_version(profile) != previous:
             raise ValueError("The installed version differs from --from-version")
         original = sync.ordinary(profile / PATCH).read_bytes()
-        updated, prior, state = external_patch(original, profile, ready["worker"])
+        updated, prior, state = external_patch(original, profile, ready["worker"],
+                                               flow_support=ready.get("flow_support"), flow_pilots=ready.get("flow_pilots"),
+                                               flow_study=ready.get("flow_study"))
         managed_guard(state)
         prior_stamp = component_stamp(prior)
         before = inventory(profile)
@@ -489,6 +622,7 @@ def main(argv=None):
             command.add_argument("--dsh-home", type=Path, required=True)
         if action in ("install", "check"):
             command.add_argument("--expect", required=True)
+            command.add_argument("--flow-profile", type=Path, help="Local assistant.flowSupport and optional flowPilots/flowStudy JSON")
         if action == "install":
             command.add_argument("--from-version", required=True)
     args = cli.parse_args(argv)
@@ -508,6 +642,13 @@ def main(argv=None):
     ready = delivery.staged(store, args.name, run=False)
     if ready["identity"] != args.expect:
         raise ValueError("Delivery fingerprint mismatch")
+    if args.flow_profile is not None:
+        settings = read_assistant_profile(args.flow_profile)
+        ready["flow_support"] = settings["flowSupport"]
+        if "flowPilots" in settings:
+            ready["flow_pilots"] = settings["flowPilots"]
+        if "flowStudy" in settings:
+            ready["flow_study"] = settings["flowStudy"]
     if store.is_relative_to(profile) or profile.is_relative_to(store):
         raise ValueError("Keep component delivery separate from the desktop profile")
     delivery.probe(ready["worker"], ready["build"])

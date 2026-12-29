@@ -1,7 +1,7 @@
-import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { documentId, editable } from './task-store.mjs'
 import { readSkill } from './skill.mjs'
-import { candidatePage, replyPages } from './reply-pages.mjs'
+import { attachDraftCheck, candidatePage, replyPages } from './reply-pages.mjs'
 import { reviewPages } from './review-pages.mjs'
 import { observedPlans } from './observed-plans.mjs'
 import { readPlanFile } from './plan-file.mjs'
@@ -11,6 +11,18 @@ import { publicationArgs, selectReaction, selectRegistry } from './data-selectio
 import { panelChoices } from './panel-choices.mjs'
 import { fillRetry } from './fill-retry.mjs'
 import { hostTurns, reviewFinding, reviewSubmission } from './task-evidence.mjs'
+import { operationFailure, recoveryHint, splitEvidence, withEvidence } from './knowledge.mjs'
+import { addAdvice } from './flow/core-review.mjs'
+import {attachChoice} from './flow/choices.mjs'
+import {beginAssistance,finishAssistance} from './flow/assistance.mjs'
+import {supportsEvidence,validEvidenceQuery} from './flow/evidence-query.mjs'
+import {counterEnabled,finishPilotPage,pilotTopic,supportsPilot,supportsProbe,taskSources,validPilotRead} from './flow/pilot-protocol.mjs'
+import {resolveProbe,requirementsIdentity} from './flow/requirements.mjs'
+import {validHash} from './flow/controller.mjs'
+import {pilotParams,splitPilots} from './flow/pilot-capture.mjs'
+import {supportsMechanics} from './flow/study.mjs'
+import {lostReply,operationIntent,trackDelivery} from './flow/operations.mjs'
+import {verifiedEvidencePage} from './flow/scope.mjs'
 
 const string = { type: 'string' }
 const integer = { type: 'integer' }
@@ -52,7 +64,7 @@ function databaseId(value,path) {
   return number
 }
 function readableContext(request) {
-  if(!request || Array.isArray(request) || typeof request!=='object')throw Error('context 的 request 请提供实体数组，参见 guide.data。')
+  if(!request || Array.isArray(request) || typeof request!=='object')throw Error('context 的 request 对象请提供 characters、weapons 或 artifact_sets 数组。')
   if(Object.hasOwn(request,'skills'))
     throw Error('skills 属于角色的 sections。请用 view="context_summary"，request.characters 传角色对象数组，每项含角色整数 id、levels 和 sections=["skills"]。技能编号不能代替角色编号。')
   const copy={...request}
@@ -79,7 +91,8 @@ const output = {
   render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
 }
 export function registerTools(ctx, domain, assistant) {
-  const facts = new WeakMap(), latest = new WeakMap()
+  const readingSupport=agent=>assistant?.readingSupport?.(agent)??assistant?.support
+  const facts = new WeakMap(), latest = new WeakMap(), recent = new WeakMap()
   const inputs = observedPlans(ctx)
   const replies = replyPages()
   const panels = panelChoices()
@@ -88,6 +101,7 @@ export function registerTools(ctx, domain, assistant) {
     name: 'genshin:official-work', order: 310, required: false, interpolate: false,
     text: ({ scope }) => {
       const fact=facts.get(scope)
+      if(fact?.bound && (!assistant.sameTurn(scope,fact.turn) || fact.runtime!==domain.runtimeIdentity?.()))return ''
       return fact && (!assistant || assistant.status(scope.id).version===fact.version) ? fact.text : ''
     },
   }))
@@ -122,9 +136,22 @@ export function registerTools(ctx, domain, assistant) {
         const ticket=assistant?.assert(exec.agent,name,args)
         const version=ticket?.version
         const recheck=()=>assistant?.assert(exec.agent,name,args,ticket)
-        const remember=text=>facts.set(exec.agent,{text,version})
         const {document,...input}=args
+        if(['pilot_topics','pilot_facts','source_effects','recheck'].some(k=>Object.hasOwn(input,k)))
+          throw Error('这些参数仅供组件内部使用。请按 guide 的 review 示例读取核对信息。')
         let session=exec.agent?.id
+        const evidenceRead=name==='gs_candidate' && input.action==='diagnostics' && input.request?.view==='evidence'
+        const pilotRead=evidenceRead && pilotTopic(input.request)
+        let attemptedEdit=false, effect, preview=false, dispatched=false, intent, status
+        const support=beginAssistance(assistant,exec.agent,ticket,document,domain)
+        const details=()=>({name,args,document,session,domain,assistant,agent:exec.agent,ticket,attemptedEdit,preview,
+          callId:exec.callId,dispatched:support?.delivery?.entered??dispatched,intent,status})
+        const dispatch=(method,params)=>{
+          dispatched=true
+          if(support?.flags.scope || support?.capture?.pilots)intent=operationIntent(method,params)
+          return support?.delivery
+        }
+        const finish=(out,result)=>support?finishAssistance(support,{...details(),out,result}):out
         if(name==='gs_candidate'&&input.action==='reply_page'){
           if(Object.keys(input).some(k=>!['action','request'].includes(k))) throw Error('reply_page_invalid：用长回执返回的 next 原样读取历史页，不带 expected_revision。读取当前修订请用 read。')
           const result=replies.read(session,document,input.request)
@@ -135,42 +162,141 @@ export function registerTools(ctx, domain, assistant) {
           if(document!==undefined||Object.keys(input).some(k=>!['action','before'].includes(k)))throw new Error('documents_accepts_only_before')
           const list=await domain.documents(session,input.before)
           recheck()
-          return replies.offer(session,document,name,list)
+          return finish(replies.offer(session,document,name,list),list)
         }
+        if(document!==undefined && (!scoped||typeof session!=='string'||!session||typeof document!=='string'||!document.trim()||document.length>100))
+          throw Error('invalid_document')
+        const token = {}
+        const track = exec.agent && scoped && !pilotRead
+        // Remembering a named document may yield to another tool invocation.
+        // Reserve the slot in request order, not in completion order.
+        const scopeEnabled=ticket?.flow && assistant?.support?.scope
+        if(track && scopeEnabled)latest.set(exec.agent,token)
         if(document!==undefined){
-          if(!scoped||typeof session!=='string'||!session||typeof document!=='string'||!document.trim()||document.length>100)throw Error('invalid_document')
-          if(!assistant || ['build','optimize'].includes(assistant.status(session).mode)) await domain.remember?.(session,document)
-          session='document:'+createHash('sha256').update(JSON.stringify([session,document])).digest('hex')
+          if(!evidenceRead && (!assistant || editable(assistant.status(session).mode))) await domain.remember?.(session,document)
+          session=documentId(session,document)
         }
         const invoke = (method, params, write = false) => {
           recheck()
-          return domain.request(session,method,params,write ? exec.callId : undefined,exec.signal)
+          if(!write && support?.capture?.pilots && (method==='candidate.progress' && input.action==='progress' ||
+              method==='candidate.preflight' && input.action==='preflight'))
+            params=pilotParams(domain.runtimeIdentity?.(),support.capture,method,params)
+          if(write && name==='gs_candidate' && !assistant?.readOnly?.(name,input) &&
+              !(method==='candidate.author' && params.request?.kind==='catalog')){
+            preview=(params.preview===true && ['candidate.assist','candidate.change','candidate.arrange','candidate.fill','candidate.author'].includes(method))
+              || method==='candidate.assist' && params.request?.arguments?.preview===true
+            if(!preview){attemptedEdit=true;effect='edit'}
+          }
+          if(write && method.startsWith('run.'))effect='run'
+          if(method==='action.request')effect='handoff'
+          if(write && !preview)dispatch(method,params)
+          const pending=write && !preview && support?.delivery?
+            domain.request(session,method,params,exec.callId,exec.signal,support.delivery):
+            domain.request(session,method,params,write ? exec.callId : undefined,exec.signal)
+          if(support?.capture?.notes && method==='candidate.assist' && write && !preview &&
+             params.request?.name==='gs_record_finding')
+            return Promise.resolve(pending).then(raw=>{support.capture.notes(raw);return raw})
+          if(!write && (method==='candidate.progress' || method==='candidate.inspect' || method==='candidate.preflight'))
+            return Promise.resolve(pending).then(raw=>{
+              const layer=splitPilots(raw,params,support?.capture)
+              if(pilotRead && params.request?.topic==='requirements' && support?.capture?.notes?.(raw)===false)
+                throw Error('任务记录已变更，请从第一页重新读取。')
+              if(method==='candidate.progress' && input.action==='progress' ||
+                 method==='candidate.preflight' && input.action==='preflight')layer.accept?.()
+              return layer.body
+            })
+          return pending
         }
         // A late answer must not displace the last document the agent chose.
         // Never elevate editable titles, chat text or document names into
         // system instructions. Recover names via a scoped, paginated tool.
-        const token = {}
-        const track = exec.agent && scoped
+        let history
+        const bound=scopeEnabled?{bound:true,turn:ticket.turn,runtime:support?.runtime}:undefined
+        const remember=text=>{
+          if(bound && !bound.runtime)bound.runtime=domain.runtimeIdentity?.()
+          if(latest.get(exec.agent)===token)facts.set(exec.agent,{text,version,...bound})
+        }
         const recovery = '用 gs_candidate 的 documents 找本对话的方案名，省略 document 是默认方案。用 summary 核对最新输入和运行。计算成功、提交审核、用户同意和实际写入分别核对。'
         if(track){
-          latest.set(exec.agent,token)
+          history=recent.get(exec.agent)
+          if(!history || history.version!==version || history.bound!==bound?.bound ||
+             history.turn!==bound?.turn || history.runtime!==bound?.runtime){
+            history={version,documents:new Map(),...bound}
+            if(!bound || latest.get(exec.agent)===token)recent.set(exec.agent,history)
+          }
+          if(!bound)latest.set(exec.agent,token)
           remember('原神拉表。刚才的请求尚无已核对的回执。'+recovery)
         }
         let result
         try {
           recheck()
-          result = name==='gs_candidate' && input.action==='fill'
+          if(name==='gs_review_handoff' && (input.action==='draft' && Number.isSafeInteger(input.revision) && input.revision>0 && !input.run_id ||
+            (input.action??'submit')==='submit' && input.run_id))effect='handoff'
+          let gate
+          if(ticket?.flow && name==='gs_calculate')await ticket.flow.beforeCalculate(args,exec.signal,support?.capture)
+          if(ticket?.flow && name==='gs_review_handoff' && (input.action??'submit')==='submit' && input.run_id)
+            gate=await ticket.flow.prepare(args,exec.signal)
+          if(ticket?.flow && name==='gs_review_handoff' && input.action==='draft')
+            gate=ticket.flow.prepareDraft(args,exec.signal)
+          exec.signal?.throwIfAborted()
+          recheck()
+          result = gate?.reply ?? (name==='gs_candidate' && input.action==='fill'
             ? await runFill(exec.agent,ticket,document,input,payload=>run(payload,invoke,exec,session),recheck)
-            : await run(input,invoke,exec,session,document)
+            : await run(input,invoke,exec,session,document,gate,()=>dispatch(name,input)))
         } catch(error) {
-          if(track && latest.get(exec.agent)===token)
-            remember('原神拉表。最近一次工具未正常返回，写入结果待查。'+recovery)
+          status=trackDelivery(support,{...details(),error})
+          if(attemptedEdit && !status.stale && status.candidateEffect!=='none')
+            assistant?.unconfirmed?.(exec.agent,ticket,document)
+          if(track && !status.stale){
+            const prev=history.documents.get(session)
+            if(effect==='edit' && (status.recorded || status.candidateEffect==='unknown'))
+              history.documents.set(session,{...prev,pending:status.pending??true})
+            if(latest.get(exec.agent)===token){
+              const head=support?.previous?.revision
+              const prior=Number.isSafeInteger(head)?'此前观察到第 '+head+' 稿，当前状态另查。':
+                !support?.flags.scope && Number.isSafeInteger(prev?.revision)?'本稿上次确认写入的修订为 '+prev.revision+'，当前状态另查。':''
+              const pending=prev?.pending?'本稿此前另有修改未取得回执，请核对实际内容。':''
+              const failure=lostReply(status)??operationFailure(effect,error,preview,status.operation)
+              remember('原神拉表。'+failure+prior+pending+recovery)
+            }
+          }
+          if(name==='gs_query_data'||name==='gs_review_result'||name==='gs_candidate' && input.action==='diagnostics'){
+            const run=input.run_id??input.request?.run_id
+            const hello=name==='gs_query_data'?undefined:domain.diagnosticCapabilities?.(session,run)
+            const hint=recoveryHint(error,name,args,hello,request=>assistant?.allows?.(exec.agent,'gs_candidate',request)??true)
+            if(hint)throw Object.assign(new Error(error.message+'。'+hint,{cause:error}),{code:error.code,details:error.details})
+          }
           throw error
+        }
+        if(pilotRead){
+          // A reader cannot mark a previous review as seen or mutate a document.
+          recheck()
+          return replies.offer(exec.agent.id,document,name,result,input.view)
+        }
+        if(name==='gs_query_data' && input.view==='counter_origins' && result?.examples &&
+           Buffer.byteLength(JSON.stringify(result))>32768-(ticket?.flow?4096:0)){
+          const {examples,...base}=result
+          result=base
+        }
+        if(dispatched)status=trackDelivery(support,{...details(),result})
+        if(status?.stale){
+          recheck()
+          return replies.offer(exec.agent?.id,document,name,result,input.view)
+        }
+        if(track && effect==='edit'){
+          const prev=history.documents.get(session)
+          // Legacy, non-flow callers only expose an explicit writes flag and revision.
+          const revision=status?.receiptHead?.revision??(!ticket?.flow && result.writes===true &&
+            !result.operation?.code && Number.isSafeInteger(result.revision)?result.revision:undefined)
+          history.documents.set(session,{...prev,...(status?.recorded?{pending:status.pending}:{}),
+            ...(revision>(prev?.revision??-1)?{revision}:{})})
         }
         if(track && latest.get(exec.agent)===token){
           const id = value => typeof value==='string' && /^[a-z0-9_.:-]{1,100}$/i.test(value)
           const note = [document===undefined?'默认方案':'具名方案',
             Number.isSafeInteger(result.revision) && '回执修订 '+result.revision,
+            (preview || result.edit_status==='preview') && '仅预览，未提交本次改动',
+            result.document_state==='waiting_for_user' && '已送审，等待用户决定是否保存',
             id(result.run_id) && '记录 '+result.run_id,
             id(result.state) && '状态 '+result.state,
             id(result.calculation_status) && '计算结论 '+result.calculation_status,
@@ -178,32 +304,106 @@ export function registerTools(ctx, domain, assistant) {
           remember('原神拉表上次回执，可能已经变化。'+note.join('，')+'。'+recovery)
         }
         recheck()
-        const workflow=assistant?.update(exec.agent,ticket,name,args,result)
-        const reply=replies.offer(exec.agent?.id,document,name,result,input.view)
+        // The worker sees the bound session, not the document name needed
+        // to follow its diagnostics through a second host tool call.
+        if(name==='gs_candidate' && input.action==='progress' && document!==undefined){
+          const focus=result.review_focus
+          if(focus?.requests && typeof focus.requests==='object' && !Array.isArray(focus.requests)){
+            const requests={...focus.requests}
+            for(const [view,link] of Object.entries(requests)){
+              if(link?.action==='diagnostics')requests[view]={...link,document}
+            }
+            result={...result,review_focus:{...focus,requests}}
+          }
+        }
+        if(name==='gs_candidate' && input.action==='diagnostics' && input.request?.view==='reaction_window' &&
+            result.result?.data?.next && assistant?.readingMode?.(exec.agent)==='review'){
+          result={...result,result:{...result.result,data:{...result.result.data,next:'只读复核请按原运行查看记录。候选时点不代表能量到账。'}}}
+        }
+        // Only flow keeps an evidence-bound revision ledger. Legacy guided
+        // workflows can acknowledge a roster edit with just revision + counts.
+        const uncertain=ticket?.flow && attemptedEdit && status?.candidateEffect==='unknown'
+        const workflow=uncertain?undefined:assistant?.update(exec.agent,ticket,name,args,result)
+        if(uncertain)assistant?.unconfirmed?.(exec.agent,ticket,document)
+        const info=splitEvidence(name,args,result)
+        if(ticket?.flow) {
+          if(!uncertain)await ticket.flow.observe(name,args,result,ticket.recorded,exec.signal,support?.capture)
+          exec.signal?.throwIfAborted()
+          recheck()
+          const flow=ticket.flow.packet(support?.advice)
+          const reply=replies.offer(exec.agent.id,document,name,info.base,input.view,4096)
+          // A fresh full progress result can be paged for transport. A page
+          // reread (or a worker-supplied preview) has no such authority.
+          if(name==='gs_candidate' && args.action==='progress' && support?.study?.followup &&
+             reply!==info.base && reply?.reply_page?.partial===true && !info.base?.reply_page)
+            support.pagedProgress=true
+          const review=ticket.flow.firstReview(name,args,result,flow)
+          const live=info.key==='damage_entry'?addAdvice({...reply,flow},info.key,info.extra):
+            addAdvice({...reply,flow},'core_review',review)
+          if(workflow && Buffer.byteLength(JSON.stringify({...live,workflow}))<=32768)live.workflow=workflow
+          const out=info.key==='damage_entry'?live:withEvidence(live,info)
+          const showZones=supportsMechanics(support?.runtime,support?.capture?.pilots,support?.study,
+            name==='gs_query_data'?'candidate.inspect':'candidate.progress')
+          let reading
+          try { reading=ticket.flow.reading(name,args,out,showZones) }
+          catch { /* A missing optional reading cannot invalidate an accepted result. */ }
+          if(reading){
+            const hinted={...out,flow:{...flow,next:reading}}
+            const n=Buffer.byteLength(JSON.stringify(hinted))
+            if(showZones){
+              support.byteLimit=Math.min(32768,Buffer.byteLength(JSON.stringify(out))+3072)
+              support.plainNext=flow.next
+            }
+            if(n<=(support?.byteLimit??32768))out.flow=hinted.flow
+          }
+          attachChoice(out,ticket.flow.choice(name,args,result))
+          ticket.flow.delivered(flow,!!review && !!out.core_review)
+          return finish(out,result)
+        }
+        const reply=replies.offer(exec.agent?.id,document,name,info.base,input.view)
+        if(name==='gs_query_data' && reply.reply_page && assistant?.readingMode?.(exec.agent)==='look'){
+          delete reply.reply_page.next
+          delete reply.reply_page.context_summary
+          reply.reply_page.message='资料问答仅显示部分字段，请缩小原查询范围。技能和装备可用 context_summary，按 next 的 item、page 续读。'
+        }
         // Keep historical pages byte-faithful. Advice is scoped to the live
         // task only and is not a part of the saved engine response.
-        return workflow && !Object.hasOwn(reply,'workflow') ? {...reply,workflow} : reply
+        const output=workflow && !Object.hasOwn(reply,'workflow') ? {...reply,workflow} : reply
+        const optional=info.key==='damage_entry'?{}:info
+        if(!ticket?.checked)return withEvidence(output,optional)
+        const check=await assistant.supplement(exec.agent,ticket,exec.signal,!output.workflow)
+        exec.signal?.throwIfAborted()
+        recheck()
+        return withEvidence(attachDraftCheck(output,check,()=>ctx.logger?.debug?.('assistant_draft_check_reply_full')),optional)
       },
     })
   }
   add('gs_read_skill', '按相对路径阅读原神排轴 Skill 与机制、操作参考。省略路径读取入口。resource="references" 配合 find 跨资料查找，不传 find 列文件。单篇可用 outline=true 看标题，用 find 按原词定位，按 offset 读原文。', {
     resource: string, offset: integer, limit: integer, outline:{type:'boolean'},find:string,
-  }, [], args => readSkill(args))
+  }, [], (args,_invoke,exec) => readSkill(args,assistant?.readingMode?.(exec.agent),readingSupport(exec.agent),
+    assistant?.skillPilots?.(exec.agent),assistant?.skillStudy?.(exec.agent)))
   add('gs_query_data', '查当前数据库、角色、装备与附录。技能倍率和装备首选 context_summary，request 用 context 格式，顶层 item 从 0 起，page 从 1 起。保持 request 不变按 next 读后续。需要全部原始字段用 context。角色全部附录首选 character_appendices，request={character_id:整数,version_line:"release"}。查产球用 energy_origins，查附着用 attack_origins，查叠层、进度与延迟用 counter_origins 并按 detail_request 看细节。三者传整数 character_id 和实际 constellation。runtime_guide 可按 action 查运行资料参数。星月资格用 qualification，反应模型与哈希看 reaction_profiles。capabilities 查格式。characters 可分页，search 只传 q。publication 的 request 填 purpose（answer 或 calculation）、entities（type、id、version_line），返回本次需确认的资料。需要用户知情时可用 publication_request 送到「方案审核」，额外传本任务唯一的 request.scope。答复后用相同 scope 查询 publication，核对逐项 answer。不同意时不要采用。', {
     view: choice(['meta', 'characters', 'search', 'catalog', 'context', 'context_summary', 'appendix', 'character_appendices', 'reaction_profiles', 'qualification', 'capabilities','publication','publication_request','runtime','runtime_guide','energy_origins','attack_origins','counter_origins','panel','panel_options','registry','character_input','mechanics','edit_contract']),
     request: object, q: string, item:integer, page: integer, page_size: integer,
   }, ['view'], async (args,invoke,exec)=>{
+    const lookupOnly=assistant?.readingMode?.(exec.agent)==='look'
     if(['runtime_guide','energy_origins','attack_origins','counter_origins'].includes(args.view)){
-      const {features}=await domain.hello()
+      const capabilities=await domain.hello()
+      const {features}=capabilities
+      if(args.view==='counter_origins' && Object.hasOwn(args.request??{},'examples') &&
+         (args.request.examples!==true || !counterEnabled(capabilities,assistant?.activePilots?.(exec.agent))))
+        throw Error('本次委托或组件不支持计数样例。去掉 examples 可继续读原目录。')
       if(!features?.includes('data.'+args.view+'.v1'))
-        throw Error('当前组件未提供该运行资料导航。请在 assist 中查 gs_read_context 的 runtime_contracts，按 runtime 的 roots 和 closure 核对引用。')
+        throw Error(lookupOnly?'当前组件未提供该运行资料导航。可用 capabilities 核对可查询的资料。':
+          '当前组件未提供该运行资料导航。请在 assist 中查 gs_read_context 的 runtime_contracts，按 runtime 的 roots 和 closure 核对引用。')
       if(args.view==='energy_origins' && args.request?.scope!==undefined && !features.includes('data.energy_origins.source_candidates.v1'))
         throw Error('当前组件只能查角色入口可达的产球操作。去掉 scope 和 offset 从第一页查，缺少引用仍需核对其他来源。')
     }
     if(args.view==='runtime_guide' && args.request && Object.keys(args.request).some(k=>k!=='action'))
       throw Error('runtime_guide 只查写法，request 只填 action。要查数据，请改用 view="runtime"，把 action 与所需字段并列放入 request，去掉 arguments 或 params 外层。尚未查询数据。')
     if(args.view==='registry' && !(await domain.hello()).features?.includes('data.registry.v1'))
-      throw Error('当前组件未提供独立注册表查询。请通过 assist 的 gs_read_context 查 capabilities 中的注册表。')
+      throw Error(lookupOnly?'当前组件未提供独立注册表查询。请在 capabilities 中核对此版本的可查范围。':
+        '当前组件未提供独立注册表查询。请通过 assist 的 gs_read_context 查 capabilities 中的注册表。')
     if(args.view==='registry')return selectRegistry(args,invoke)
     if(args.view==='panel_options' && !(await domain.hello()).features?.includes('data.panel_options.v1'))
       throw Error('当前组件未提供按部位主词条查询。请先通过 capabilities 查看 panel 的属性枚举。')
@@ -224,6 +424,9 @@ export function registerTools(ctx, domain, assistant) {
     }
     if(['catalog','character_appendices','reaction_profiles'].includes(args.view)) {
       const hello=await domain.hello()
+      if(lookupOnly && !hello.features?.includes('data.'+args.view+'.v1'))
+        throw Error(args.view==='character_appendices'?'当前组件未提供角色附录汇总。请按 appendix 读取可用正文。':
+          '当前组件未提供该资料入口。请在 capabilities 中核对此版本可查询的资料。')
       if(args.view==='catalog' && !hello.features?.includes('data.catalog.v1'))
         throw Error('旧组件查询武器和套装需在候选上用 assist 的 gs_search_catalog。')
       if(!hello.features?.includes('data.'+args.view+'.v1'))throw Error(args.view==='character_appendices'?
@@ -241,7 +444,9 @@ export function registerTools(ctx, domain, assistant) {
     if(args.view==='context_summary'){
       if(!args.request || Object.keys(args).some(k=>!['view','request','item','page'].includes(k))) throw Error('context_summary 使用 context 的 request，加可选的顶层 item 和 page。')
       const raw=await invoke('data.query',{view:'context',request:readableContext(args.request)})
-      return summarizeContext(raw,{item:args.item,page:args.page})
+      const mechanics=supportsMechanics(domain.runtimeIdentity?.(),assistant?.activePilots?.(exec.agent),
+        assistant?.activeStudy?.(exec.agent))
+      return summarizeContext(raw,{item:args.item,page:args.page,mechanics})
     }
     if(args.item!==undefined)throw Error('item 只用于 context_summary。')
     if(args.view==='search' && (args.page_size!==undefined||args.page!==undefined)) {
@@ -259,7 +464,72 @@ export function registerTools(ctx, domain, assistant) {
     expected_task_revision:integer,
     expected_revision:integer,plan:object,source_path:string,request:object,preview:{type:'boolean'},before:integer,
   }, ['action'], async ({ action, source_path, ...params }, invoke, exec, _session, document) => {
-    if(action==='guide')return candidateGuide(await domain.hello(),params.request)
+    if(action==='guide')return candidateGuide(await domain.hello(),params.request,assistant?.readingMode?.(exec.agent),
+      readingSupport(exec.agent),assistant?.activePilots?.(exec.agent),assistant?.activeStudy?.(exec.agent))
+    if(action==='diagnostics' && params.request?.view==='evidence'){
+      const {request,expected_revision}=params
+      const pilot=pilotTopic(request)
+      const fullArgs={action,...(document===undefined?{}:{document}),...params}
+      if(source_path!==undefined || (pilot?!validPilotRead(fullArgs):
+        (!readingSupport(exec.agent)?.evidence ||
+         Object.keys(params).some(k=>!['request','expected_revision'].includes(k)) ||
+         !validEvidenceQuery(request,expected_revision))))
+        throw Error('请用 guide 的 review 核对当前证据查询入口和参数。')
+      const hello=await domain.hello()
+      const live=()=>!domain.diagnosticCapabilities || domain.diagnosticCapabilities(_session,request.run_id)===hello
+      if(!live() || !(pilot?supportsPilot(hello,assistant?.activePilots?.(exec.agent),request.topic):supportsEvidence(hello,request.topic)))
+        throw Error('当前组件或指定的旧运行不支持该证据查询。请查同一文档的 progress 或原有报告。')
+      const {anchor,...query}=request
+      let effectsHead
+      const effectTarget=()=>assistant.task(exec.agent).task?.records?.filter(r=>r.document===(document??null))
+      if(request.topic==='sources' && request.effects){
+        if(!supportsMechanics(hello,assistant?.activePilots?.(exec.agent),assistant?.activeStudy?.(exec.agent)))
+          throw Error('当前组件不支持规则分项。可省略 effects 查原有来源目录或使用 link。')
+        const records=effectTarget()
+        if(records?.length!==1 || records[0].revision!==expected_revision || !records[0].sha ||
+           request.run_id && records[0].run && records[0].run!==request.run_id)
+          throw Error('请先核对当前授权文档、修订和本稿最新运行。')
+        effectsHead=records[0].sha
+      }
+      let source
+      if(request.topic==='requirements' && request.probe){
+        if(!supportsProbe(hello,assistant?.activePilots?.(exec.agent),assistant?.activeStudy?.(exec.agent)))
+          throw Error('当前组件不支持一次性动作短查。可去掉 probe 读已登记的要求。')
+        const task=assistant.task(exec.agent).task
+        const targets=task?.records?.filter(r=>r.document===(document??null))
+        if(targets?.length!==1 || targets[0].revision!==expected_revision || !validHash(targets[0].sha) ||
+           request.run_id && targets[0].run && targets[0].run!==request.run_id)
+          throw Error('请用 summary 核对当前授权文档与修订，再从本稿动作明细选取边界。')
+        source={turns:requirementsIdentity(task),hash:targets[0].sha}
+        query.probe=resolveProbe(request.probe,task)
+      }
+      const got=await invoke('candidate.inspect',{action,request:pilot?query:request})
+      if(!live())throw Error('查询期间组件发生变化。请重新核对当前文档。')
+      if(effectsHead){
+        const records=effectTarget()
+        if(records?.length!==1 || records[0].revision!==expected_revision || records[0].sha!==effectsHead ||
+           got?.input_sha256!==effectsHead || request.run_id && records[0].run && records[0].run!==request.run_id)
+          throw Error('当前稿或运行已变化，请核对文档和修订，再从第一页读取。')
+      }
+      if(source){
+        const task=assistant.task(exec.agent).task
+        const targets=task?.records?.filter(r=>r.document===(document??null))
+        if(source.turns!==requirementsIdentity(task) || targets?.length!==1 ||
+           targets[0].revision!==expected_revision || targets[0].sha!==source.hash || got?.input_sha256!==source.hash ||
+           request.run_id && targets[0].run && targets[0].run!==request.run_id)
+          throw Error('原文、当前稿或运行已变化，请重新核对本稿与 task。')
+      }
+      if(expected_revision!==undefined && got?.revision!==expected_revision)
+        throw Error('stale_revision：当前稿件已变化。请用 summary 核对版本后从第一页读取。')
+      if(pilot && params.expected_task_revision!==undefined && params.expected_task_revision!==got?.task_revision)
+        throw Error('任务备注已变更，请用 progress 复核，再从第一页读取。')
+      if(!verifiedEvidencePage(params,got))
+        throw Error('未取得与本次查询匹配的只读证据。可用原输入和同稿报告核对。')
+      if(pilot)return finishPilotPage(fullArgs,got,assistant.task(exec.agent).task,_session,assistant.modeReceipt(exec.agent)?.version)
+      return got
+    }
+    if(action==='diagnostics' && params.request?.view==='mechanic_review' && assistant?.readingMode?.(exec.agent)==='review')
+      params.request={...params.request,recorded_only:true}
     if(['progress','summary'].includes(action)&&params.request&&typeof params.request==='object'&&
        !Array.isArray(params.request)&&!Object.keys(params.request).length)delete params.request
     if(action==='read' && Object.hasOwn(params,'request')){
@@ -286,16 +556,25 @@ export function registerTools(ctx, domain, assistant) {
     if(action==='focus'){
       if(!assistant || source_path!==undefined || Object.keys(params).some(k=>!['request','expected_revision'].includes(k)) ||
         !params.request || Object.keys(params.request).length!==1) throw Error('focus 接收 request.role，可选 document 和 expected_revision。')
-      if (params.expected_revision!==undefined) {
-        if (!Number.isSafeInteger(params.expected_revision) || params.expected_revision<0) throw Error('expected_revision 须为非负整数。')
+      const taking=assistant.readingMode?.(exec.agent)==='flow' && params.request.role==='primary'
+      if (params.expected_revision!==undefined || taking) {
+        if (params.expected_revision!==undefined && (!Number.isSafeInteger(params.expected_revision) || params.expected_revision<0)) throw Error('expected_revision 须为非负整数。')
         const head=await invoke('candidate.summary',{})
-        if (head.revision!==params.expected_revision) throw Error('stale_revision：当前修订为 '+head.revision+'，未更改主方案。')
+        if (params.expected_revision!==undefined && head.revision!==params.expected_revision) throw Error('stale_revision：当前修订为 '+head.revision+'，未更改主方案。')
+        if(taking && head.revision>0 && head.input_sha256)return {...assistant.focus(exec.agent,params.request.role),
+          revision:head.revision,input_sha256:head.input_sha256}
       }
       return assistant.focus(exec.agent,params.request.role)
     }
     if (action==='task') {
+      if(params.request?.view==='action_sources' && Object.keys(params.request).length===1 &&
+        Object.keys(params).length===1 && document===undefined && source_path===undefined && assistant){
+        const reply=taskSources(assistant.task(exec.agent),domain.runtimeIdentity?.(),assistant.activePilots?.(exec.agent),true)
+        if(!reply?.action_sources)throw Error('当前无法确认任务定位键。请用 task 查原文。')
+        return reply
+      }
       if (!assistant || source_path!==undefined || Object.keys(params).length) throw Error('task 接受 action，返回当前会话已记录的用户任务。')
-      return assistant.task(exec.agent)
+      return taskSources(assistant.task(exec.agent),domain.runtimeIdentity?.(),assistant.activePilots?.(exec.agent))
     }
     if(['new_board','new_plan'].includes(action)){
       if(params.request!==undefined&&(!params.request||typeof params.request!=='object'||
@@ -303,12 +582,33 @@ export function registerTools(ctx, domain, assistant) {
         throw Error(action+' 新建空稿时省略 request。首次只传 action，默认 expected_revision=0。名称和配装另行填写，未创建或修改方案。')
       if(params.expected_revision===undefined) params.expected_revision=0
     }
+    // Whole-file imports rebuild the payload. Never strip a request to
+    // preview and then dispatch an irreversible edit in its place.
+    if(action==='import'||action==='edit'){
+      if(params.preview!==undefined && params.preview!==false ||
+         Object.hasOwn(params.request??{},'preview')){
+        throw Object.assign(Error('整稿 import 和 edit 不支持 preview，本次未写入。可先只读核对文件，或用 patch 加 preview:true 预览局部改动。'),
+          {code:'invalid_request',details:{writes:false}})
+      }
+      if(params.preview===false)delete params.preview
+    }
+    // Preserve the legacy whole-document receipt unless both peers requested
+    // the additional evidence. A failed optional lookup must not gate a write.
+    const editPlan=async fields=>{
+      if(assistant?.readingMode?.(exec.agent)==='flow' && domain.hello){
+        let hello
+        try {hello=await domain.hello()}catch(error){if(error.name==='AbortError')throw error}
+        if(hello?.features?.includes('candidate.edit.damage_entry.v1'))
+          fields={...fields,include_damage_entry:true}
+      }
+      return invoke('candidate.edit',fields,true)
+    }
     if (action === 'import') {
       if (!Number.isSafeInteger(params.expected_revision) || params.expected_revision < 0 || Object.hasOwn(params, 'plan')) {
         throw new Error('candidate_import_invalid：请给出当前 expected_revision 和 read 返回的 source_path。')
       }
       const plan = await inputs.read(source_path, exec)
-      return invoke('candidate.edit', { expected_revision: params.expected_revision, plan }, true)
+      return editPlan({expected_revision:params.expected_revision,plan})
     }
     if (source_path !== undefined) throw new Error('candidate_source_path_requires_import')
     if((action==='compose'||action==='diagnostics')&&params.request?.view==='effect_requirements')
@@ -335,9 +635,22 @@ export function registerTools(ctx, domain, assistant) {
       return invoke(method,params,action!=='progress')
     }
     if(action==='assist' && params.expected_revision===0){
-      if(!params.request || !Object.keys(params.request).length) return {revision:0,writes:false,
-        next:{action:'new_board',expected_revision:0},message:'空文档没有可编辑对象。先创建白板，使用返回的 revision 再调用 assist。'}
-      throw Error('请先用 new_board、expected_revision=0 建白板，再用返回的修订号调用 assist。')
+      const scope=document===undefined?{}:{document}
+      const next={action:'new_board',...scope,expected_revision:0}
+      if(assistant?.allows?.(exec.agent,'gs_candidate',next)===false){
+        const message='当前只读。请用 summary 核对本稿修订，或用 documents 查找已有方案。'
+        if(params.request && Object.keys(params.request).length)throw Error(message)
+        return {writes:false,next:{action:'summary',...scope},message}
+      }
+      // The caller's zero is not an observation. In particular it can come
+      // from copying an example after the selected draft has been populated.
+      const known=assistant?.task?.(exec.agent)?.task?.records?.some(r=>
+        r.document===(document??null) && r.revision>0)
+      const message=known?'该文档已有过修订。先用 summary 核对当前 revision，再用这个稿号调用 assist。':
+        '先用 summary 核对本稿。已确认空稿才用 new_board 建白板，用已有稿或新白板返回的 revision 调用 assist。'
+      if(!params.request || !Object.keys(params.request).length)
+        return {writes:false,next:known?{action:'summary',...scope}:next,message}
+      throw Object.assign(Error(message),{code:'invalid_request',details:{writes:false}})
     }
     if (action === 'preflight') {
       if (Object.hasOwn(params, 'plan') || (params.expected_revision !== undefined &&
@@ -367,7 +680,8 @@ export function registerTools(ctx, domain, assistant) {
     if(action==='history')return invoke('candidate.history',params)
     if(['compose','validate_board','diagnostics','assemble_attack','assemble_periodic'].includes(action))return invoke('candidate.inspect',{action,...params})
     if (!['read', 'edit'].includes(action)) throw new Error('candidate_action_invalid')
-    return invoke('candidate.' + action, params, action === 'edit')
+    if(action==='edit')return editPlan(params)
+    return invoke('candidate.read',params)
   })
   add('gs_calculate', '按已保存草稿提交时同时传 expected_revision 和 input_sha256，另可直接传完整 plan。用返回的 run_id 查询进度。', {
     plan: object, expected_revision: integer, input_sha256: string,
@@ -395,7 +709,7 @@ export function registerTools(ctx, domain, assistant) {
   })
   add('gs_review_result', '按 run_id 读取已保存的结果。省略 request 查汇总。批量用 request={requests:[{view:"hits"},{view:"actions"}]}，每批 1～16 项。大页按返回的 read 在同一文档单查。逐击用 request={"view":"hits"}，动作用 actions，增益用 buff_states。新版工作进程也接受 request={resource:"report"} 分页读原记录，另可选 calculated、default_assistance。按原始时点查回能用 request={resource:"calculated",pointer:"/result/rotation_check/event_log",limit:12}。下钻传 pointer、offset、limit（1～100）。旧版只支持 view，遇到不支持的字段请改用对应视图。用 gs_read_skill 读 ' + reviewGuide + ' 可查全部视图、过滤条件及分页格式。', {
     run_id: string, request: object,
-  }, ['run_id'], async (args, invoke) => {
+  }, ['run_id'], async (args, invoke, _exec, _session, document) => {
       const query=args.request
       if(query?.view==='hits'&&!Object.hasOwn(query,'requests')&&
          (Object.hasOwn(query,'character')||Object.hasOwn(query,'skill'))){
@@ -405,9 +719,12 @@ export function registerTools(ctx, domain, assistant) {
         args={...args,request:{...page,filters}}
       }
       try {
-        return await reviewPages(args, invoke)
+        return await reviewPages({...args,document}, invoke)
     } catch (error) {
       if (error.code !== 'invalid_review_input') throw error
+      if(['reaction_window','hit_matches','elemental','icd_groups','buff_groups','hit_groups','application_review',
+          'buff_coverage','energy_hit_timing','mechanic_review','revision_review','hits'].includes(query?.view))
+        throw error
       if(error.code==='invalid_review_input' && ['by_character','by_system'].includes(args.request?.view))
         throw new Error(error.message+'。按角色用 view:"summary" 的 calculation_totals.by_character。当前报告按体系用 gs_candidate 的 progress，核对 run_id 后看 execution.by_system。旧报告查 hits，按 damage_system 汇总 expected。',{cause:error})
       if(args.request?.view==='damage_report_window')throw Error('统计窗口请查 gs_candidate 的 progress 中 execution.report_end 及 gs_review_result 的 summary。原始记录用 resource:"calculated"。')
@@ -420,18 +737,20 @@ export function registerTools(ctx, domain, assistant) {
   add('gs_review_handoff', 'request 用 request.action 发起用户操作。save_current、save_as、export_candidate_input_draft、navigate_whiteboard、navigate_rotation 传 request.revision。export_result 和 navigate_result 传 request.run_id。open_document 让用户选文件。action_status 用 ticket 查询。保存仅导出副本，不能代替正式文档审核。submit 用 run_id 提交已接纳结果。分别报告 calculation_state、document_state。waiting_for_user 只等用户决定是否写入正式文档，计算状态不随审核改变。本回执不核实另存文件。用户希望先保留可保存的输入时，draft 用 revision 仅送审输入，不代表计算通过。status 用提交返回的 run_id 查审核状态。请说明在「原神拉表 → 方案审核」中如何继续。', {
     run_id:string, revision:{type:'integer',minimum:1},
     action:choice(['submit','draft','status','request','action_status']),request:object,ticket:string,
-  }, [], async (args, _invoke, exec,session) => {
+    delivery:{type:'string',enum:['partial'],description:'仅编排提交，用户允许部分交付时披露本稿未核实项目。'},
+  }, [], async (args, _invoke, exec,session,_document,gate,dispatch) => {
+    if(args.delivery!==undefined && (!gate || (args.action??'submit')!=='submit' || args.delivery!=='partial'))throw Error('受限交付仅用于编排模式下的计算结果送审。')
     if(args.action==='request')return _invoke('action.request',args.request,true)
     if(args.action==='action_status')return _invoke('action.status',{ticket:args.ticket})
     if(args.action==='draft'){
       if(!Number.isSafeInteger(args.revision)||args.revision<1||args.run_id)throw Error('仅送审输入时请填写当前 revision。')
-      return domain.submitDraft(session,args.revision,exec.signal)
+      return domain.submitDraft(session,args.revision,exec.signal,gate,dispatch())
     }
     if(!args.run_id)throw Error('请填写计算编号或审核返回的 run_id。')
     if(args.action==='status')return domain.reviewStatus(session,args.run_id)
     const task=assistant?.task(exec.agent)?.task
-    const saved=await domain.submitForReview(session,args.run_id,exec.signal)
-    return reviewSubmission(saved,task,()=>domain.hello(),_invoke)
+    const saved=await domain.submitForReview(session,args.run_id,exec.signal,gate,dispatch())
+    return reviewSubmission(saved,task,()=>domain.hello(),_invoke,gate?.evidence)
   })
   add('gs_component_status', '查看 DSH、插件、计算引擎和数据库的版本与可用更新。', {
     refresh: { type: 'boolean' },

@@ -259,7 +259,17 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly, ex
     const batch = await perform('gs_review_result',{run_id:run.run_id,request:{requests:[{}, {view:'hits',limit:1}, {}]}})
     assert.equal(batch.artifact_sha256,review.artifact_sha256)
     assert.equal(batch.pages[2].same_as,0)
-    assert.deepEqual(batch.pages[0].review,review)
+    // Single-page reads can add an engine trace sample. Batches preserve
+    // the original page budget. All remaining fields must match exactly.
+    const {effect_evidence:example,...baseReview}=review
+    if(example!==undefined){
+      assert.equal(example.scope,'one_saved_example')
+      assert.equal(example.run_id,run.run_id)
+      assert.equal(example.read?.view,'damage_explanations')
+      assert.equal(example.read.filters.event_id,example.event_id)
+    }
+    assert.equal(Object.hasOwn(batch.pages[0].review,'effect_evidence'),false)
+    assert.deepEqual(batch.pages[0].review,baseReview)
     const saved = await perform('gs_review_result',{run_id:run.run_id,request:{resource:'calculated',pointer:'/report',limit:1}})
     assert.equal(saved.run_id,run.run_id)
     assert.equal(saved.artifact_sha256,review.artifact_sha256)
@@ -331,6 +341,8 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly, ex
       const denied = await invoke('requestComponentUpdate', { planId: 'any', planDigest: '0'.repeat(64) })
       assert.equal(denied.reason, 'confirmation_unavailable')
       assert.equal((await invoke('inbox',{})).available,false)
+      assert.equal((await invoke('sessionReviews',{sessionId:'qualification-only'})).available,false)
+      assert.equal((await invoke('inboxTicket',{ticket:'invalid'})).available,false)
       assert.equal((await invoke('approve',{ticket:'invalid'})).applied,false)
       assert.equal((await invoke('nativeChunk',{ticket:'invalid',offset:0})).reason,'confirmation_unavailable')
       assert.equal((await invoke('submitCalculation',{ticket:randomUUID()})).reason,'confirmation_unavailable')
@@ -381,6 +393,12 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly, ex
       assert.equal(item.kind, 'native')
       assert.equal(item.accepted, true)
       assert.equal(item.session, 'qualification-only')
+      const chat=await call('sessionReviews',{sessionId:item.session})
+      assert.equal(chat.available,true)
+      assert.equal(chat.pendingCount,1)
+      assert.deepEqual(chat.items.map(entry=>entry.ticket),[item.ticket])
+      assert.equal((await call('sessionReviews',{sessionId:'another-empty-session'})).items.length,0)
+      assert.equal((await call('inboxTicket',{ticket:item.ticket})).items[0].ticket,item.ticket)
       assert.equal(item.changes.kind, 'create')
       assert.ok(item.changes.fields.length)
       // The ordinary short example fits in one read. The long example must
@@ -410,6 +428,8 @@ export async function apply(ctx, { report, plan, frozen, stateDir, agentOnly, ex
       assert.equal(dismissed.dismissed,true)
       const stale = await ctx.typertGateway.invoke({namespace:'genshinPluginView',method:'approve',args:{ticket:item.ticket},peer:interactive})
       assert.equal(stale.reason,'dismissed')
+      assert.equal((await call('inboxTicket',{ticket:item.ticket})).reason,'ticket_unavailable')
+      assert.equal((await call('sessionReviews',{sessionId:item.session})).pendingCount,0)
     } finally { await interactive.dispose() }
     const guest = ctx.connection.createPeer({ principal: {kind:'genshin-qa-guest'}, interactions:'none' })
     try {

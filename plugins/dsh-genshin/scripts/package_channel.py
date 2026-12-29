@@ -61,9 +61,17 @@ def make_config(channel, keys, index_url=None, origins=(), qa_file=None):
 
 
 def build(source, output, config):
-    expected = (Path(__file__).resolve().parents[1] / "cordis.patch.yml").read_text(encoding="utf-8").strip()
+    plugin = Path(__file__).resolve().parents[1]
+    expected = (plugin / "cordis.patch.yml").read_text(encoding="utf-8").strip()
+    settings = {"updates": config}
+    defaults_name = "package/host/flow/defaults.json"
+    if config["channel"] == "stable":
+        # Separate from assistant.* so a profile's explicit choices stay
+        # authoritative even when the host replaces the package patch.
+        defaults = (plugin / "host/flow/defaults.json").read_bytes()
+        settings["flowDefaults"] = json.loads(defaults, object_pairs_hook=unique_pairs)
     patch = [{"insert": [{"id": "genshin-calculator", "name": "@genshin-calc/dsh-genshin",
-                          "config": {"updates": config}}]}]
+                          "config": settings}]}]
     replacement = (json.dumps(patch, ensure_ascii=True, separators=(",", ":")) + "\n").encode()
     seen = set()
     buffer = io.BytesIO()
@@ -84,6 +92,8 @@ def build(source, output, config):
                     if data.decode().replace("\r\n", "\n").strip() != expected:
                         raise ValueError("refuse to replace an existing channel or a different patch")
                     data = replacement
+                if entry.name == defaults_name and "flowDefaults" in settings and data != defaults:
+                    raise ValueError("package and stable flow defaults differ")
                 item = tarfile.TarInfo(entry.name)
                 item.mode = entry.mode & 0o777
                 item.size = len(data)
@@ -91,6 +101,8 @@ def build(source, output, config):
     if not {"package/package.json", "package/host.mjs", "package/client/index.mjs",
             "package/cordis.patch.yml"} <= seen:
         raise ValueError("incomplete plugin")
+    if "flowDefaults" in settings and defaults_name not in seen:
+        raise ValueError("missing stable flow defaults")
     with output.open("xb") as stream:
         stream.write(buffer.getvalue())
     return hashlib.sha256(buffer.getvalue()).hexdigest()

@@ -2,6 +2,8 @@
 
 ## 默认读取：先发现正文，再决定采用
 
+DSH 插件支持时优先用 `gs_query_data` 的 `character_appendices`，按角色沿 `next_request` 读完。只有 `reading.confirmed_empty` 为真才表示本次范围确实为空。仍待核实或引用未解析的条目要保留原状态。旧版可用下方索引路径。
+
 涉及角色机制、配装、排轴或计算的新任务，角色确定后默认读取该角色全部可读的approved／pending附录。这里指数据库正文，不是只打开本说明、取得分类计数或保存资源引用；一般软件操作／闲聊不启动这套资料流程。其他技能原文、倍率、装备、高级配置和网络资料按当前依赖查询，计算必需事实仍须有依据。
 
 1. 当前工具目录提供`gs_get_character_appendix_index`时，以`{db_character_id:实际角色ID}`读取窄只读导航。版本线与DB身份沿用会话，不自填。默认回执给出非空分类摘要及`resource`、`pointer`、`next_offset`；需要完整目标／未解析范围时沿`targets_ref`／`issues_ref`，用`gs_read_context`分页读取。详情与边界按需读`gs_read_context(resource="appendix_navigation_capabilities")`，不在此复制字段表。索引complete只证明约定范围枚举完成；`body_read=false`、`execution_authority=none`，不证明正文已读、知识适用或机制可执行。

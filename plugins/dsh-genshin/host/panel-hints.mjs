@@ -25,11 +25,19 @@ function mainStats(artifacts){
     ?artifacts.rarity+'星+'+artifacts.level+' ':''
   return stats.length?'申请主词条为'+level+stats.join('、')+'。':''
 }
-function rolls(request){
+const flatProps=new Set(['FIGHT_PROP_ATTACK','FIGHT_PROP_HP','FIGHT_PROP_DEFENSE','FIGHT_PROP_ELEMENT_MASTERY'])
+function perRoll(row){
+  const value=row.value_per_roll
+  if(!Number.isFinite(value))return ''
+  if(flatProps.has(row.prop_type))return '（每条 '+value+'）'
+  if(!Number.isFinite(value*100))return ''
+  return '（每条 '+Number((value*100).toPrecision(10))+'%）'
+}
+function rolls(request,details){
   const items=rows(request.substats)
   const parts=items.flatMap(row=>{
     const stat=label(row?.prop_type)
-    return stat&&Number.isFinite(row.count)?[stat+'×'+row.count]:[]
+    return stat&&Number.isFinite(row.count)?[stat+'×'+row.count+(details?perRoll(row):'')]:[]
   })
   if(!parts.length)return ''
   const shown=parts.slice(0,8)
@@ -60,7 +68,12 @@ function checks(data){
     const max=issue?.maximum??issue?.maximum_allocatable_upper_bound
     const detail=Number.isFinite(max)&&Number.isFinite(issue.requested)
       ?'（'+(label(issue.prop_type)??'')+'申请 '+issue.requested+'，上界 '+max+'）':''
-    notes.push('词条容量不足'+detail+'，请查 roll_feasibility.issues')
+    const reason=issue?.code==='shared_slot_capacity_exceeded'
+      ?'。多种副词条争用同一批部位，可重分配或保留指定理论面板'
+      :issue?.code==='initial_line_capacity_exceeded' &&
+      Number.isInteger(issue.initial_upper_bound)&&Number.isInteger(issue.upgrade_upper_bound)
+      ?'。这种分配至多有 '+issue.initial_upper_bound+' 条有效初始词条和 '+issue.upgrade_upper_bound+' 次强化，可重分配或保留指定理论面板':''
+    notes.push('词条容量不足'+detail+reason+'，请查 roll_feasibility.issues')
   }else if(feasibility?.status==='unknown')notes.push('词条容量未核实')
   else if(feasibility?.status==='bounds_passed')notes.push('仅通过词条容量上界检查，逐件可行性未证实')
   if(warnings.has('non_static_set_effect_excluded'))notes.push('有套装效果未自动计入')
@@ -71,13 +84,22 @@ function checks(data){
 
 export function panelHint(request,data,reselect=false){
   const count=rows(request.static_contributions).length
+  const substats=rows(request.substats).filter(row=>Number.isFinite(row?.count)&&row.count>0)
+  const energy=substats.some(row=>row.prop_type==='FIGHT_PROP_CHARGE_EFFICIENCY')
+    ?'budget.total 含充能。'+(data.budget?.comparisons?.total?.status==='exceeded'?'题面若另限输出词条，请分开核对。':''):''
+  const units=substats.some(row=>label(row.prop_type)&&!flatProps.has(row.prop_type)&&
+    Number.isFinite(row.value_per_roll)&&row.value_per_roll>=1)
+    ?'百分比的 value_per_roll 按小数填，1 表示 100%，请核对单位。':''
   const start='选用前先对照原题核对属性、词条和 warnings。预算只查上限，要求用满时请另核。'
   const end=(count?'本次另报 '+count+' 项常驻贡献。':'')+
     '静态面板只纳入有依据的常驻效果。武器被动不自动计入，条件增益另按触发处理，避免重复。'+
-    '在自主拉表或寻优模式用 fill.request.characters[] 显式传 id 与 panel_reference_id，省略 stats。白板先 prepare。默认只补同配装空位。'+
+    '自主拉表、编排拉表和寻优均可在执行时用 fill.request.characters[] 显式传 id 与 panel_reference_id，省略 stats。白板先 prepare。默认只补同配装空位。'+
     (reselect?'换配时加 progress.panel_review 中的 expected_panel 预览整套替换，包含来源和排轴充能。':'手填则用 stats。')
-  const summary=start+mainStats(request.artifacts)+budgetSummary(data.budget)+checks(data)
-  const full=summary+rolls(request)+end
+  const summary=start+mainStats(request.artifacts)+budgetSummary(data.budget)+energy+units+checks(data)
   // reply-pages preserves a scalar up to 1700 JSON bytes on its first page.
-  return Buffer.byteLength(JSON.stringify(full))<=1700?full:summary+'副词条明细见原申请。'+end
+  for(const details of [true,false]){
+    const full=summary+rolls(request,details)+end
+    if(Buffer.byteLength(JSON.stringify(full))<=1700)return full
+  }
+  return summary+'副词条明细见原申请。'+end
 }

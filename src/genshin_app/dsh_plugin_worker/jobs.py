@@ -136,9 +136,22 @@ class Jobs:
             db.execute("INSERT INTO editor_shares VALUES(?,?,?)", (digest(token.encode()), int(time.time()) + 1800, raw))
         return {"code": 0, "data": {"share": token, "input_sha256": digest(raw)}}
 
-    def edit(self, owner, op, expected, plan):
+    def edit(self, owner, op, expected, plan, *, include_damage_entry=False):
+        from .damage_review import damage_entry
+
         raw = input_bytes(plan)
-        return self._commit(owner, op, expected, f"{expected}/{digest(raw)}", lambda *_: raw)
+        extra = {}
+
+        def prepare(db, old):
+            if include_damage_entry:
+                extra.update(damage_entry(json.loads(old["input"]) if old else {}, plan))
+            return raw
+
+        receipt = self._commit(owner, op, expected, f"{expected}/{digest(raw)}", prepare, extra=extra)
+        # A replay requesting just the native edit identity keeps its original shape.
+        if not include_damage_entry:
+            receipt.pop("damage_entry", None)
+        return receipt
 
     def replay_edit(self, owner, operation, intent):
         """Check before opening a workspace. _commit repeats this under the writer lock."""
@@ -147,17 +160,22 @@ class Jobs:
                                   (owner, operation)).fetchone()
         if previous:
             if previous["sha"] != intent:
-                raise WorkerError("operation_conflict", "同一操作编号已用于另一项修改。")
+                raise WorkerError("operation_conflict", "同一操作编号已用于另一项修改。", details={"writes": False})
             return json.loads(previous["response"])
         return None
 
     def change(self, owner, op, expected, action, request, preview):
+        from .damage_review import damage_entry
+
+        extra = {}
+
         def prepare(db, old):
             if action in ("new_board", "new_plan"):
                 from genshin_app.equipment.schema import new_plan
                 from genshin_app.whiteboard import new_whiteboard
                 if old:
-                    raise WorkerError("candidate_exists", "这里已有候选。请先读取，或换一个空文档新建。")
+                    raise WorkerError("candidate_exists", "这里已有候选。请先读取，或换一个空文档新建。",
+                                      details={"writes": False})
                 return input_bytes(new_whiteboard() if action == "new_board" else new_plan())
             if action == "receive":
                 import time
@@ -165,30 +183,39 @@ class Jobs:
                 row = db.execute("SELECT input FROM editor_shares WHERE id=? AND expires>?",
                                  (token, int(time.time()))).fetchone()
                 if not row:
-                    raise WorkerError("share_expired", "交接码无效、已用或已过期。请用户在编辑器重新生成。")
+                    raise WorkerError("share_expired", "交接码无效、已用或已过期。请用户在编辑器重新生成。",
+                                      details={"writes": False})
                 db.execute("DELETE FROM editor_shares WHERE id=?", (token,))
                 return row[0]
             if action == "restore":
                 prior = db.execute("SELECT input FROM candidate_history WHERE owner=? AND revision=?",
                                    (owner, request["revision"])).fetchone()
                 if not prior:
-                    raise WorkerError("revision_missing", "未找到这个会话中的历史修订。")
+                    raise WorkerError("revision_missing", "未找到这个会话中的历史修订。", details={"writes": False})
                 return prior[0]
             if not old:
-                raise WorkerError("candidate_empty", "请先建立或导入候选。")
+                raise WorkerError("candidate_empty", "请先建立或导入候选。", details={"writes": False})
             original = json.loads(old["input"])
             if action == "prepare":
                 from genshin_app.whiteboard import make_handoff
                 if original.get("kind") != "genshin-whiteboard":
-                    raise WorkerError("not_whiteboard", "只有白板需要转换为计算输入。")
+                    raise WorkerError("not_whiteboard", "只有白板需要转换为计算输入。", details={"writes": False})
                 with self.database_read_scope():
                     plan = make_handoff(original, self.database)
                     refresh_enemy_note(plan)
                     return input_bytes(plan)
             if action == "patch":
+                from genshin_app.equipment.schema import PlanError
                 from genshin_app.input_editing import prepare_input_edit
-                plan = prepare_input_edit(original, {"mode": "patch", "operations": request["operations"]})
+
+                from .run_diagnostics import schema_error
+                try:
+                    plan = prepare_input_edit(original, {"mode": "patch", "operations": request["operations"]})
+                except PlanError as error:
+                    # A bad pointer is rejected by the pure edit, before any publication.
+                    raise schema_error(error) from error
                 refresh_enemy_note(plan, before=original)
+                extra.update(damage_entry(original, plan))
                 return input_bytes(plan)
             raise WorkerError("unsupported_edit", "未知候选操作。")
 
@@ -204,7 +231,7 @@ class Jobs:
             if bound and not replay:
                 with self.database_read_scope(), workspace(self,owner,expected,required=True) as session:
                     if session.candidate.get("kind") != "genshin-whiteboard":
-                        raise WorkerError("not_whiteboard","只有白板需要转换为计算输入。")
+                        raise WorkerError("not_whiteboard", "只有白板需要转换为计算输入。", details={"writes": False})
                     session.transition_phase(session.stage_state["phase"],session.revision,
                         session.stage_state["stage_revision"],"将白板输入交给计算模型",prepare_calculation=True)
                     # Finish the generated handoff before publishing it. A
@@ -213,7 +240,7 @@ class Jobs:
                     refresh_session_enemy_note(session)
                     raw, checkpoint = input_bytes(projected(session)), stage(session)
                 return self._commit(owner,op,expected,intent,lambda *_:raw,preview,staged=checkpoint)
-        return self._commit(owner, op, expected, intent, prepare, preview, skip_unchanged=action == "patch")
+        return self._commit(owner, op, expected, intent, prepare, preview, extra=extra, skip_unchanged=action == "patch")
 
     def _commit(self, owner, op, expected, intent, prepare, preview=False, *, extra=None, staged=None,
                 decision=None, query_guard=None, findings=None, skip_unchanged=False):
@@ -222,13 +249,13 @@ class Jobs:
             previous = db.execute("SELECT sha,response FROM edits WHERE owner=? AND operation=?", (owner, op)).fetchone()
             if previous:
                 if preview or previous["sha"] != intent:
-                    raise WorkerError("operation_conflict", "同一编辑编号已用于其他修改。")
+                    raise WorkerError("operation_conflict", "同一编辑编号已用于其他修改。", details={"writes": False})
                 return json.loads(previous["response"])
             old = db.execute("SELECT revision,sha,input FROM candidates WHERE owner=?", (owner,)).fetchone()
             revision = old["revision"] if old else 0
             if revision != expected:
                 raise WorkerError("stale_revision", "草稿已被修改，请读取当前版本。", retry="refresh_then_resubmit",
-                                  details={"expected_revision": expected, "current_revision": revision})
+                                  details={"expected_revision": expected, "current_revision": revision, "writes": False})
             if query_guard is not None:
                 query_guard(db)
             if findings is not None:
@@ -316,14 +343,17 @@ class Jobs:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute("SELECT id,intent FROM runs WHERE owner=? AND operation=?", (owner, op)).fetchone()
             if existing and existing["intent"] != intent:
-                raise WorkerError("operation_conflict", "同一提交编号已用于另一份方案。")
+                raise WorkerError("operation_conflict", "同一提交编号已用于另一份方案。", details={"writes": False})
             if existing:
                 run = existing["id"]
             else:
                 if revision is not None:
                     draft = db.execute("SELECT revision,sha,input FROM candidates WHERE owner=?", (owner,)).fetchone()
                     if not draft or draft["revision"] != revision or draft["sha"] != expected_sha:
-                        raise WorkerError("stale_revision", "候选已变动，请刷新后重新提交。", retry="refresh_then_resubmit")
+                        raise WorkerError("stale_revision", "候选已变动，请用同一文档的 summary 核对修订和输入摘要。",
+                                          retry="refresh_then_resubmit",
+                                          details={"expected_revision": revision, "current_revision": draft["revision"] if draft else 0,
+                                                   "writes": False})
                     raw = draft["input"]
                 run = uuid4().hex
                 db.execute("INSERT INTO runs(id,owner,operation,instance,sha,input,intent,state) VALUES(?,?,?,?,?,?,?,'queued')",
@@ -335,10 +365,15 @@ class Jobs:
             self.pool.submit(self._execute, run)
         return self.get(owner, run)
 
-    def _read(self, owner, run):
+    def _read(self, owner, run, repair_profiles=False):
         with self.connection() as db:
-            row = db.execute("SELECT id,instance,sha,state,sequence,result,intent FROM runs WHERE id=? AND owner=?",
-                             (run, owner)).fetchone()
+            # Same snapshot as the failure. Never use a historical index against
+            # a different draft or a detached file calculation.
+            row = db.execute(
+                "SELECT id,instance,sha,state,sequence,result,intent,"
+                " CASE WHEN ? AND state='failed' THEN (SELECT c.input FROM candidates c"
+                " WHERE c.owner=r.owner AND c.sha=r.sha AND r.intent='candidate:'||c.revision||':'||c.sha) END AS current_input"
+                " FROM runs r WHERE id=? AND owner=?", (repair_profiles, run, owner)).fetchone()
         if row is None:
             raise WorkerError("run_not_found", "当前会话找不到该计算。")
         return row
@@ -350,20 +385,26 @@ class Jobs:
             "SELECT id,state,sequence,result FROM runs WHERE owner=? AND intent=? AND sha=? ORDER BY rowid DESC LIMIT 1",
             (owner, f"candidate:{revision}:{sha}", sha)).fetchone()
 
-    def get(self, owner, run):
-        row = self._read(owner, run)
+    def get(self, owner, run, *, repair_profiles=False):
+        row = self._read(owner, run, repair_profiles)
         if row["instance"] != self.instance and row["state"] in ACTIVE:
             try:
                 with file_lock(child(self.root, row["instance"] + ".lock"), timeout=0):
                     self._recover(run, row["sha"])
             except LockBusyError:
                 pass
-            row = self._read(owner, run)
+            row = self._read(owner, run, repair_profiles)
         value = {"run_id": run, "state": row["state"], "sequence": row["sequence"],
                  "input_sha256": row["sha"], **json.loads(row["result"] or "{}")}
         parts = (row["intent"] or "").split(":")
         if len(parts) == 3 and parts[0] == "candidate" and parts[1].isascii() and parts[1].isdigit():
             value["input_revision"] = int(parts[1])
+            raw, error = row["current_input"], value.get("error")
+            if raw and isinstance(error, dict) and digest(raw) == row["sha"]:
+                from .run_diagnostics import optional_profile_recovery
+                hint = optional_profile_recovery(error.get("details"), raw, value["input_revision"])
+                if hint:
+                    error["next"] = hint
         return value
 
     def cancel(self, owner, run, operation):

@@ -110,12 +110,12 @@ def _energy(calculated):
     return out
 
 
-def _effects(calculated):
+def _effects(calculated, on_paths=None):
     plan = calculated["plan"]
     buffs = (plan.get("manual_template") or {}).get("buffs")
     if not buffs:
         return {}
-    groups, *_ = observed_groups(calculated, {})
+    groups, *_ = observed_groups(calculated, {}, on_paths=on_paths)
     # Use the full observation graph. The first display page may contain only
     # overlapping windows, with all unrestricted critical modifiers off-page.
     mixed = [g for g in groups if g.get("unrestricted_crit")]
@@ -149,13 +149,13 @@ def _effects(calculated):
     return out
 
 
-def run_observations(calculated):
+def run_observations(calculated, *, on_paths=None):
     """Keep numbers and fixed labels only. No score or requirement to edit a document."""
     out = {"scope": "saved_run_examples", "acceptance_effect": "none"}
     incomplete = []
     for key, check in (("contacts", _contacts), ("crit", _critical), ("effects", _effects), ("energy", _energy)):
         try:
-            sample = check(calculated)
+            sample = check(calculated, on_paths) if check is _effects else check(calculated)
             if len(json_bytes({**out, **sample})) <= 1500:
                 out.update(sample)
             else:

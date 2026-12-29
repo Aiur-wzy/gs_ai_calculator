@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'no
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { exampleDirectory, workedExamples } from './worked-examples.mjs'
 
 const plugin = fileURLToPath(new URL('../', import.meta.url))
 const source = fileURLToPath(new URL('../../../skill/', import.meta.url))
@@ -13,6 +14,7 @@ async function copyResources(relative) {
   const children = await readdir(join(source, relative), { withFileTypes: true })
   for (const child of children) {
     const resource = relative ? relative + '/' + child.name : child.name
+    if (resource === exampleDirectory) continue
     if (child.isDirectory() && (resource === 'references' || resource.startsWith('references/'))) {
       await mkdir(join(stage, resource), { recursive: true })
       await copyResources(resource)
@@ -24,6 +26,14 @@ async function copyResources(relative) {
 }
 try {
   await copyResources('')
+  const omitted = process.argv.slice(2).filter(arg => arg.startsWith('--omit-example='))
+    .map(arg => arg.slice('--omit-example='.length))
+  const examples = await workedExamples(source, omitted)
+  await mkdir(join(stage, exampleDirectory), {recursive: true})
+  for (const [name, text] of examples) {
+    await writeFile(join(stage, exampleDirectory, name), text, 'utf8')
+    entries.push(exampleDirectory + '/' + name)
+  }
   // Shared public lifecycle adapter. It is executable code, never a Skill resource.
   await cp(join(source,'..','agent-runtime/src/dsh-task-review.mjs'),join(stage,'dsh-task-review.mjs'))
   await readFile(join(stage, 'SKILL.md'))

@@ -1,0 +1,347 @@
+{
+  "database_release_id": "db-7.3.52-r1",
+  "game_version": "7.3.52",
+  "upstream_commit": "c8358b0778556b0b2fa4797281b9f9142d673ea1",
+  "upstream_updated_at": "2026-12-28T09:37:48-03:00",
+  "database_sha256": "bbd08c0b15ad0d613b78b03996ef45fca26d8e9861efb0f177008394d18ffb9c",
+  "last_reviewed": "2026-12-29",
+  "snapshot_id": "0177058d86ae7b99c499768a7dd0646f29a2252a169883dd0cfb48443d57aa9d",
+  "runtime_indexer_version": "7",
+  "normalization_version": "2",
+  "profile_id": "upstream-c8358b07-readable-schema-v1",
+  "static_inclusion_profile": "equipment-static-included-v8",
+  "mapping_fingerprint": "6745ccb062ce6c97686dd2925532ab5dc809fdc8f555adf69b663bdccf861b37",
+  "counts": {
+    "character": 173,
+    "weapon": 293,
+    "artifact_set": 68,
+    "skill": 448,
+    "talent": 846,
+    "runtime_source": 3669,
+    "runtime_definition": 221754,
+    "runtime_reference": 175637,
+    "runtime_parameter_binding": 6491,
+    "skill_with_character": 448
+  },
+  "publication": {
+    "released": 450,
+    "unknown": 84
+  },
+  "release_status": [
+    {
+      "type": "character",
+      "id": 10000147,
+      "name": "达妮卡",
+      "status": "released",
+      "checked_on": "2026-12-14"
+    },
+    {
+      "type": "character",
+      "id": 10000149,
+      "name": "安娜丝塔夏",
+      "status": "released",
+      "checked_on": "2026-12-14"
+    },
+    {
+      "type": "weapon",
+      "id": 12517,
+      "name": "春潮",
+      "status": "released",
+      "checked_on": "2026-12-29"
+    },
+    {
+      "type": "weapon",
+      "id": 15517,
+      "name": "银昼",
+      "status": "released",
+      "checked_on": "2026-12-29"
+    }
+  ],
+  "annotations": {
+    "approved": 17,
+    "pending": 56
+  },
+  "pending_mechanic_notes": [
+    [
+      71,
+      "山月草露的等价消费"
+    ],
+    [
+      72,
+      "转核后取消普通核后续事件"
+    ],
+    [
+      73,
+      "重施万古潮汐时保留引力"
+    ]
+  ],
+  "sources": {
+    "ability": 1519,
+    "ability_path": 1,
+    "animation_pattern": 1,
+    "animator": 609,
+    "avatar": 476,
+    "excel": 19,
+    "gadget": 886,
+    "gadget_excel": 1,
+    "global_combat": 1,
+    "material_excel": 1,
+    "public_config": 4,
+    "talent": 150,
+    "text_map": 1
+  },
+  "reference": {
+    "ambiguous": 162,
+    "external_asset": 10788,
+    "missing": 573,
+    "resolved": 154736,
+    "unsupported_reference_form": 9378
+  },
+  "unsupported_reference_fields": {
+    "abilityName": 4052,
+    "modifierName": 5326
+  },
+  "object_reference": {
+    "gadget_ability_mount": {
+      "missing": 32,
+      "resolved": 21360
+    },
+    "gadget_config_name": {
+      "missing": 440,
+      "resolved": 25345,
+      "source_empty": 7884
+    },
+    "gadget_id_reference": {
+      "missing": 9,
+      "resolved": 10348
+    }
+  },
+  "material_reference": {
+    "resolved": 431
+  },
+  "equipment": {
+    "set15000_variants": 75,
+    "set15000_disabled": 1,
+    "set15000_name": null,
+    "set15000_codex": 0,
+    "set15000_effects": [
+      [
+        3,
+        null
+      ],
+      [
+        5,
+        null
+      ]
+    ],
+    "unnamed_unlinked_affixes": 30,
+    "main_pool1000": 703,
+    "pool1000_missing": [
+      "FIGHT_PROP_ELEC_SUB_HURT",
+      "FIGHT_PROP_GRASS_SUB_HURT",
+      "FIGHT_PROP_ICE_SUB_HURT",
+      "FIGHT_PROP_ROCK_SUB_HURT",
+      "FIGHT_PROP_WATER_SUB_HURT",
+      "FIGHT_PROP_WIND_SUB_HURT"
+    ],
+    "test_artifacts": [
+      [
+        23300,
+        1,
+        null
+      ],
+      [
+        23316,
+        1,
+        null
+      ],
+      [
+        23318,
+        1,
+        null
+      ],
+      [
+        23339,
+        1,
+        null
+      ],
+      [
+        23340,
+        1,
+        null
+      ]
+    ],
+    "weapon_missing_attack": [
+      [
+        10009,
+        "FIGHT_PROP_BASE_ATTACK"
+      ],
+      [
+        10010,
+        "FIGHT_PROP_BASE_ATTACK"
+      ],
+      [
+        10011,
+        "FIGHT_PROP_BASE_ATTACK"
+      ],
+      [
+        10012,
+        "FIGHT_PROP_BASE_ATTACK"
+      ],
+      [
+        11420,
+        "FIGHT_PROP_ATTACK_PERCENT"
+      ]
+    ],
+    "healing_set": [
+      [
+        10013,
+        2,
+        2100130,
+        "角色受到的治疗效果提高20%。"
+      ],
+      [
+        10013,
+        4,
+        2100131,
+        "施放元素爆发时，恢复20%生命值。"
+      ]
+    ]
+  },
+  "capabilities": {
+    "supported": 20
+  },
+  "dispatch": {
+    "action_dispatch_profiles": 0,
+    "gameplay_action_manifests": 0
+  },
+  "opaque_scan": {
+    "scope": "runtime_source payloads only. Each selected upstream file byte-compared to its decompressed SQLite payload and manifest SHA-256.",
+    "candidate_rule": "Full match [A-P]{11} on field names or on the string value of $type. Candidate counts are lexical. The samples below are not an exhaustive semantic review.",
+    "change_rule": "Compare sets of (JSON value type, containing object $type) per token and kind; booleans, integers and decimals distinct. No field position or game semantics inferred.",
+    "shape_sha256_rule": "SHA-256 of UTF-8 JSON, no extra whitespace, Unicode unescaped. Sort tuples (kind, token, Python JSON value class name, containing $type or empty string, occurrences).",
+    "previous": {
+      "upstream_commit": "4919a2dd6159828a24b9b9f82e60eac1fee29245",
+      "runtime_sources": 3505,
+      "shape_sha256": "a6509ce6baa14901fbf78995311fee75c1779e8d6fc8fb9c2284edfbd2c2f0a3",
+      "field": {
+        "distinct": 5212,
+        "occurrences": 4514480
+      },
+      "type": {
+        "distinct": 1262,
+        "occurrences": 46183
+      }
+    },
+    "current": {
+      "upstream_commit": "c8358b0778556b0b2fa4797281b9f9142d673ea1",
+      "runtime_sources": 3669,
+      "shape_sha256": "85697720d23d9cf7ef4ab42c82069640bf9398bd12cb2faaf93475bf05e70b28",
+      "field": {
+        "distinct": 5000,
+        "occurrences": 4937259
+      },
+      "type": {
+        "distinct": 1237,
+        "occurrences": 48762
+      }
+    },
+    "delta": {
+      "field": {
+        "added": 986,
+        "removed": 1198,
+        "shape_or_parent_changed": 145
+      },
+      "type": {
+        "added": 123,
+        "removed": 148,
+        "shape_or_parent_changed": 0
+      }
+    },
+    "entries": [
+      {
+        "token": "GNAFJHHPBBM",
+        "kind": "type",
+        "mapped": false,
+        "occurrences": 1,
+        "files": 1,
+        "samples": [
+          {
+            "source_path": "BinOutput/Ability/Temp/AnimalAbilities/ConfigAbility_Animal_JellyFish_N_01.json",
+            "source_sha256": "247410c7a7786c4a2210242f80d85ad1f33e7a234977d4deccb534c41ef83073",
+            "json_pointer": "/9/Default/abilityMixins/1/$type",
+            "value": "GNAFJHHPBBM",
+            "parent_type": "GNAFJHHPBBM",
+            "nearest_definition": {
+              "kind": "ability",
+              "key": "Animal_JellyFish_02_Flee",
+              "json_pointer": "/9/Default",
+              "definition_id": "37d402c7dee06e4fe88f6029b8b58e0647e7621c00025a825031e9f70ee1eebe",
+              "node_sha256": "8853c6ffa246c2f8928c7b3028089ad3f66b02c15d7823a5a0407df6feb9330d"
+            }
+          }
+        ]
+      },
+      {
+        "token": "HPLMANJLCFK",
+        "kind": "field",
+        "mapped": false,
+        "occurrences": 1,
+        "files": 1,
+        "samples": [
+          {
+            "source_path": "BinOutput/Ability/Temp/AvatarAbilities/ConfigAbility_Avatar_Mitya.json",
+            "source_sha256": "f1833c2abdde23a422c35f8c2ee3fa2b0d3938358f0e17d6167950ee33ccf031",
+            "json_pointer": "/0/Default/modifiers/UNIQUE_Mitya_C2_Domain_Listen/modifierMixins/0/HPLMANJLCFK",
+            "value": true,
+            "parent_type": "MFANMIIODMD",
+            "nearest_definition": {
+              "kind": "modifier",
+              "key": "UNIQUE_Mitya_C2_Domain_Listen",
+              "json_pointer": "/0/Default/modifiers/UNIQUE_Mitya_C2_Domain_Listen",
+              "definition_id": "c6800217e7e53505faf55d355359058790ba0ad9f29a0abf11a1b7a41acbee30",
+              "node_sha256": "52aec605d636a1c2ed5bbc16e89fd258e2bcd14eb3c0e13db06d4d8c161bb400"
+            }
+          }
+        ]
+      },
+      {
+        "token": "PGFIJHCHADK",
+        "kind": "field",
+        "mapped": false,
+        "occurrences": 2,
+        "files": 2,
+        "samples": [
+          {
+            "source_path": "BinOutput/Ability/Temp/AvatarAbilities/ConfigAbility_Avatar_Danica.json",
+            "source_sha256": "704761203bbc8972345e9c7b081c5803ebff7d179a0312a50e81cc46b1f5fcf7",
+            "json_pointer": "/13/Default/abilityMixins/0/PGFIJHCHADK",
+            "value": 202,
+            "parent_type": "HPFFNMDNDHF",
+            "nearest_definition": {
+              "kind": "ability",
+              "key": "Avatar_Danica_Show",
+              "json_pointer": "/13/Default",
+              "definition_id": "a157a56f024efc8ef17054d51f3698a82e26ac37cbcc010438bef2a63783c0bd",
+              "node_sha256": "993161bf9a820c6a5426c4d8d00e5a78c8def562436004c1367d55436844b93a"
+            }
+          },
+          {
+            "source_path": "BinOutput/Ability/Temp/AvatarAbilities/ConfigAbility_Avatar_Mitya.json",
+            "source_sha256": "f1833c2abdde23a422c35f8c2ee3fa2b0d3938358f0e17d6167950ee33ccf031",
+            "json_pointer": "/28/Default/abilityMixins/0/PGFIJHCHADK",
+            "value": 102,
+            "parent_type": "HPFFNMDNDHF",
+            "nearest_definition": {
+              "kind": "ability",
+              "key": "Avatar_Mitya_OtherLogic",
+              "json_pointer": "/28/Default",
+              "definition_id": "9877a544773680a00502c5665e2a58a4f2729e51cb468aaf4e39b7de73ec29e7",
+              "node_sha256": "b04ab100f2d4e67e07a60072dc261663309157b879795c472ec3b06ef1d000f4"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -5,13 +5,25 @@ import { createHash, randomUUID } from 'node:crypto'
 import { summarizeContext } from './data-summary.mjs'
 
 const LIMIT = 32 * 1024
+export function attachDraftCheck(reply,check,skipped) {
+  if(!check || Object.hasOwn(reply,'draft_check'))return reply
+  const compact={...check}
+  for(let i=0;i<2;i++) {
+    const withCheck={...reply,draft_check:compact}
+    if(size(compact)<=1024 && size(withCheck)<=LIMIT)return withCheck
+    if(!compact.next) break
+    delete compact.next
+  }
+  skipped?.()
+  return reply
+}
 const MAX_ITEMS = 100
 const size = value => Buffer.byteLength(JSON.stringify(value))
 const object = x => x !== null && typeof x === 'object' && !Array.isArray(x)
 const valid = ok => { if (!ok) throw Error('reply_page_invalid：使用回执里的 request。pointer 为 JSON 指针，offset 从 0 开始，limit 为 1 至 100。') }
 const child = (ptr, key) => ptr + '/' + String(key).replaceAll('~','~0').replaceAll('/','~1')
 const priority = ('status code reason message error revision input_sha256 run_id state calculation_status topics run_observations panel_reference_id selection retry '+
-  'calculation_state document_state file_state awaiting artifact_sha256 operation preflight checks shortfall_window action_inputs declarations multipliers validation_scope energy_sources '+
+  'calculation_state document_state file_state awaiting artifact_sha256 operation effect_inventory cast_comparison spacing preflight checks shortfall_window action_inputs declarations multipliers validation_scope energy_sources '+
   'closure_verified scope declared_status mechanics_executed issues first_issue action_check energy_check action_timing declared_energy pending_energy_gap '+
   'review_checks enemy_reductions negative_count equipment_sources conflicting_groups declared_roll_conflicts publication_review notice_count unresolved application_review energy_review without_group first_shortfall credit_timing panel_review talent_inputs talent_review mixed_crit_groups execution request_guide review_summary shared_actions '+
   'action_edges particle_removal icd_sources icd_source icd_ref switch_review unbound declared_spend_timing nearest seconds_to_spend assumed_no_icd '+
@@ -125,11 +137,11 @@ export function replyPages({maxBytes=128*1024*1024,maxEntries=128,ttl=30*60*1000
     entries.delete(id)
   }
   const next=(document,request)=>({action:'reply_page',...(document===undefined?{}:{document}),request})
-  function offer(session,document,tool,value,view) {
+  function offer(session,document,tool,value,view,reserve=0) {
     const raw=JSON.stringify(value)
     if (raw===undefined) return value
     const length=Buffer.byteLength(raw)
-    if(length<=LIMIT) return value
+    if(length<=LIMIT-reserve) return value
     const omitted=[]
     const summary=preview(value,'',omitted) ?? {}
     const digest=createHash('sha256').update(raw).digest('hex')

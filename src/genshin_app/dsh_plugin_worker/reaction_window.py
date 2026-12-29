@@ -15,13 +15,59 @@ def _tick(value):
     return _time(value, "reaction_window", invalid=_fail)
 
 
+def _verified_stop(result, end):
+    """Only an engine-attested prefix and the same failed spend in both ledgers.
+
+    A failed rotation can log future, unexecuted actions. Neither the last
+    trace time nor the requested report end identifies the execution boundary.
+    """
+    mechanics = result.get("mechanics") or {}
+    rotation = result.get("rotation_check") or {}
+    energy = rotation.get("energy_check") or {}
+    if not (mechanics.get("scope") == "verified_first_cycle_prefix"
+            and mechanics.get("complete_first_cycle") is False
+            and mechanics.get("execution_status") == rotation.get("status") == "failed"
+            and energy.get("failed_cycle") == 0 and energy.get("completed_cycles") == 0
+            and energy.get("opening_status") == "failed"):
+        return None
+    issues = [x for x in rotation.get("issues", []) if x.get("severity") == "error"]
+    stops = [x for x in rotation.get("event_log", []) if x.get("status") == "failed"]
+    if len(issues) != 1 or len(stops) != 1:
+        return None
+    issue, stop = issues[0], stops[0]
+    if (issue.get("code") == "insufficient_energy" and stop.get("type") == "action"
+            and issue.get("cycle") == stop.get("cycle") == stop.get("source_cycle") == 0
+            and issue.get("event_id") and issue["event_id"] == stop.get("action_id")
+            and 0 < _tick(issue.get("t")) == _tick(stop.get("t")) <= end):
+        return stop["t"]
+    return None
+
+
 def _read(result):
     window = result.get("damage_report_window") or {}
     trace = result.get("mechanics_trace")
-    if (not isinstance(trace, list) or window.get("status") != "complete"
+    if (not isinstance(trace, list) or window.get("status") not in ("complete", "pending")
             or window.get("boundary") != "inclusive_time" or window.get("start") != 0):
         _fail("需要有完整截止时间和机制流水的已计算方案。")
-    end = _tick(window["end"])
+    limit = window.get("end")
+    if window["status"] == "pending":
+        # The last required action may itself have failed. Its hit cannot
+        # be the report anchor. Use the first period only to bound the
+        # independent stop evidence, never as a damage cutoff.
+        if (window.get("mode") == "last_active_damage" and "end" in window and limit is None
+                and window.get("anchor") is None and (window.get("required_validation") or {}).get("status") == "failed"):
+            limit = window.get("execution_period")
+        stop = _verified_stop(result, _tick(limit))
+        if stop is None:
+            _fail("未核实失败前的执行范围，不能据此判断反应次数。")
+        # Do not infer the relative order of other events at the same time.
+        end = _tick(stop) - 1
+        bounds = {"basis": "verified_first_cycle_prefix", "partial": True, "before_seconds": stop,
+                  "stop_reason": "insufficient_energy",
+                  "coverage": "只统计首个缺能动作前独立记录的 elemental_reaction。同刻及之后不计，未记录不代表未触发。修正后请复算全段。"}
+    else:
+        end = _tick(limit)
+        bounds = {"basis": "executed_elemental_reaction_cycle_0", "through_seconds": window["end"]}
     counts = Counter()
     ignored = Counter()
     events = []
@@ -37,21 +83,21 @@ def _read(result):
             continue
         t = _tick(event.get("t"))
         if t > end:
-            ignored["after_cutoff"] += 1
+            ignored["outside_prefix" if bounds.get("partial") else "after_cutoff"] += 1
             continue
         kind = identifier(event.get("reaction_type"))
         counts[kind] += 1
         events.append((t, index, event))
-    return window["end"], counts, ignored, sorted(events)
+    return bounds, counts, ignored, sorted(events)
 
 
 def reaction_window(calculated, query):
     fields(query, ("view",), ("reaction_types", "cooldown", "ready_at", "trigger_owner", "target_id",
                              "offset", "limit"))
-    end, counts, ignored, events = _read(calculated["result"])
-    report = {"view": "reaction_window", "basis": "executed_elemental_reaction_cycle_0",
+    bounds, counts, ignored, events = _read(calculated["result"])
+    report = {"view": "reaction_window", **bounds,
               "authority": "recorded_events_only", "acceptance_effect": "none",
-              "through_seconds": end, "observed": dict(counts), "excluded": dict(ignored)}
+              "observed": dict(counts), "excluded": dict(ignored)}
     if set(query) == {"view"}:
         return {**report, "next": "按 observed 选择 reaction_types 数组和有依据的 cooldown 秒数，按需传 ready_at。"}
     kinds = query.get("reaction_types")
@@ -77,8 +123,9 @@ def reaction_window(calculated, query):
         ready = t + cooldown
     if offset > len(selected):
         _fail("offset 超出候选时点，请从第一页核实。")
+    absent_key = "not_observed_in_prefix" if bounds.get("partial") else "not_observed"
     return {**report, "authority": "assumed_shared_cooldown_only", "game_facts_verified": False,
-            "matched": matched, "not_observed": [kind for kind in kinds if kind not in counts],
+            "matched": matched, absent_key: [kind for kind in kinds if kind not in counts],
             "cooldown": query["cooldown"], "ready_at": query.get("ready_at", 0), "filters": filters,
             "opportunities": len(selected), "items": selected[offset:offset + limit],
             "next_offset": offset + limit if offset + limit < len(selected) else None,

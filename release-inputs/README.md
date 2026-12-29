@@ -1,5 +1,7 @@
 # 发行构建输入
 
+1.0.8 使用正式安装版 1.0.7 配对 15 作为前代。使用 `accepted-1.0.7/` 的两份清单、`1.0.8/database-release-manifest.json` 和对应的 7.3.52 数据库。请先阅读[构建说明](../docs/build.md)。
+
 1.0.7 使用 1.0.6 正式安装版配对 14 作为升级起点。前代配对与数据库清单保存在 `accepted-1.0.6/`。新数据库清单为 `1.0.7/database-release-manifest.json`。新旧 SQLite 的准备步骤见[构建说明](../docs/build.md)。
 
 1.0.6 的前代是正式安装版 1.0.5 配对 13。构建使用 `accepted-1.0.5/release-pair-manifest.json` 和 `accepted-1.0.5/database-release-manifest.json`。数据库仍为 7.2.54-r1。

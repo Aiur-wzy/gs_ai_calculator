@@ -21,23 +21,27 @@ class WorkerError(ValueError):
         self.details = details or {}
 
 
+class ArgumentError(WorkerError):
+    """A protocol validator rejected a field. The caller alone knows the write phase."""
+
+
 def fields(params, required=(), optional=()):
     if (not isinstance(params, dict) or set(required) - params.keys()
             or params.keys() - set(required) - set(optional)):
-        raise WorkerError("invalid_request", "请求字段不完整或包含未支持的字段。",
-                          details={"required": list(required), "optional": list(optional)})
+        raise ArgumentError("invalid_request", "请求字段不完整或包含未支持的字段。",
+                            details={"required": list(required), "optional": list(optional)})
 
 
 def identifier(value):
     if not isinstance(value, str) or not 0 < len(value) <= 256 or not value.isprintable():
-        raise WorkerError("invalid_request", "标识必须为 1 至 256 个可显示字符。")
+        raise ArgumentError("invalid_request", "标识必须为 1 至 256 个可显示字符。")
     return value
 
 
 def integer(value, minimum, maximum):
     if type(value) is not int or not minimum <= value <= maximum:
-        raise WorkerError("invalid_request", "整数参数超出范围。",
-                          details={"minimum": minimum, "maximum": maximum})
+        raise ArgumentError("invalid_request", "整数参数超出范围。",
+                            details={"minimum": minimum, "maximum": maximum})
     return value
 
 
@@ -98,6 +102,14 @@ def read_frame(stream, maximum=MAX_FRAME):
 
 def write_frame(stream, value):
     raw = json_bytes(value)
+    if len(raw) > MAX_FRAME and value.get("ok") is True:
+        # A private projection must never replace a valid answer with an
+        # oversized-frame error. Only the reserved outer field is optional.
+        data = value.get("data")
+        private = {"pilot_facts", "source_effects"}
+        if isinstance(data, dict) and private.intersection(data):
+            public = {k: v for k, v in data.items() if k not in private}
+            raw = json_bytes({**value, "data": public})
     if len(raw) > MAX_FRAME:
         raw = json_bytes(failure(value.get("request_id"),
             WorkerError("response_too_large", "请缩小查询范围或分块读取工件。")))

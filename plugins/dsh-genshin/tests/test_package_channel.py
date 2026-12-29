@@ -40,16 +40,25 @@ def test_reject_unusable_or_private_addresses(address):
         channel.make_config("stable", keys, address)
 
 
-def test_channel_artifact_contains_only_pinned_updates_and_cannot_replace_input(tmp_path):
-    source, result = tmp_path / "source.tgz", tmp_path / "result.tgz"
+def package(source, *, defaults=True):
     files = {"package/host.mjs": b"host", "package/client/index.mjs": b"client",
              "package/package.json": (script.parents[1] / "package.json").read_bytes(),
              "package/cordis.patch.yml": (script.parents[1] / "cordis.patch.yml").read_bytes()}
+    if defaults is not None:
+        files["package/host/flow/defaults.json"] = (
+            (script.parents[1] / "host/flow/defaults.json").read_bytes() if defaults is True else defaults
+        )
     with tarfile.open(source, "w:gz") as archive:
         for name, data in files.items():
             member = tarfile.TarInfo(name)
             member.size = len(data)
             archive.addfile(member, io.BytesIO(data))
+    return files
+
+
+def test_channel_artifact_keeps_updates_and_scoped_flow_defaults_separate(tmp_path):
+    source, result = tmp_path / "source.tgz", tmp_path / "result.tgz"
+    files = package(source)
     original = source.read_bytes()
     config = channel.make_config("stable", keys, "https://example.com/plugin/index.json",
                                  ["https://assets.example.com"])
@@ -59,8 +68,33 @@ def test_channel_artifact_contains_only_pinned_updates_and_cannot_replace_input(
         assert set(archive.getnames()) == set(files)
         assert archive.extractfile("package/host.mjs").read() == b"host"
         patch = json.load(archive.extractfile("package/cordis.patch.yml"))
-        assert patch[0]["insert"][0]["config"] == {"updates":config}
+        expected = {
+            "flowSupport": dict.fromkeys(("scope", "comparison", "evidence", "reminders"), True),
+            "flowPilots": dict.fromkeys(("actions", "sources", "impact"), True),
+            "flowStudy": dict.fromkeys(("mechanics", "followup"), True),
+        }
+        assert patch[0]["insert"][0]["config"] == {"updates": config, "flowDefaults": expected}
+        assert json.load(archive.extractfile("package/host/flow/defaults.json")) == expected
     with pytest.raises(FileExistsError):
         channel.build(source, result, config)
     with pytest.raises(ValueError):
         channel.build(result, tmp_path/"again.tgz", config)
+
+
+@pytest.mark.parametrize("defaults", [None, b'{"flowPilots":{}}'])
+def test_stable_package_rejects_missing_or_different_host_defaults(tmp_path, defaults):
+    source, result = tmp_path / "source.tgz", tmp_path / "result.tgz"
+    package(source, defaults=defaults)
+    with pytest.raises(ValueError, match="flow defaults"):
+        channel.build(source, result, channel.make_config("stable", keys))
+    assert not result.exists()
+
+
+def test_qa_package_preserves_independent_assistant_configuration(tmp_path):
+    source, result = tmp_path / "source.tgz", tmp_path / "result.tgz"
+    package(source)
+    config = channel.make_config("qa", keys)
+    channel.build(source, result, config)
+    with tarfile.open(result) as archive:
+        patch = json.load(archive.extractfile("package/cordis.patch.yml"))
+    assert patch[0]["insert"][0]["config"] == {"updates": config}

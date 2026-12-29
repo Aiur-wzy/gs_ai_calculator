@@ -38,6 +38,9 @@ export function draftStage(action,result) {
     if (missing?.code==='missing_information' && typeof missing.path==='string' &&
         /\.(?:switch_allowed_at|occupation_end)$/.test(missing.path))return {phase:'occupation',stage:'缺动作占用或可切人时间'}
     if (result.field_areas?.code==='stellar_area_mismatch')return {phase:'areas',stage:'星超导直伤与附着区域待核对'}
+    if (result.effect_inventory?.basis==='current_input_and_composition' &&
+        result.effect_inventory.acceptance_effect==='none' && number(result.effect_inventory.pending_bindings)>0)
+      return {phase:'effects',stage:'组合报告有待核效果'}
     if ([checks?.action_associations,actionCheck,energyCheck].some(item=>
         item?.first_issue?.first_missing_input?.code==='effect_pending'||item?.first_issue?.code==='effect_pending'))
       return {phase:'effects',stage:'组合报告有待核效果，检查未完成'}
@@ -90,13 +93,13 @@ export function advice(entry) {
   const stage={
     start:'先用 summary 找当前输入。从空白做新题可用 new_board。',
     board:has('arrange')?'已建白板。下一步可用 arrange，只提交 request.team 与 duration，把已确认的角色、命座和装备先保存。暂不确定的动作稍后再排。':'先用 guide 查看本组件支持的队伍编辑方法。',
-    roster:has('arrange')?'已加队伍。按用户顺序用 arrange 追加 segments，分开首轮、重复段和尾段。每段指定 starts 和 actions，登记跨段换人。相同动作尽量沿用相同的段内 ID，段名和轮次会自动区分。':'核对白板队伍，继续添加动作。',
+    roster:has('arrange')?'已加队伍。按用户顺序用 arrange 追加 segments，分开首轮、重复段和尾段。每段指定 starts 和动作，登记跨段换人。相同动作尽量沿用相同的段内 ID，段名和轮次会自动区分。':'核对白板队伍，继续添加动作。',
     rotation:'先核对动作数量与时点。补齐所有动作后用 prepare 转原生输入，面板、收益、能量和命中在转换后声明。',
     prepared:has('fill')?'按组 fill。先登记前台、敌人与统计窗口，再补面板与动作。需要动态反应时先决定元素模型、附着组和资格。先验证一组普通及特殊分量，再按段复用。':'核对每个动作的能力、面板和事件。',
     reaction:'检查 declarations。手填非普通命中需要 reaction.type。动态附着和领域应走元素模型、普通命中附着与独立特殊事件，避免把同一分量手填两次。按 guide 选择合适路径再展开多轮。',
     effects:has('inspect')?'用 gs_candidate 的 action="compose"，request={"view":"effect_requirements"} 读取当前组合报告。可按 binding_id 筛选。核对来源、触发条件、实际覆盖和未计依据后再预检。草稿中 effect_bindings 为空也可能有待核项。':'按当前配装逐项核实效果，再重新预检。',
     skipped:'部分检查未运行。查 preflight.preflight.checks 或旧版 preflight.checks 的 first_issue 和 first_missing_input，先修前置项。效果待核实时查 compose 的 effect_requirements，按来源逐项确认。',
-    timing:'查 action_timing.first_issue，跨轮核对两次施放时点、基础冷却和题目允许的减冷却条件。固定时点与条件冲突时，请用户决定改哪项。另设假设只可放在 trial，不能擅自减冷却、启用题目排除的效果或把替代方案提交为原题。',
+    timing:'查 action_timing.first_issue。角色不在场或动作重叠时，核对切人顺序、动作占用与可切出时点。冷却或次数不足时，再跨轮核对施放间隔、基础冷却和题目允许的减冷却条件。固定条件冲突时请用户决定改哪项。额外假设单独放在 trial 试算，不能代替原题结果。',
     energy:'查首个能量缺口前的产球、切人、收球和直接回能记录。先核实武器持有者是否在场、触发概率和粒子飞行时间。按题面调整动作或预算，不能无依据提前到账、提高产球或更改消耗。',
     occupation:has('fill')?'查 first_issue 的具体缺项。用 fill 的 actions.select 选择同类动作，按资料补相对起手的秒数。switch_allowed_at 对应 switch_after，occupation_end 对应 occupation。只改 status 不能补数值。':'核实动作占用和可切人时点，再编辑缺少的数值。',
     contact:'查 application_review.unbound 的位置并补齐 application、profile_id 和 target_id。只造成伤害时绑定同元素 application:none 档案，省略 gauge_units 和 icd。已有档案时按 guide 的 hit_migration.applications 补齐普通模式。动作通过仍可能缺命中声明。',
@@ -109,6 +112,8 @@ export function advice(entry) {
   }[phase]
   if(!stage)return
   const suggestion=[stage]
+  if(['roster','rotation'].includes(phase) && entry.features?.includes('candidate.arrange.steps.v1'))
+    suggestion.push('连续动作可按起手间隔一次填写，见 guide 的 start 主题中 spacing。先补齐各段和切人，prepare 后不能再 arrange。')
   if(entry.pace?.gap===4 && entry.pace.activity===entry.activity && entry.pace.turn===entry.turn)
     suggestion.push('已有多步未回到工作台。先把有依据的部分按当前修订保存，列出影响计算的待核实项。若已查到的资料重复，先做可以验证的部分，再定向补查。用户要求先查证的内容按其要求处理。')
   else if(count>=8) suggestion.push('连续 '+count+' 次查询尚未产生主方案修改。资料不足时区分缺字段、待审核、空索引和已知事实。保存已明确部分，按缺口定向查证。单个来源不可用时避免重复访问。')
@@ -157,6 +162,18 @@ function observationAdvice(obs) {
       '用相同 run_id 查原始记录，resource 为 calculated，buff_index 是 /plan/manual_template/buffs 下标。只按有依据的条件修订，用户约定的近似保留并说明。'}
 }
 
+function levelAdvice(review) {
+  const rows=Array.isArray(review?.items)?review.items.filter(x=>x?.status==='pending' &&
+    Array.isArray(x.level_ranks) && x.level_ranks.length && (x.declared || x.undeclared)):[]
+  // An explicit declaration addresses a missing value, not the source of
+  // the level. Never promote an author's choice to engine verification.
+  if(rows.length && rows.length===review.pending_level_slots && rows.every(x=>!x.undeclared &&
+     Number.isSafeInteger(x.candidate_level) && Object.keys(x.declared??{}).length===1 &&
+     number(x.declared[x.candidate_level])>0))
+    return '待核加级已有等级声明，与候选值相符。按 level_ranks 对照命座原文和所用倍率。已有依据可沿用，自动核验仍未完成。'
+  return '有已用技能存在待核加级。查 talent_review.items 的 level_ranks 对应的命座原文，核实后手填实际等级和倍率。不能直接套用基础等级或 candidate_level。'
+}
+
 export function toolAdvice(entry,name,args,result) {
   if(name==='gs_review_result' && !entry.waiting && !entry.planning() && !entry.primary?.submitted &&
      entry.primary?.document===(args.document??null) && args.run_id && entry.primary?.run===args.run_id &&
@@ -170,7 +187,7 @@ export function toolAdvice(entry,name,args,result) {
   const unresolved=number(result?.talent_review?.pending_level_slots)
   const impossible=Array.isArray(result?.panel_selections)&&
     result.panel_selections.some(row=>row?.roll_feasibility?.status==='infeasible')
-  const rankCheck='有已用技能存在待核加级。查 talent_review.items 的 level_ranks 对应的命座原文，核实后手填实际等级和倍率。不能直接套用基础等级或 candidate_level。'
+  const rankCheck=unresolved>0?levelAdvice(result.talent_review):''
   if(name==='gs_candidate'&&args.action==='fill'&&(mismatch>0||unresolved>0||impossible)&&!entry.waiting&&!entry.planning()&&
      entry.primary?.document===(args.document??null)&&result.revision===entry.primary.revision){
     const different=mismatch>0?(args.preview?'预览发现 ':'当前输入有 ')+mismatch+' 项等级与同槽天赋不同。先查 talent_review 中的 declared、table_level 与实际取值表。' +
@@ -185,7 +202,19 @@ export function toolAdvice(entry,name,args,result) {
     const declarations=args.action==='fill'?result?.declarations:result?.input?.declarations
     const factors=declarations?.multipliers
     const executed=result.execution
+    const focus=args.action==='progress' && !entry.primary?.submitted && result.run?.run_id &&
+      result.run.run_id===entry.primary?.run && result.run.calculation_currency==='current' &&
+      result.review_focus?.run_id===result.run.run_id && result.review_focus
     const hint=[reductionHint(declarations?.enemy_reductions),equipmentHint(declarations?.equipment_sources),
+      focus?.level_slots?.length>0 && '看 review_focus.level_slots 的角色、槽位和能力 ID。缺等级声明不能单独认定倍率有错。',
+      focus?.available_views?.includes('mechanic_review') && result.input?.resonance &&
+        '看 input.resonance。用 diagnostics 的 mechanic_review 核对本次反应和目标取样，传 actor 可定位进度事件。缺记录先查合并来源或面板。',
+      focus?.available_views?.includes('revision_review') &&
+        '若改过轴，查 diagnostics 的 revision_review 对照上一份可比实算。结合 review_focus.samples 复查截止点。独立计时或合理空窗可保留。',
+      args.action==='progress' && !entry.primary?.submitted && executed?.cast_comparison?.basis==='reported_formula_references' &&
+        executed.cast_comparison.acceptance_effect==='none' && result.run?.run_id &&
+        result.run.run_id===entry.primary?.run && result.run.calculation_currency==='current' &&
+        'cast_comparison 提供两击的来源对照。only_here 仅表示引用不同，有明确触发依据时再判断，正常差异无需修改。',
       declarationHint(entry.current?.text,declarations),
       args.action==='progress' && publicationHint(result.publication_review),
       args.action==='progress' && (number(result.review_checks?.counts?.declared_roll_conflicts)>0 ||
@@ -232,7 +261,13 @@ export function toolAdvice(entry,name,args,result) {
         args.action==='preflight' && result.shortfall_window?.failure_id &&
           '查 shortfall_window.credits 中已计入的到账，分清上一笔扣能前的溢出和扣能后的实际收入。另核对技能、武器和反应共鸣。下一笔待核粒子不保证能补足。',
         args.action==='preflight' && result.action_inputs?.basis==='authored_actions' &&
-          '查 action_inputs 的缺项和动作编号。先核对未声明冷却的战技和爆发，按组 fill 补实际时点与消耗。仅改状态无法补齐时点。',
+          (Object.values(result.action_inputs.missing??{}).some(n=>number(n)>0) ||
+           Object.keys(result.action_inputs.example_ids??{}).length>0) &&
+          '查 action_inputs 的缺项和动作编号，按组 fill 补实际时点与消耗。仅改状态无法补齐时点。',
+        args.action==='preflight' && result.action_inputs?.basis==='authored_actions' &&
+          !Object.values(result.action_inputs.missing??{}).some(n=>number(n)>0) &&
+          Object.values(result.action_inputs.skill_actions_without_declared_cooldown??{}).some(n=>number(n)>0) &&
+          'action_inputs 中有技能动作未声明独立冷却。按技能规则区分共享冷却、派生动作和独立施放。',
         args.action==='preflight' && result.pending_energy_gap?.basis==='declared_rotation_pending_effects' &&
           result.pending_energy_gap.acceptance_effect==='none' && result.pending_energy_gap.first_shortfall &&
           '正式预检仍未执行。声明的能量流水已出现缺口，先看 pending_energy_gap.first_shortfall 的动作、时间与余额。核对产球、到账与效果后重新预检。不要按这个差额直接加充能。',
@@ -263,6 +298,15 @@ export function toolAdvice(entry,name,args,result) {
         args.action==='arrange' && result?.shared_actions?.items?.length>0 &&
           '查看 shared_actions。后续填入相同动作时可用一条跨段 select，时序不同的动作单独填。'
       ].filter(Boolean)
+      const inventory=result.effect_inventory
+      if(args.action==='preflight' && inventory?.basis==='current_input_and_composition' &&
+          inventory.acceptance_effect==='none' && number(inventory.pending_bindings)>0) {
+        const next=['effects','skipped','review_checks'].includes(base.phase) && entry.methods?.includes('candidate.inspect')?
+          {tool:'gs_candidate',args:{action:'compose',...(args.document===undefined?{}:{document:args.document}),
+            expected_revision:result.revision,request:{view:'effect_requirements'}}}:undefined
+        const note='本稿组合报告有 '+inventory.pending_bindings+' 项不同的效果绑定待核，见 effect_inventory。'
+        return {...base,...(next?{next}:{}),suggestion:(next?note+base.suggestion:base.suggestion+note)+levelNotes.join('')}
+      }
       if(levelNotes.length)return {...base,suggestion:base.suggestion+levelNotes.join('')}
     }
     return base

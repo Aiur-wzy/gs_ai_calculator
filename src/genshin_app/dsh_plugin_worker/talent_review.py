@@ -101,6 +101,7 @@ def talent_review(plan, jobs):
         cache.update({k: v for k, v in levels.items() if v["status"] != "unavailable"})
     claims = defaultdict(Counter)
     undeclared = Counter()
+    ability_ids = defaultdict(list)
     rotation = plan.get("rotation_model") or {}
     bound = _bound_abilities(plan, rotation)
     for ability in rotation.get("abilities", []):
@@ -110,6 +111,11 @@ def talent_review(plan, jobs):
             claims[ability.get("character"), slot][value] += 1
         elif slot and ability.get("id") in bound:
             undeclared[ability.get("character"), slot] += 1
+            value = None
+        else:
+            continue
+        if ability.get("id"):
+            ability_ids[ability.get("character"), slot].append((value, ability["id"]))
     items = []
     for actor, spec in selections:
         slot = spec["slot"]
@@ -122,6 +128,10 @@ def talent_review(plan, jobs):
             row["declared"] = {str(k): n for k, n in sorted(declared.items())}
             if row["status"] == "ready":
                 row["different"] = sum(n for value, n in declared.items() if value != row["table_level"])
+        if row.get("different") or row.get("undeclared"):
+            ids = [key for value, key in ability_ids[actor,slot]
+                   if value is None or (row["status"] == "ready" and value != row["table_level"])]
+            row.update(ability_ids=ids[:4], ability_ids_truncated=len(ids) > 4)
         items.append(row)
     pending = sum(row["status"] != "ready" for row in items)
     return {"status": "partial" if pending else "ready", "acceptance_effect": "none",

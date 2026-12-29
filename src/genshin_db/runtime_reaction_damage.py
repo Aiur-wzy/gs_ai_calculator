@@ -26,12 +26,15 @@ _LEGACY_COMMIT = "224708edc8056f27e9ffc4eacabe797d75274636"
 _F11_COMMIT = "f11cf545a7eee32a29999f960ebfba305f896ed3"
 _NOV18_COMMIT = "6044f5aae7dd79fbbe15c5748ef99b654f6132b7"
 _NOV26_COMMIT = "770b88c8baccce9ff8923f5fbc95978671342232"
+_DEC14_COMMIT = "4919a2dd6159828a24b9b9f82e60eac1fee29245"
+_DEC28_COMMIT = "c8358b0778556b0b2fa4797281b9f9142d673ea1"
 _RECIPES = {
     _LEGACY_COMMIT: "reaction_damage_profiles.json",
     _F11_COMMIT: "reaction_damage_f11cf545_profile.json",
     _NOV18_COMMIT: "reaction_damage_f11cf545_profile.json",
     _NOV26_COMMIT: "reaction_damage_f11cf545_profile.json",
-    "4919a2dd6159828a24b9b9f82e60eac1fee29245": "reaction_damage_4919a2dd_profile.json",
+    _DEC14_COMMIT: "reaction_damage_4919a2dd_profile.json",
+    _DEC28_COMMIT: "reaction_damage_4919a2dd_profile.json",
 }
 
 
@@ -54,6 +57,10 @@ def _recipe(element=None, *, commit=_LEGACY_COMMIT):
             reviewed_source_sha256="c4e3bba12c9d3a45b9c085144b685f0b495d3f936882cbf6b82f8f5ae38798a8",
         )
         recipe.update(commit=commit, recipe_id="ordinary-swirl-origin-source-770b88c8-v3")
+    if commit == _DEC28_COMMIT and recipe["commit"] == _DEC14_COMMIT:
+        # 7.3.52 preserves the full ConfigAbility_Element.json byte for byte.
+        recipe["evidence_reference"]["identical_source_commit"] = _DEC14_COMMIT
+        recipe.update(commit=commit, recipe_id="ordinary-swirl-origin-source-c8358b07-v3")
     if recipe["commit"] != commit:
         raise RuntimeConfigError("普通扩散资料提取配方与精确提交不匹配", "unsupported_source", 409)
     if element == "pyro" and commit == _LEGACY_COMMIT:

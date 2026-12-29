@@ -1,0 +1,112 @@
+/* Follow the workbench theme even when a chat narrows the review pane. */
+.gs-review {
+  --review-ink:color-mix(in srgb,var(--accent) 54%,var(--text));
+  --review-note:color-mix(in srgb,var(--text) 75%,var(--panel));
+  --review-tint:color-mix(in srgb,var(--accent) 6%,var(--panel));
+  --review-success:color-mix(in srgb,#16815b 60%,var(--text));
+  --review-warning:color-mix(in srgb,#b47021 65%,var(--text));
+  container-type:inline-size;
+  min-width:0;
+  overflow-wrap:anywhere;
+  line-height:1.55;
+}
+.gs-review :is(.gs-review-top,.gs-review-controls,.gs-review-buttons,.gs-review-tags,.gs-review-numbers,.gs-review-meta),
+.gs-review-card>header {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px 8px;
+}
+.gs-review :is(.gs-review-top,.gs-review-controls),.gs-review-card>header {justify-content:space-between}
+.gs-review .gs-review-top h3 {font-size:17px;margin:0}
+.gs-review .gs-review-top {margin-bottom:10px}
+.gs-review-controls [role=group] {display:flex;gap:4px}
+.gs-review-controls button span {margin-left:5px;font-variant-numeric:tabular-nums}
+.gs-review label {display:flex;align-items:center;gap:6px;color:var(--review-note);font-size:13px}
+.gs-review label select {max-width:min(21rem,56cqi);min-width:0;color:var(--text)}
+.gs-review .gs-review-buttons {margin-block:8px}
+.gs-review .gs-review-card,.gs-review .gs-review-card+.gs-review-card {
+  background:var(--panel);
+  margin:14px 0 0;
+  padding:clamp(10px,2.1cqi,18px);
+  border:1px solid var(--border);
+  border-radius:10px;
+}
+.gs-review-card>header {align-items:flex-start;gap:8px}
+.gs-review-card>header>div:first-child {flex:1 1 16rem;min-width:0}
+.gs-review .gs-review-card h4 {font-size:16px;line-height:1.4}
+.gs-review .gs-review-meta,.gs-review p.gs-review-sub {color:var(--review-note);font-size:12px}
+.gs-review p.gs-review-meta {gap:2px 12px;margin:0 0 4px}
+.gs-review-tags span {
+  display:inline-block;
+  padding:2px 8px;
+  font-size:12px;
+  font-weight:550;
+  border-radius:5px;
+  color:var(--review-ink);
+  background:var(--review-tint);
+}
+.gs-review-tags [data-status=pending],.gs-review-tags [data-status=applying] {
+  background:color-mix(in srgb,#c88519 11%,var(--panel));
+  color:var(--review-warning);
+}
+.gs-review-tags [data-status=applied] {color:var(--review-success);background:color-mix(in srgb,#199869 9%,var(--panel))}
+.gs-review .gs-review-numbers:not(:empty) {gap:4px 24px;margin:10px 0;color:var(--review-note)}
+.gs-review-numbers strong {color:var(--text);font-size:17px;font-weight:620;margin-left:4px}
+.gs-review :is(.gs-review-checks,.gs-review-changes) {margin:10px 0;background:var(--gs-tint);padding:9px 12px;border-radius:6px;border-inline-start:3px solid var(--gs-line)}
+.gs-review-checks[data-priority=action] {background:color-mix(in srgb,#ca711d 9%,var(--panel));border-inline-start-color:#c77b20}
+.gs-review-checks[data-priority=action]>strong {color:var(--review-warning)}
+.gs-review-checks[data-priority=note] {color:var(--review-note);background:var(--review-tint);border-inline-start-color:var(--border);font-size:12px}
+.gs-review :is(.gs-review-checks,.gs-review-changes) ul {margin:3px 0 0;padding-inline-start:1.25em}
+.gs-review :is(.gs-review-checks,.gs-review-changes) li+li {margin-top:5px}
+.gs-review-detail>summary {padding-block:3px}
+.gs-review-detail th,.gs-review-detail td {word-break:break-word}
+.gs-review .gs-review-detail>summary {color:var(--review-note);width:fit-content}
+.gs-review-detail dl {display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:8px 0}
+.gs-review-detail dt {color:var(--review-note)}
+.gs-review-detail dd {margin:0;user-select:text}
+.gs-review-detail table {table-layout:fixed}
+.gs-review .gs-review-decision {margin-top:12px;padding-top:6px;border-top:1px solid var(--border)}
+.gs-review .gs-review-decision .gs-review-buttons {margin-bottom:0}
+.gs-review .gs-review-primary {background:var(--gs-action);border-color:var(--gs-action);color:white;font-weight:600}
+.gs-review .gs-review-card>.gs-review-buttons button:first-child {background:var(--gs-tint);border-color:var(--gs-line);font-weight:550}
+.gs-review .gs-review-quiet {border-color:transparent;color:var(--review-note)}
+.gs-review .gs-review-decision form {margin-top:12px}
+.gs-review form label {display:block;color:var(--text)}
+.gs-review textarea {
+  display:block;
+  width:100%;
+  margin-top:6px;
+  font:inherit;
+  padding:8px;
+  color:var(--text);
+  background:var(--bg);
+  border:1px solid var(--border);
+  border-radius:6px;
+  resize:vertical;
+}
+.gs-review textarea:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+.gs-review .gs-review-empty {padding:24px 0;text-align:center;color:var(--review-note)}
+.gs-review p.gs-review-notice,.gs-review p[role=alert] {
+  padding:9px 12px;
+  margin:12px 0;
+  background:var(--review-tint);
+  border-left:3px solid var(--accent);
+  border-radius:3px;
+}
+.gs-review p[role=alert] {border-left-color:var(--review-warning)}
+.gs-review p[data-outcome=saved] {border-left-color:var(--review-success)}
+@container (max-width:480px) {
+  .gs-review .gs-review-controls [role=group] {max-width:100%;flex-wrap:wrap}
+  .gs-review .gs-review-detail dl {display:block}
+  .gs-review .gs-review-detail dt {font-weight:600;margin-top:5px}
+  .gs-review .gs-review-card>header>div:first-child {flex-basis:100%}
+  .gs-review .gs-review-tags {max-width:100%}
+  .gs-review .gs-review-numbers:not(:empty) {gap:3px 12px}
+  .gs-review .gs-review-card {padding:10px}
+  .gs-review label:has(select) {width:100%}
+  .gs-review label select {flex:1;max-width:none}
+  .gs-review .gs-review-buttons {gap:6px}
+  .gs-review button {padding-inline:8px}
+  .gs-review .gs-review-primary {width:100%}
+}

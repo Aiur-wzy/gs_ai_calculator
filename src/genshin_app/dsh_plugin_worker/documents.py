@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from genshin_app.equipment.files import fingerprint, native_input, read_plan, save_plan
+from genshin_app.equipment.files import fingerprint, json_bytes, native_input, read_plan, save_plan
 from genshin_app.output_policy import worker_output_scope
 from genshin_app.whiteboard_result_binding import read_whiteboard_result
 from genshin_app.whiteboard_store import load_whiteboard, save_whiteboard
@@ -116,6 +116,11 @@ class Documents:
 
     def draft_review(self, owner, revision):
         return self._card(self._draft_material(owner, revision), draft=True)
+
+    def draft_bytes(self, owner, revision):
+        """Serialize the same editable document that the draft card fingerprints."""
+        _, _, document, *_ = self._draft_material(owner, revision)
+        return json_bytes(document)
 
     def review(self, owner, run):
         from .review_checks import card_checks

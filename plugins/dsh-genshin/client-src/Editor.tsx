@@ -3,6 +3,12 @@ import {beforeResume,checkpointDrain} from './editor-drain.mjs'
 import {RestorePoints} from './RestorePoints'
 import packed from 'virtual:genshin-editor'
 import {editorCall,encodeBytes} from './editor-wire.mjs'
+import {Receipt,savedLabel,type Feedback,type ReviewSource,type SavedCopy} from './Journey'
+import type {ReviewRef} from './review-list'
+import type {Target} from './ReviewEntry'
+
+export type EditorCopy={bytes:Uint8Array,review?:ReviewRef,savedCopy?:SavedCopy}
+export type EditorLink=Omit<Target,'label'>
 
 async function unpack(){
   const bytes=Uint8Array.from(atob(packed),c=>c.charCodeAt(0))
@@ -21,14 +27,20 @@ export function Editor(props:any){
   </>
 }
 
-function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,requestItem,onAxis,onLink,inline=0,archive=false,generation}:{
-  onLink?:(link:{kind:string,id:string,key:string,apply:(bytes:Uint8Array)=>void}|null)=>void
-  onAxis:(bytes:Uint8Array<ArrayBuffer>)=>void,remote:any,workspace:string,generation?:string|null,requestItem?:any,inline?:number,archive?:boolean,incoming?:Uint8Array|null,onImported:()=>void,onAssistant:()=>void,onCopy:(bytes:Uint8Array,title:string)=>void
+function BoundEditor({remote,workspace,incoming,onFinished,onAssistant,onCopy,requestItem,onAxis,onLink,inline=0,archive=false,generation,active,onReview}:{
+  active:boolean,onReview:(ticket:string,session?:string)=>void
+  onLink?:(link:EditorLink|null)=>void
+  onAxis:(bytes:Uint8Array<ArrayBuffer>,source?:ReviewSource)=>void,remote:any,workspace:string,generation?:string|null,requestItem?:any,inline?:number,archive?:boolean,incoming?:EditorCopy,onFinished:()=>void,onAssistant:()=>void,onCopy:(bytes:Uint8Array,title:string,review?:ReviewRef)=>void
 }){
   const frame=useRef<HTMLIFrameElement>(null),port=useRef<MessagePort|null>(null)
   const [ready,setReady]=useState(false),[error,setError]=useState(''),[version,setVersion]=useState(0)
-  const latest=useRef({onImported,onAssistant,onCopy,requestItem,onAxis,onLink})
-  latest.current={onImported,onAssistant,onCopy,requestItem,onAxis,onLink}
+  // Only this live frame knows which review actually opened. Rebinding the
+  // component or reopening a workspace restores local input without this link.
+  const [source,setSource]=useState<ReviewSource>()
+  const [receipt,setReceipt]=useState<Feedback>()
+  const [failedReturn,setFailedReturn]=useState<ReviewRef>()
+  const latest=useRef({onFinished,onAssistant,onCopy,requestItem,onAxis,onLink,incoming,source})
+  latest.current={onFinished,onAssistant,onCopy,requestItem,onAxis,onLink,incoming,source}
   const shortcutStarted=useRef('')
   async function finishShortcut(step:string){
     const item=latest.current.requestItem
@@ -39,7 +51,7 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
     if(reply?.value?.state!==outcome)throw Error('请核对当前工作区，未收到快捷方式打开回执。')
     if(outcome==='opened')setNotice('已从快捷方式打开。文件没有发送给助手。')
     else if(!visible)setError('工作区已切换，请核对文件是否打开。')
-    latest.current.onImported()
+    latest.current.onFinished()
   }
   async function completeRequest(step:string){
     const item=latest.current.requestItem
@@ -48,7 +60,7 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
     const reply=await remote.genshinPluginView.handleAction(item.ticket,step,0)
     if(reply?.value?.state!==step)throw Error('页面操作回执未确认，请返回审核页核对。')
     setNotice(step==='opened'?'已打开并告知助手。文件内容仍需你主动分享。':'已记录取消。')
-    latest.current.onImported()
+    latest.current.onFinished()
   }
   const [preview,setPreview]=useState<any>(null),[part,setPart]=useState<any>(null)
   const [notice,setNotice]=useState(''),[pending,setPending]=useState('')
@@ -57,7 +69,11 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
   const working=Object.values(activity).at(-1)
   const [recent,setRecent]=useState<Array<{ref:string,sha:string,title:string,kind:string}>>([])
   const [showRecent,setShowRecent]=useState(false)
-  const saved=recent.find(row=>row.kind==='report')
+  const saved=!incoming&&recent.find(row=>row.kind==='report'&&(!source||source.sha===row.sha))
+  const knownFiles=useRef(recent)
+  knownFiles.current=recent
+  const [copied,setCopied]=useState('')
+  const [showSaves,setShowSaves]=useState(false)
   const [share,setShare]=useState('')
   const [pointInfo,setPointInfo]=useState<React.ComponentProps<typeof RestorePoints>['preview']>(null)
   const [history,setHistory]=useState<any[]|null>(null)
@@ -76,9 +92,15 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
     let detach:(()=>void)|undefined
     node.onload=()=>{
       if(!live||!node.srcdoc)return
-      detach?.()
+      if(detach){
+        detach()
+        latest.current.onLink?.(null)
+        setReady(false);setSource(undefined);setReceipt(undefined);setFailedReturn(undefined)
+        setNotice('');setShare('');setCopied('');setRecent([])
+      }
       const {port1,port2}=new MessageChannel()
       port.current=port1
+      let returning:{key:string,review:ReviewRef}|undefined
       const drain=checkpointDrain(workspace,(text:string)=>editorCall(remote.genshinPluginView,workspace,'editor_checkpoint',text,inline,generation))
       let attached=true
       detach=()=>{attached=false;drain.detach(()=>port1.close())}
@@ -86,17 +108,36 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
         if(data.event==='depart'){drain.depart(data.data);return}
         if((!live||!attached)&&data.method!=='editor_checkpoint')return
         switch(data.event){
-          case 'link':latest.current.onLink?.(data.data?{...data.data,apply:(bytes:Uint8Array)=>{
-            if(!live||port.current!==port1)throw Error('原工作区已关闭，请从已应用列表另开副本。')
-            setShare('');setNotice('');setError('')
-            send('adopt',{key:data.data.key,bytes})
+          case 'link':latest.current.onLink?.(data.data?{...data.data,apply:(bytes:Uint8Array,review:ReviewRef)=>{
+            if(!live||!attached||port.current!==port1||returning)throw Error('原工作区暂时不可用，请从「方案审核」的已保存记录另开副本。')
+            const key=data.data.key
+            port1.postMessage({action:'adopt',value:{key,bytes}})
+            returning={key,review}
+            setShare('');setError('');setReceipt(undefined);setFailedReturn(undefined)
+            setNotice(savedLabel(review)+'正在核对工作区的输入。')
           }}:null);return
+          case 'adopted':
+          case 'adopt-refused':{
+            if(!returning || returning.key!==data.data)return
+            const {review}=returning
+            returning=undefined
+            setNotice('')
+            if(data.event==='adopt-refused'){
+              setFailedReturn(review)
+              return
+            }
+            setSource(review)
+            setReceipt({...review,kind:'saved',text:savedLabel(review)+'输入已带回。可以继续修改或重新计算。'})
+            return
+          }
           case 'recent':setRecent(data.data);return
           case 'recent-file':
             try{
               const bytes=Uint8Array.from(atob(data.data.bytes),c=>c.charCodeAt(0))
-              if(data.data.mode==='axis')latest.current.onAxis(bytes)
-              else if(data.data.mode==='copy')latest.current.onCopy(bytes,'从已存报告复制的输入')
+              const sha=knownFiles.current.find(r=>r.ref===data.data.ref)?.sha
+              const review=sha&&latest.current.source?.sha===sha?latest.current.source:undefined
+              if(data.data.mode==='axis')latest.current.onAxis(bytes,review)
+              else if(data.data.mode==='copy')latest.current.onCopy(bytes,'从已存报告复制的输入',review)
               setShowRecent(false)
             }catch(e){setError(e instanceof Error?e.message:'未能读取这份计算包。')}
             return
@@ -106,7 +147,21 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
           case 'notice':setNotice(data.data);setPending('');return
           case 'shortcut-finished':void finishShortcut(data.data).catch(e=>setError(e.message));return
           case 'request-finished':void completeRequest(data.data).catch(e=>setError(e.message));return
-          case 'imported':latest.current.onImported();return
+          case 'imported':{
+            const copy=latest.current.incoming
+            if(!copy)return
+            const review=copy.review
+            setSource(review?{...review,sha:data.data}:undefined)
+            setReceipt(review&&copy.savedCopy?{...review,kind:'saved',opened:copy.savedCopy,text:savedLabel(review)+
+              (copy.savedCopy==='report'?'已打开计算报告。':'已打开输入副本。')}:undefined)
+            latest.current.onFinished()
+            return
+          }
+          case 'replaced':
+            setSource(old=>data.data&&old?.sha===data.data?old:undefined)
+            setReceipt(undefined);setFailedReturn(undefined);setShare('');setCopied('');setNotice('')
+            if(latest.current.incoming&&!latest.current.requestItem)latest.current.onFinished()
+            return
           case 'ready':clearTimeout(timeout);setReady(true);setVersion(data.data);theme();return
           case 'error':setError(data.data);setPending('');return
           case 'share':setShare('请用原神拉表插件的 gs_candidate 接收我分享的输入副本。action=receive，request.share='+data.data+'。请先读取当前修订，再传 expected_revision。');return
@@ -159,27 +214,42 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
         if(!target||target!==port.current)return
         if(reply?.value?.state!=='claimed'||!reply.value.path){
           setError(reply?.value?.state==='gone'?'打开请求已过期或由其他窗口领取。':'未找到可打开的文件。请重新选择，必要时重新创建快捷方式。')
-          latest.current.onImported()
+          latest.current.onFinished()
           return
         }
         target.postMessage({action:'shortcut',value:reply.value.path})
       }).catch(()=>setError('无法确认是否打开。请先检查此工作区，再决定是否从文件菜单打开。'))
     }else if(requestItem){
-      port.current?.postMessage({action:'requested',kind:requestItem.action,value:incoming?encodeBytes(incoming):null})
-    }else if(incoming){send('import',encodeBytes(incoming))}
+      port.current?.postMessage({action:'requested',kind:requestItem.action,value:incoming?encodeBytes(incoming.bytes):null})
+    }else if(incoming){send('import',encodeBytes(incoming.bytes))}
   },[ready,incoming,requestItem,retry])
   return <section className="gs-editor" aria-label="方案编辑器">
+    {active&&<Receipt message={receipt} source={source} onReview={onReview} editor onDismiss={()=>setReceipt(undefined)}/>}
+    {incoming?.review&&<div className="gs-editor-bar" role="status">
+      {incoming.savedCopy&&savedLabel(incoming.review)}
+      {error?'副本还没有打开，可重试或返回审核。':incoming.savedCopy==='report'?'正在打开计算报告…':'正在打开副本…'}
+      <button type="button" onClick={()=>onReview(incoming.review!.ticket,incoming.review!.session)}>查看对应审核</button>
+    </div>}
+    {failedReturn&&<div className="gs-editor-bar" role="status">
+      {savedLabel(failedReturn)}未能带回第 {failedReturn.revision} 稿。当前输入已保留。
+      <button type="button" onClick={()=>onReview(failedReturn.ticket,failedReturn.session)}>查看这次保存的记录</button>
+      <button type="button" onClick={()=>setFailedReturn(undefined)}>关闭提示</button>
+    </div>}
     <div className="gs-editor-bar">
       <button disabled={!ready} onClick={()=>send('open')}>打开方案或计算包</button>
       {!!recent.length&&<button aria-expanded={showRecent} onClick={()=>setShowRecent(v=>!v)}>最近文件</button>}
-      {!archive&&<><button disabled={!ready} onClick={()=>send('share')}>交给助手</button>
-      <button disabled={!ready||!!pending} onClick={()=>{setPending('正在保存当前输入。草稿不包含聊天记录和审核结论。');send('draft')}}>另存输入草稿</button>
-      <button disabled={!ready||!!pending} onClick={()=>{if(confirm('用当前计算模型重新计算，向新目录写入原生方案、计算包、报告及活公式两份 Excel？交付期间请保持窗口打开。')){setNotice('');setPending('正在准备交付。长排轴需要一些时间，请勿重复提交。');send('deliver')}}}>重新计算并整套导出</button>
-      <button disabled={!ready} onClick={()=>send('save')}>保存恢复点</button>
+      {!archive&&<><button disabled={!ready||!!incoming} onClick={()=>send('share')}>交给助手</button>
+      <button type="button" aria-expanded={showSaves} onClick={()=>setShowSaves(v=>!v)}>保存与导出</button>
       <button disabled={!ready} onClick={()=>history?setHistory(null):send('history')}>恢复输入</button></>}
       {archive&&<strong>历史查看模式。请打开完整计算包。连接数据库后可编辑和重算。</strong>}
-      <small hidden={archive} role="status">{!ready?'正在连接编辑器…':version?'本地输入草稿 · 修订 '+version:'可新建白板或打开文件'}　恢复点只保留已录入的输入。文件保存与导出请用下方菜单</small>
+      <small hidden={archive||!!incoming?.review} role="status">{!ready?'正在连接编辑器…':error&&incoming?'副本还没有打开。可重试或回到来源记录。':incoming?'正在打开副本，原件会保留。':version?'本地输入草稿 · 修订 '+version:'可在白板组队，或打开本地文件。'}</small>
     </div>
+    {!archive&&showSaves&&<div className="gs-editor-bar gs-save-options" role="group" aria-label="保存与导出">
+      <button disabled={!ready} onClick={()=>send('save')}>保存恢复点</button>
+      <button disabled={!ready||!!pending} onClick={()=>{setPending('正在保存当前输入。草稿不包含聊天记录和审核结论。');send('draft')}}>另存输入草稿</button>
+      <button disabled={!ready||!!pending} onClick={()=>{if(confirm('用当前计算模型重新计算，向新目录写入原生方案、计算包、报告及活公式两份 Excel？交付期间请保持窗口打开。')){setNotice('');setPending('正在准备交付。长排轴需要一些时间，请勿重复提交。');send('deliver')}}}>重新计算并整套导出</button>
+      <small>恢复点用于找回本地输入。草稿只保存输入文件。整套导出会按当前输入重算。要保留审核时的伤害，请从「方案审核」另存完整计算包。</small>
+    </div>}
     {working&&<div className="gs-editor-bar" role="status">
       <progress aria-label={working.label} value={working.total?working.done:undefined} max={working.total||1}/>
       <span>{working.label}{working.total?' · '+Math.floor(100*working.done/working.total)+'%':'…'}　可以切换页面，请保留此工作区。</span>
@@ -189,7 +259,7 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
       <button onClick={()=>send('recent',{ref:saved.ref,mode:'open'})}>查看已存报告</button>
       <button onClick={()=>send('recent',{ref:saved.ref,mode:'axis'})}>查看报告三轴</button>
       {!archive&&<button onClick={()=>send('recent',{ref:saved.ref,mode:'copy'})}>复制输入到新工作区</button>}
-      <small>看这份历史结果请点「查看报告三轴」。计算模型显示当前工作区的输入。{!archive&&'要修改或重算，请复制输入。'}</small>
+      <small>「查看报告三轴」可看动作、增益和伤害。{!archive&&'要修改这份报告，请复制输入后重新计算。'}</small>
     </div>}
     {showRecent&&<div className="gs-history">
       <p>本工作区最多记住 12 个文件。重新打开会核对文件内容。移除记录不会删除文件。</p>
@@ -201,7 +271,8 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
       </div>)}
       <button onClick={()=>setShowRecent(false)}>收起最近文件</button>
     </div>}
-    {error&&<div role="alert">{error} {ready&&incoming&&<button onClick={()=>{setError('');setRetry(n=>n+1)}}>重新打开副本</button>} <button onClick={()=>setError('')}>关闭提示</button></div>}
+    {error&&<div role="alert">{error} {ready&&incoming&&<button onClick={()=>{setError('');setRetry(n=>n+1)}}>重新打开副本</button>}
+      {incoming&&!requestItem?<button onClick={()=>{setError('');onFinished()}}>停止打开副本</button>:<button onClick={()=>setError('')}>关闭提示</button>}</div>}
     {pending&&<p role="status">{pending}</p>}
     {notice&&<div className="gs-history" role="status">{notice} <button onClick={()=>setNotice('')}>收起</button></div>}
     {preview&&<div className="gs-history" aria-label="输入草稿预览">
@@ -219,7 +290,12 @@ function BoundEditor({remote,workspace,incoming,onImported,onAssistant,onCopy,re
     {share&&<div className="gs-history"><p>把下面这句话发到目标对话。助手会收到此刻的输入副本。交接码限用一次，30 分钟内有效。</p>
       <small>需要审核后带回此处，请保留这个编辑器。重载或修改输入后仍可从审核页打开独立副本。</small>
       <textarea readOnly aria-label="发给助手的交接说明" value={share} onFocus={e=>e.target.select()}/>
-      <button onClick={()=>navigator.clipboard.writeText(share).catch(()=>setError('请选中交接说明手动复制。'))}>复制</button>
+      <button onClick={async()=>{
+        try{await navigator.clipboard.writeText(share);setCopied(share)}
+        catch{setError('未能复制，请选中交接说明手动复制。')}
+      }}>复制</button>
+      <button type="button" onClick={onAssistant}>打开对话粘贴</button>
+      {copied===share&&<span role="status">已复制。请核对目标对话，粘贴后加上修改要求，再发送。</span>}
       <button onClick={()=>setShare('')}>收起</button></div>}
     {history&&<RestorePoints rows={history} send={send} preview={pointInfo} close={()=>setHistory(null)}/>}
     <iframe ref={frame} title="原神拉表编辑器" sandbox="allow-scripts allow-modals"/>

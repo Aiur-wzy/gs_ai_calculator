@@ -1,0 +1,38 @@
+{
+  "app": "1.0.7",
+  "database": "db-7.3.50-r1",
+  "database_sha256": "0bf061d262501dcfa4000fe364651f70f8c765cc940835447d333daf4ab98a9d",
+  "index_sha256": "c12abd2ac0f2ee87702b04674bd713a124259397a3454c29777bcf66562111e4",
+  "cases": {
+    "diluc": {
+      "title": "迪卢克融化",
+      "purpose": "跨轮接球、反应与增益、收尾边界",
+      "state": "reviewed",
+      "sha256": "488e4ddc7f1cad5506b097f97c3429ad3e9350b0960e4fb3153d7663058e6997"
+    },
+    "ayaka": {
+      "title": "神鹤万心",
+      "purpose": "冰翎转移、冻结边界",
+      "state": "reviewed",
+      "sha256": "e960e642f2f62c3c27d7820d9d6df0a097c16ce2fecebfe36c714715bccba832"
+    },
+    "flins": {
+      "title": "菲林斯月感电",
+      "purpose": "触发机会、分量和指定概率分支",
+      "state": "reviewed",
+      "sha256": "b738567aeaa367d4ea50f68a9166e7f1ad920afcd7105bda5ff7977e5de50b0f"
+    },
+    "nefer": {
+      "title": "奈芙尔月绽放",
+      "purpose": "资源转换、到账先后",
+      "state": "reviewed",
+      "sha256": "d119a3a34def4b3443b5c5325634f118df84b109d18e614aeaf0271a7a6abf28"
+    },
+    "sandrone": {
+      "title": "桑多涅星超导",
+      "purpose": "命中前状态和能量临界点",
+      "state": "reviewed",
+      "sha256": "c4597e109f197da388e86f7a316c6ec30f19f4083e098db2602f492fa32dbd73"
+    }
+  }
+}

@@ -37,7 +37,7 @@ def verify_package(archive: Path, plugin: Path) -> dict:
                 raise ValueError(f"Packed file does not match the build: {relative}")
             files[name] = item.size
     resources = json.loads((plugin / "generated/skill/resources.json").read_bytes())
-    expected = {"package.json", "host.mjs", "client/index.mjs", "client/typert.mjs",
+    expected = {"package.json", "host.mjs", "host/flow/defaults.json", "client/index.mjs", "client/typert.mjs",
                 "native/GenshinWorkbenchDialog.exe", "cordis.patch.yml", "generated/skill/resources.json",
                 "generated/skill/SKILL.md", "generated/skill/dsh-task-review.mjs",
                 "client/THIRD-PARTY.txt", "client/DSH-Typert-LICENSE.txt"}
@@ -46,8 +46,10 @@ def verify_package(archive: Path, plugin: Path) -> dict:
     if review.read_bytes() != source.read_bytes() or review.name in resources:
         raise ValueError("The shared task review must match the runtime and stay out of Skill resources")
     expected.update("generated/skill/" + path for path in resources)
-    for part in ("host", "updates"):
-        expected.update(path.relative_to(plugin).as_posix() for path in (plugin / part).glob("*.mjs"))
+    # Match both package.json patterns. Nested host/flow code is required,
+    # while updates/tests stays out of the deployed update runtime.
+    for pattern in ("host/**/*.mjs", "updates/*.mjs"):
+        expected.update(path.relative_to(plugin).as_posix() for path in plugin.glob(pattern))
     missing = expected - {path.relative_to("package").as_posix() for path in files}
     if missing:
         raise ValueError(f"Missing npm package members: {sorted(missing)}")

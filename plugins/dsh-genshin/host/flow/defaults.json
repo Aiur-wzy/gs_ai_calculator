@@ -1,0 +1,5 @@
+{
+  "flowSupport": {"scope": true, "evidence": true, "comparison": true, "reminders": true},
+  "flowPilots": {"actions": true, "sources": true, "impact": true},
+  "flowStudy": {"mechanics": true, "followup": true}
+}

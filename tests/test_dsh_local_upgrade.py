@@ -89,6 +89,77 @@ def fixture(tmp_path, monkeypatch):
     return profile, ready, state, previous
 
 
+def _link_fixture(profile, root, name="@local/another-plugin"):
+    target = root / "external"
+    target.mkdir()
+    (target / "user.txt").write_text("old")
+    link = profile / "node_modules" / name
+    link.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip("Windows requires permission to create a local symlink")
+        raise
+    spec = "link:" + target.as_posix()
+    manifest = desktop.read(profile / "package.json")
+    manifest["dependencies"][name] = spec
+    (profile / "package.json").write_text(json.dumps(manifest))
+    lock = yaml.safe_load((profile / "pnpm-lock.yaml").read_bytes())
+    lock["importers"]["."]["dependencies"][name] = {"specifier": spec, "version": spec}
+    (profile / "pnpm-lock.yaml").write_text(json.dumps(lock))
+    return link, target
+
+
+def test_local_dependency_link_preserved_without_copying_external_files(fixture, tmp_path, monkeypatch):
+    profile, ready, _, _ = fixture
+    link, target = _link_fixture(profile, tmp_path)
+    before = upgrade.inventory(profile)
+    original = upgrade.manager
+
+    def manager(stage, archive):
+        linked = stage / link.relative_to(profile)
+        assert linked.is_symlink() and linked.resolve() == target
+        info = desktop.read(stage / "package.json")
+        original(stage, archive)
+        info["dependencies"][desktop.BUNDLE] = "file:" + Path(archive).as_posix()
+        (stage / "package.json").write_text(json.dumps(info))
+
+    monkeypatch.setattr(upgrade, "manager", manager)
+    tx = upgrade.install(profile, ready, "old")["transaction"]
+    assert link.is_symlink() and link.resolve() == target
+    assert (profile / upgrade.TRANSACTIONS / tx / "before" / link.relative_to(profile)).is_symlink()
+    (target / "user.txt").write_text("later change")
+    upgrade.rollback(profile, tx)
+    assert link.is_symlink() and link.resolve() == target
+    assert upgrade.inventory(profile) == before
+    assert (target / "user.txt").read_text() == "later change"
+
+
+@pytest.mark.parametrize("fault", ["missing", "lock", "redirect", "nested"])
+def test_reject_unexpected_dependency_links_before_staging(fixture, tmp_path, monkeypatch, fault):
+    profile, ready, _, _ = fixture
+    name = "@local/another-plugin" if fault != "nested" else desktop.BUNDLE + "/nested"
+    link, target = _link_fixture(profile, tmp_path, name)
+    if fault == "missing":
+        info = desktop.read(profile / "package.json")
+        info["dependencies"].pop(name)
+        (profile / "package.json").write_text(json.dumps(info))
+    if fault == "lock":
+        lock = yaml.safe_load((profile / "pnpm-lock.yaml").read_bytes())
+        lock["importers"]["."]["dependencies"][name]["version"] = "link:elsewhere"
+        (profile / "pnpm-lock.yaml").write_text(json.dumps(lock))
+    if fault == "redirect":
+        link.unlink()
+        (tmp_path / "other-target").mkdir()
+        link.symlink_to(tmp_path / "other-target", target_is_directory=True)
+    monkeypatch.setattr(upgrade, "manager", lambda *args: pytest.fail("unexpected install"))
+    with pytest.raises(ValueError):
+        upgrade.install(profile, ready, "old")
+    assert (target / "user.txt").read_text() == "old"
+    assert not (profile / upgrade.TRANSACTIONS).exists()
+
+
 def test_precise_yaml_upgrade_rollback_and_new_work_survives(fixture):
     profile, ready, state, prior = fixture
     before = upgrade.inventory(profile)
@@ -108,6 +179,161 @@ def test_precise_yaml_upgrade_rollback_and_new_work_survives(fixture):
     assert (state / "sentinel").read_bytes() == b"new work after upgrade"
     with pytest.raises(ValueError, match="changed since"):
         upgrade.rollback(profile, receipt["transaction"])
+
+
+@pytest.mark.parametrize("existing", ["absent", "block", "inline", "switches"])
+def test_local_flow_switches_are_opt_in_checked_and_reversible(fixture, tmp_path, existing):
+    profile, ready, _, _ = fixture
+    patch = profile / upgrade.PATCH
+    flags = {"scope": True, "evidence": True, "comparison": False, "reminders": True}
+    setting = tmp_path / "flow.json"
+    setting.write_text(json.dumps({"assistant": {"flowSupport": flags}}))
+    ready = dict(ready, flow_support=upgrade.read_flow_profile(setting))
+    if existing != "absent":
+        rows = yaml.safe_load(patch.read_bytes())
+        options = {"defaultMode": "off", "allowFlow": False, "autoTrial": False}
+        if existing == "switches":
+            options["flowSupport"] = dict.fromkeys(flags, False)
+        rows[1]["config"]["assistant"] = options
+        body = yaml.safe_dump(rows, sort_keys=False, default_flow_style=existing == "inline")
+        patch.write_bytes(("# note\r\n" + body.replace("\n", "\r\n")).encode("utf-8-sig"))
+    before = patch.read_bytes()
+    expected = yaml.safe_load(before)
+    config = expected[1]["config"]
+    config["worker"] = ready["worker"]
+    config.setdefault("assistant", {})["flowSupport"] = flags
+    tx = upgrade.install(profile, ready, "old")["transaction"]
+    upgrade.verify(profile, ready)
+    assert yaml.safe_load(patch.read_bytes()) == expected
+    assert patch.read_bytes().startswith(b"\xef\xbb\xbf# ")
+    assert b"\n" not in patch.read_bytes().replace(b"\r\n", b"")
+    with pytest.raises(ValueError, match="flowSupport"):
+        upgrade.verify(profile, dict(ready, flow_support=dict(flags, evidence=False)))
+    upgrade.rollback(profile, tx)
+    assert patch.read_bytes() == before
+
+
+@pytest.mark.parametrize("style", ["absent", "present", "block", "inline", "disable"])
+@pytest.mark.parametrize("requested", [True, False])
+def test_study_overlay_is_optional_preserves_defaults_and_rolls_back(fixture, tmp_path, style, requested):
+    profile, ready, _, _ = fixture
+    path = profile / upgrade.PATCH
+    settings = {"flowSupport": dict.fromkeys(("scope", "comparison", "evidence", "reminders"), True),
+                "flowPilots": dict.fromkeys(("actions", "sources", "impact"), True)}
+    pair = {"mechanics": True, "followup": False}
+    if style != "absent":
+        rows = yaml.safe_load(path.read_bytes())
+        options = {"defaultMode": "off"}
+        if style != "present":
+            options.update(flowStudy=dict.fromkeys(pair, True), **settings)
+        rows[1]["config"]["assistant"] = options
+        path.write_text(yaml.safe_dump(rows, sort_keys=False, default_flow_style=style == "inline"), encoding="utf-8")
+    original = path.read_bytes()
+    if requested:
+        settings["flowStudy"] = pair
+    file = tmp_path / "switches.json"
+    file.write_text(json.dumps({"assistant": settings}))
+    cfg = upgrade.read_assistant_profile(file)
+    ready = dict(ready, flow_support=cfg["flowSupport"], flow_pilots=cfg["flowPilots"], flow_study=cfg.get("flowStudy"))
+    tx = upgrade.install(profile, ready, "old")["transaction"]
+    upgrade.verify(profile, ready)
+    actual = yaml.safe_load(path.read_bytes())[1]["config"]["assistant"]
+    assert actual["flowPilots"] == settings["flowPilots"]
+    assert actual.get("flowStudy") == (pair if requested else
+                                      None if style in ("absent", "present") else dict.fromkeys(pair, False))
+    with pytest.raises(ValueError, match="flowStudy"):
+        upgrade.verify(profile, dict(ready, flow_study=dict.fromkeys(pair, True)))
+    upgrade.rollback(profile, tx)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("invalid", [
+    '{"mechanics":1,"followup":false}', '{"followup":false}', 'null', '[]',
+    '{"mechanics":true,"followup":true,"actions":true}',
+    '{"mechanics":true,"followup":true,"followup":false}',
+])
+def test_study_profile_requires_exact_pair(tmp_path, invalid):
+    path = tmp_path / "study.json"
+    path.write_text('{"assistant":{"flowSupport":{"scope":true,"comparison":true,"evidence":true,"reminders":true},'
+                    '"flowPilots":{"actions":true,"sources":true,"impact":true},"flowStudy":' + invalid + '}}')
+    with pytest.raises(ValueError, match="Duplicate|flowStudy"):
+        upgrade.read_assistant_profile(path)
+
+
+@pytest.mark.parametrize("style", ["absent", "present", "block", "inline", "disable"])
+def test_seven_switches_survive_verification_and_exact_rollback(fixture, tmp_path, style):
+    profile, ready, _, _ = fixture
+    flags = {"scope": True, "evidence": False, "comparison": False, "reminders": True}
+    pilots = {"actions": False, "sources": True, "impact": True}
+    path = profile / upgrade.PATCH
+    if style != "absent":
+        rows = yaml.safe_load(path.read_bytes())
+        options = {"defaultMode": "off", "allowFlow": False}
+        if style != "present":
+            options.update(flowPilots=dict.fromkeys(pilots, True), flowSupport=dict.fromkeys(flags, False))
+        rows[1]["config"]["assistant"] = options
+        content = yaml.safe_dump(rows, sort_keys=False, default_flow_style=style == "inline")
+        path.write_bytes(("# start\r\n" + content.replace("\n", "\r\n") + "# end\r\n").encode("utf-8-sig"))
+    before = path.read_bytes()
+    config = {"flowSupport": flags}
+    if style != "disable":
+        config["flowPilots"] = pilots
+    setting = tmp_path / "settings.json"
+    setting.write_text(json.dumps({"assistant": config}))
+    switches = upgrade.read_assistant_profile(setting)
+    ready = dict(ready, flow_support=switches["flowSupport"], flow_pilots=switches.get("flowPilots"))
+    tx = upgrade.install(profile, ready, "old")["transaction"]
+    upgrade.verify(profile, ready)
+    new = path.read_bytes()
+    actual = yaml.safe_load(new)[1]["config"]["assistant"]
+    assert actual["flowSupport"] == flags
+    assert actual["flowPilots"] == (pilots if style != "disable" else dict.fromkeys(pilots, False))
+    if style != "absent":
+        assert actual["defaultMode"] == "off" and actual["allowFlow"] is False
+        assert new.startswith(b"\xef\xbb\xbf# start\r\n") and new.endswith(b"# end\r\n")
+    with pytest.raises(ValueError, match="flowPilots"):
+        upgrade.verify(profile, dict(ready, flow_pilots=dict(pilots, actions=True)))
+    upgrade.rollback(profile, tx)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("bad", [
+    '{"actions":1,"sources":true,"impact":true}', '{"actions":false,"sources":false}',
+    '{"actions":true,"sources":true,"impact":false,"actions":false}',
+    '{"actions":false,"sources":true,"impact":true,"other":false}', 'null',
+])
+def test_pilot_file_requires_three_exact_boolean_switches(tmp_path, bad):
+    flags = {"scope": True, "evidence": True, "comparison": True, "reminders": True}
+    setting = tmp_path / "settings.json"
+    setting.write_text('{"assistant":{"flowSupport":' + json.dumps(flags) + ',"flowPilots":' + bad + '}}')
+    with pytest.raises(ValueError):
+        upgrade.read_assistant_profile(setting)
+
+
+def test_local_flow_profile_accepts_relative_file_from_working_directory(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    flags = {"scope": True, "evidence": True, "comparison": True, "reminders": True}
+    path = Path("flow.json")
+    path.write_text(json.dumps({"assistant": {"flowSupport": flags}}))
+    assert upgrade.read_flow_profile(path) == flags
+
+
+@pytest.mark.parametrize("damage", ["missing", "extra", "mode", "string"])
+def test_local_flow_profile_rejects_ambiguous_or_unrelated_options(tmp_path, damage):
+    switches = {"scope": True, "evidence": True, "comparison": True, "reminders": True}
+    config = {"flowSupport": switches}
+    if damage == "missing":
+        switches.pop("evidence")
+    elif damage == "extra":
+        switches["trial"] = True
+    elif damage == "mode":
+        config["defaultMode"] = "flow"
+    else:
+        switches["scope"] = "true"
+    path = tmp_path / "flow.json"
+    path.write_text(json.dumps({"assistant": config}))
+    with pytest.raises(ValueError):
+        upgrade.read_flow_profile(path)
 
 
 @pytest.mark.parametrize("fault", ["manager", "package", "unrelated", "workspace", "metadata"])

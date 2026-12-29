@@ -33,7 +33,7 @@ async function main(){
       if(typeof plugin!=='function' && !plugin.apply)throw Error(name+': '+Object.keys(mod).join(','))
       await ctx.plugin(plugin)
     }
-    const errors=[],calls=[],requests=[]
+    const errors=[],calls=[],requests=[],reportSteps=[]
     let remaining=0
     ctx.on('agent/error',({error})=>errors.push(String(error)))
     const modelSelection={provider:'offline',model:'test'}
@@ -43,6 +43,12 @@ async function main(){
       async prepareCall(provider,model){
         return {model:{provider,id:model,name:model},async *stream(options){
           requests.push(options)
+          if(reportSteps.length){
+            const [name,args]=reportSteps.shift()
+            yield {type:'tool-call-delta',index:0,id:'report-'+reportSteps.length,name,argumentsDelta:JSON.stringify(args)}
+            yield {type:'finish',reason:{kind:'tool-calls'}}
+            return
+          }
           if(remaining>0){
             const id='pace-'+remaining--,name='offline_lookup'
             yield {type:'tool-call-delta',index:0,id,name,argumentsDelta:'{}'}
@@ -56,8 +62,11 @@ async function main(){
       },
     })
     let rawContext
-    const domain={request:async(id,method,params)=>{
+    const domain={submitForReview:async(_,run_id)=>({run_id,calculation_state:'accepted',document_state:'waiting_for_user'}),
+    request:async(id,method,params)=>{
       calls.push([id,method,params])
+      if(method==='run.get')return {run_id:params.run_id,input_revision:2,state:'settled',calculation_status:'complete',sequence:1}
+      if(method==='artifact.review')return {view:'summary',offset:0,artifact_sha256:'a'.repeat(64)}
       if(method==='data.query' && params.view==='context' && rawContext)return rawContext
       if(method==='data.query' && params.view==='context')return {
         version_line:'release',snapshot:{},items:[
@@ -188,11 +197,75 @@ async function main(){
     assert.ok(!JSON.stringify(requests[before].messages).includes(reminder))
     assert.ok(JSON.stringify(requests.at(-1).messages).includes(reminder),'missing pre-step reminder')
     assert.equal(assistant.status(agent.id).task.revision,5)
+    // Verify what reaches the adapter across real host steps, including the final answer.
+    const first=requests.length
+    reportSteps.push(['gs_run',{action:'get',run_id:'sample'}],
+      ['gs_review_result',{run_id:'sample'}],['gs_review_handoff',{action:'submit',run_id:'sample'}])
+    await send('继续计算，读报告并提交审核')
+    assert.deepEqual(errors,[])
+    assert.equal(assistant.status(agent.id).task.stage,'已送审')
+    assert.equal(requests.length,first+4)
+    for(const rule of ['低覆盖本身不列为疑点','缺少独立依据']) {
+      const reporting=requests.slice(first).map(x=>JSON.stringify(x.messages).includes(rule))
+      assert.deepEqual(reporting,[false,true,true,true],rule)
+    }
     assert.throws(()=>assistant.switchMode(agent.id,'look',0),/mode_changed/)
     assistant.switchMode(agent.id,'off',3)
     await run('gs_candidate',{action:'new_plan'},true,oldSet)
     await assemble(agent,0)
-    console.log('desktop DSH modes 0/3/6/8; isolation, scoped skill, stale mutation, stop and advisory: OK')
+    // Use the actual DSH command, mounted Skill and tool dispatcher. Only
+    // deterministic local fixtures supply model output and worker replies.
+    const {selectAssistant}=await import(pathToFileURL(resolve(__dirname,'../../dsh-desktop-operator/host.mjs')))
+    const head={revision:1,input_sha256:'a'.repeat(64)}
+    const settled={run_id:'offline',state:'settled',input_revision:1,input_sha256:head.input_sha256,
+      calculation_status:'complete',sequence:3,qualification:{can_accept:true},receipt:{result_fingerprint:'d'.repeat(64)}}
+    const enabled={methods:['candidate.progress','candidate.preflight','candidate.inspect'],
+      features:['candidate.inspect.revision_review.v1','candidate.inspect.mechanic_review.v1']}
+    domain.hello=async()=>enabled
+    domain.assistantModeStatus=scope=>assistant.modeReceipt(scope)
+    ctx.provide('genshinPlugin',domain)
+    const checks=[]
+    domain.request=async(id,name,params)=>{
+      assert.equal(id,b.agent.id)
+      checks.push(name)
+      if(name==='candidate.change')return {...head,writes:true}
+      if(name==='candidate.preflight')return {...head,preflight:{checks:{action_timing:{status:'passed'},declared_energy:{status:'passed'}}}}
+      if(name==='run.submit')return {...settled,state:'queued',sequence:1}
+      if(name==='run.get')return settled
+      if(name==='candidate.progress')return {...head,run:{...settled,can_accept:true,calculation_currency:'current'},
+        input:{characters:[{}],action_count:1,resonance:{check:{cryo:true}}},execution:{hit_count:4,report_end:5}}
+      if(name==='candidate.inspect'){
+        const {view}=params.request
+        const data=view==='revision_review'?{view,status:'no_earlier_complete_in_last_32'}:
+          {view,authority:'recorded_leads_only',cryo:{linked_known_samples:4}}
+        return {...head,source:'saved_calculation',matches_current_revision:true,writes:false,run_id:'offline',result:{code:0,data}}
+      }
+      throw Error('unexpected offline method '+name)
+    }
+    const chosen=await selectAssistant(ctx,b.agent,true,signal,{schema:2,mode:'flow',flowVersion:1})
+    assert.equal(chosen.mode,'flow')
+    assert.equal(chosen.sessionId,b.agent.id)
+    assert.equal(chosen.executionState,'selected_idle')
+    assert.equal(chosen.guided,false)
+    const skill=await ctx.skills.get('genshin-calculator',{scope:b.agent})
+    assert.match(skill.content,/当前为编排拉表/)
+    await assemble(b.agent,8)
+    await assemble(agent,0)
+    assert.equal(checks.length,0)
+    const start=requests.length
+    reportSteps.push(['gs_candidate',{action:'new_plan',expected_revision:0}],
+      ['gs_calculate',{expected_revision:1,input_sha256:head.input_sha256}],['gs_run',{action:'get',run_id:'offline'}])
+    b.agent.followup(createUserMessage({content:[{type:'text',text:'请从空白排轴并计算'}],source:{kind:'user'}}))
+    await b.agent.whenIdle()
+    assert.deepEqual(errors,[])
+    assert.match(JSON.stringify(requests[start].messages),/已选编排拉表/)
+    assert.match(JSON.stringify(requests.at(-1).messages),/双冰有 4 条同击状态样本/)
+    assert.equal(assistant.status(b.agent.id).flow.checks,'executed')
+    assert.deepEqual(checks,['candidate.change','candidate.preflight','run.submit','run.get',
+      'candidate.progress','candidate.inspect','candidate.inspect'])
+    assert.equal(assistant.status(agent.id).mode,'off')
+    console.log('offline flow selection, real command, scoped Skill and automatic reads OK')
+    console.log('desktop DSH modes 0/3/6/8; isolation, scoped skill, stale mutation, stop, advisory and reporting: OK')
   }catch(err){console.error(err);throw err}finally{
     await ctx.fiber.dispose()
     globalThis.fetch=old

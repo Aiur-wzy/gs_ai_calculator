@@ -29,6 +29,16 @@ App 内置聊天提供 `gs_diagnose_result` 时，按当前修订查询。若失
 
 ### 可选辅助视图与ER试算
 
+**DSH 桌面插件**。执行受托拉表时，先按[题面取舍](../../workflow/objective.md)确定比较对象。只读复核、查资料、仅计划时不发起试算。用 `gs_candidate` 的 `guide` 查当前组件示例，`start` 看起排，`data` 和 `energy` 看配装与资源。下列视图用 `action="diagnostics"`，参数都放在 `request`。具名稿在顶层沿用同一 `document`。当前输入试算省略 `run_id` 和 `expected_revision`，历史运行诊断另按相应合同。
+
+- 支持 `objective_draft` 时，按需用 `{"view":"objective_draft"}` 查已有动作稿的时序，原生稿还可看已声明的资源。已明确的窗口可带 `window` 正秒数，已明确的帧率可带 `fps`。只按已录入条件解释提示，未录入的末击仍须对照题面。
+- 允许调整副词条、原生稿使用有构造来源的自配面板、目标是全队固定窗口时，支持 `objective_trials` 的组件可用 `{"view":"objective_trials","actor":"a","limit":3}` 做同预算比较。用本稿角色键替换 a，省略角色时自动选。可选 `limit` 为 1 至 4，`window` 用题面正秒数，须与当前输入的截止一致，省略沿用当前输入。只在 `result.data.status=compared` 时看 `baseline`、`trials` 和 `best`，`reason=keep_baseline` 表示已比较的换法没有提高分数。即使 `reason=improved` 也要核对原题限制与联动效果。五件分配只核整数容量，未证明实际掉落或档位组合。
+- 自定对照时，已能计算的原生稿可按支持情况用 `{"view":"input_trials","include_baseline":true,"trials":[{"id":"swap","stats":{"a":{"energy_recharge":1.5,"crit_rate":0.65}}}]}`。把示例换成本题按预算重新配平的明确面板，填修改后的绝对值。每项从同一原稿起算，使用唯一编号，保留 `baseline` 给原稿。也可用普通输入 `operations`，不能修改结果。临时公共实体只尝试可核验的面板调整。小批请求，单次上限 64 个备选、256 KiB。旧组件可按实际支持的 `energy_trials` 比较。
+
+输入试算前后以同一文档的 `summary` 核对 `revision`、`input_sha256` 与回执。过时或切换任务时弃用。看 `input_trials` 和 `energy_trials` 的 `result.data.trials` 逐项核执行、能量及计伤口径。`completed` 可能包含未完成项，`tested` 也不表示可交付。失败、超时或缺能力时保留原稿，勿反复发同一请求。采用变化须按原授权编辑、重新核验来源并正式复算，试算不送审。
+
+**原生 App 或独立 CLI**。
+
 当前诊断合同的`auxiliary_views`提供`assistance`和`energy_trials`时，可在同一`gs_diagnose_result`使用；CLI沿`equipment diagnose --plan 输入.json --request 诊断.json`，查看已有执行还可给`--calculated`。它们不改候选、批准或接纳，不需要先生成正式结果。
 
 - `{"view":"assistance","section":"energy"}`查看逐次Q实际余额／缺口和已计入资源；section也可为all或coverage，按limit／offset分页。可给`expected`中的真实输入引用及执行ID做软对照；未观测、重复嫌疑或排除理由不是自动裁定角色机制错误。

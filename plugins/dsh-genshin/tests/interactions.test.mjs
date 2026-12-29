@@ -71,6 +71,12 @@ test('lost start response is polled without reissuing, including across capabili
   assert.equal((await remote.approve('t')).value.applied,true)
   assert.deepEqual(steps,['start','read'])
 })
+test('known dialog outcomes have specific guidance while lost receipts require recovery',async()=>{
+  for(const [state,reason] of [['busy'],['denied'],['done','dialog_cancelled'],['done','dialog_failed'],['done','operation_unconfirmed']]){
+    const proxy=withInteractions({approve(){},interaction:async()=>({ok:true,value:{state,value:{reason}}})},()=>true,()=>{})
+    await assert.rejects(proxy.approve('review'),e=>!!e.dialogNotice===(reason!=='operation_unconfirmed'))
+  }
+})
 test('editor cancellation is a normal non-write; normal traffic does not take the interactive path',async()=>{
   const steps=[]
   const remote=withInteractions({

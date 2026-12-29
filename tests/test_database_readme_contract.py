@@ -7,11 +7,13 @@ from pathlib import Path
 from genshin_app.agent_chat import tools
 from genshin_app.version import DATABASE_RELEASE_ID
 from genshin_db.runtime_catalog import INDEXER_VERSION
-from genshin_runtime.normalization import NORMALIZATION_VERSION
+from genshin_runtime.normalization import NORMALIZATION_VERSION, for_commit
 
 ROOT = Path(__file__).resolve().parents[1]
 README = ROOT / "skill" / "references" / "data" / "database-readme.md"
 PROFILE_RESOURCE = ROOT / "src" / "genshin_runtime" / "resources" / "profiles.json"
+FACTS = README.with_name("readme-facts.json")
+AUDITED_FACTS = ROOT / "docs/pm/audits/2026-12-29-7352/readme-facts.json"
 
 
 def _contract() -> tuple[str, dict[str, str]]:
@@ -81,7 +83,7 @@ def test_database_readme_is_discoverable_without_becoming_an_execution_rule():
 
 def test_database_readme_registers_current_opaque_tokens_as_agent_evidence_only():
     text, contract = _contract()
-    assert contract["upstream_commit"] == "4919a2dd6159828a24b9b9f82e60eac1fee29245"
+    assert contract["upstream_commit"] == "c8358b0778556b0b2fa4797281b9f9142d673ea1"
 
     for token in (
         "HPLMANJLCFK",
@@ -105,17 +107,64 @@ def test_database_readme_registers_current_opaque_tokens_as_agent_evidence_only(
     ):
         assert required in text
 
-    facts = json.loads((ROOT / "docs/pm/audits/2026-12-14-7350/readme-facts.json").read_text(encoding="utf-8"))
-    assert facts["upstream_commit"] == contract["upstream_commit"]
-    assert facts["counts"]["character"] == 173
-    assert facts["counts"]["skill"] == 448
-    assert {row["token"] for row in facts["opaque_scan"]["entries"]} == {
+    facts = json.loads(FACTS.read_text(encoding="utf-8"))
+    scan = facts["opaque_scan"]
+    assert scan["current"]["upstream_commit"] == facts["upstream_commit"] == contract["upstream_commit"]
+    assert scan["current"]["runtime_sources"] == facts["counts"]["runtime_source"]
+    assert scan["previous"]["upstream_commit"] == "4919a2dd6159828a24b9b9f82e60eac1fee29245"
+    assert {row["token"] for row in scan["entries"]} == {
         "HPLMANJLCFK", "PGFIJHCHADK", "GNAFJHHPBBM",
     }
-    for row in facts["opaque_scan"]["entries"]:
+    for row in scan["entries"]:
         assert row["token"] in text
-        assert row["samples"][0]["json_pointer"] in text
-        assert re.fullmatch(r"[0-9a-f]{64}", row["samples"][0]["source_sha256"])
+        assert row["mapped"] is False
+        assert row["occurrences"] == len(row["samples"])
+        assert row["files"] == len({sample["source_path"] for sample in row["samples"]})
+        for sample in row["samples"]:
+            assert Path(sample["source_path"]).name in text
+            assert sample["json_pointer"] in text
+            assert re.fullmatch(r"[0-9a-f]{64}", sample["source_sha256"])
+            owner = sample["nearest_definition"]
+            assert sample["json_pointer"].startswith(owner["json_pointer"] + "/")
+            assert re.fullmatch(r"[0-9a-f]{64}", owner["node_sha256"])
+
+
+def test_database_readme_matches_reviewed_snapshot_and_publication_evidence():
+    text, contract = _contract()
+    facts = json.loads(FACTS.read_text(encoding="utf-8"))
+    # Internal evidence stays out of the public source export. Both the public
+    # copy and the release-specific assertions below are required everywhere.
+    if (ROOT / "docs/pm").is_dir() or not (ROOT / "SOURCE-SNAPSHOT.json").is_file():
+        assert facts == json.loads(AUDITED_FACTS.read_text(encoding="utf-8"))
+    assert f"]({FACTS.name})" in text
+    assert FACTS.relative_to(ROOT).as_posix() in text
+    for field in contract.keys() - {"schema_version"}:
+        assert facts[field] == contract[field]
+    profile = for_commit(contract["upstream_commit"])
+    assert profile is not None
+    assert profile.id == facts["profile_id"] and profile.id in text
+    assert profile.mapping_fingerprint == facts["mapping_fingerprint"] and profile.mapping_fingerprint in text
+    assert re.fullmatch(r"[0-9a-f]{64}", facts["database_sha256"])
+    assert facts["database_sha256"] in text
+    counts = facts["counts"]
+    assert counts["character"] == 173
+    assert counts["skill"] == counts["skill_with_character"] == 448
+    assert counts["runtime_source"] == sum(facts["sources"].values()) == 3669
+    assert counts["runtime_reference"] == sum(facts["reference"].values())
+    assert facts["reference"]["unsupported_reference_form"] == sum(facts["unsupported_reference_fields"].values())
+    for key in ("runtime_source", "runtime_definition", "runtime_reference", "runtime_parameter_binding"):
+        assert str(counts[key]) in text
+    assert facts["publication"] == {"released": 450, "unknown": 84}
+    assert sum(facts["publication"].values()) == sum(counts[k] for k in ("character", "weapon", "artifact_set"))
+    assert "450 个已上线、84 个未知" in text
+    assert {(row["type"], row["id"], row["name"], row["status"]) for row in facts["release_status"]} == {
+        ("character", 10000149, "安娜丝塔夏", "released"),
+        ("character", 10000147, "达妮卡", "released"),
+        ("weapon", 15517, "银昼", "released"),
+        ("weapon", 12517, "春潮", "released"),
+    }
+    for row in facts["release_status"]:
+        assert f"{row['name']}（{row['id']}）" in text
 
 
 def test_database_readme_defers_only_nonproduction_equipment_candidates():

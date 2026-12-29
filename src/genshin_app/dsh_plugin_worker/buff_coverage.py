@@ -7,6 +7,7 @@ from genshin_engine.execution_control import ExecutionCancelled
 
 from .hit_matches import _MAX_BYTES, _check, _Counts, _index, _small
 from .protocol import WorkerError
+from .shared_effects import SharedEffects
 
 _SOURCE = ("owner", "source_id", "benefit_type_id")
 _FILTERS = (*_SOURCE, "character", "damage_system", "skill")
@@ -88,12 +89,20 @@ def _summarize(values, group, selected):
             "first_multiple": {"id": _small(overlap[1]), "t": overlap[0]} if overlap else None}
 
 
-def observed_groups(calculated, query):
+def observed_groups(calculated, query, *, comparison=None, on_paths=None, shared=None):
     """Collect all groups before paging. Use only recorded effect references."""
     plan, result = calculated["plan"], calculated["result"]
     index, groups, skipped = _definitions(plan, query)
     selected = _index(result["hits"], query)
     union = set()
+    overlaps = None
+    if shared is not None and index:
+        overlaps = SharedEffects(plan["manual_template"]["buffs"], index, selected)
+
+    def paths(identity, direct, indirect):
+        overlaps.observe(identity, direct, indirect)
+        if on_paths is not None:
+            on_paths(identity, direct, indirect)
 
     def consume(identity, key):
         if identity not in selected or key not in index:
@@ -109,16 +118,32 @@ def observed_groups(calculated, query):
         elif parents[identity] != key[1]:
             group["multiple"].add(identity)
 
-    evidence = observe_effects(plan, result, calculated.get("report"), on_consumed=consume)
+    evidence = observe_effects(plan, result, calculated.get("report"), on_consumed=consume,
+                               on_paths=paths if overlaps is not None else on_paths)
+    if overlaps is not None:
+        shared.update(overlaps.summary(result["hits"]))
+    if comparison is not None and not skipped:
+        from .cast_comparison import compare_casts
+        try:
+            example = compare_casts(calculated, selected, groups)
+            if example:
+                comparison.update(example)
+        except ExecutionCancelled:
+            raise
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError, OverflowError):
+            # Optional, including for older result layouts. Keep normal coverage.
+            pass
     rows = [_summarize(values, group, selected) for values, group in groups.items()]
     return rows, evidence, len(selected), len(union), skipped
 
 
-def buff_coverage(calculated, query):
+def buff_coverage(calculated, query, *, comparison=None):
     """Do not infer use from time overlap, names, application or preview counters."""
     offset, limit = _check(query, _FILTERS)
     result = calculated["result"]
-    rows, evidence, selected_count, union_count, skipped = observed_groups(calculated, query)
+    shared = {}
+    rows, evidence, selected_count, union_count, skipped = observed_groups(
+        calculated, query, comparison=comparison, shared=shared)
     mixed = sum("unrestricted_crit" in row for row in rows)
     # Stable tie breaks preserve input order and pagination for the same receipt.
     rows.sort(key=lambda r: (r["multiple_window_rows"] > 0, "unrestricted_crit" in r,
@@ -126,10 +151,15 @@ def buff_coverage(calculated, query):
                             r["matched_rows"] == 0), reverse=True)
     page, size = [], 0
     for row in rows[offset:offset+limit]:
-        size += len(json_bytes(row)) + 1
-        if size > _MAX_BYTES:
+        step = len(json_bytes(row)) + 1
+        if size + step > _MAX_BYTES:
             break
+        size += step
         page.append(row)
+    # Keep ordinary pages and offsets identical when a cross-source example
+    # would crowd them out. A narrower query can still retrieve the example.
+    if shared and size + len(json_bytes({"shared_effects": shared})) > _MAX_BYTES:
+        shared = {}
     if offset < len(rows) and not page:
         raise WorkerError("diagnostic_result_too_large", "单组过大，请缩小查阅范围。")
     next_offset = offset + len(page)
@@ -138,6 +168,7 @@ def buff_coverage(calculated, query):
             "attribute_dependencies": evidence["summary"].get("attribute_dependency_observation_status"),
             "selected_hit_rows": selected_count, "matched_union_rows": union_count,
             "mixed_crit_groups": mixed,
+            **({"shared_effects": shared} if shared else {}),
             "observed_exclusive_types": _exclusive_types(result["hits"]) if mixed else {},
             "multiple_window_groups": sum(row["multiple_window_rows"] > 0 for row in rows),
             "frontline_other_groups": sum(row["scope"] == "frontline" and row["other_character_rows"] > 0
@@ -147,18 +178,22 @@ def buff_coverage(calculated, query):
             "interpretation": _NOTE}
 
 
-def coverage_summary(calculated):
+def coverage_summary(calculated, *, comparison=None):
     if not (calculated["plan"].get("manual_template") or {}).get("buffs"):
         return None
     try:
-        data = buff_coverage(calculated, {"view": "buff_coverage", "limit": 4})
+        data = buff_coverage(calculated, {"view": "buff_coverage", "limit": 4}, comparison=comparison)
     except ExecutionCancelled:
         raise
     except (ValueError, KeyError, TypeError, AttributeError, IndexError):
         # Some older inputs have no usable effect graph. Never make this
         # optional diagnosis a prerequisite for the rest of progress.
         return {"status": "unavailable", "acceptance_effect": "none"}
+    if data.get("shared_effects"):
+        data["shared_effects"]["examples"] = data["shared_effects"]["examples"][:8]
     while data["items"] and len(json_bytes(data)) > 5600:
+        if len(data["items"]) == 1 and data.pop("shared_effects", None):
+            continue
         data["items"].pop()
         data["next_offset"] = len(data["items"])
     if len(json_bytes(data)) > 5600:

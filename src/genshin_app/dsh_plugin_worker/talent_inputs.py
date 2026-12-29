@@ -67,7 +67,7 @@ def _check_shape(spec, path):
             direct_shape(row, f"{path}/special_reaction_events/{index}")
 
 
-def _percentages(table):
+def _percentages(table, *, full_labels=False):
     """Only labelled percentage parameters are eligible even for a numeric comparison."""
     values = table["param_list"]
     labels = {}
@@ -81,7 +81,7 @@ def _percentages(table):
             value = values[idx]
             if (type(value) in (int, float) and math.isfinite(value) and value > 0
                     and ref.get("raw_value") == value and re.fullmatch(r"(?:F[0-6])?P", ref.get("format") or "")):
-                labels.setdefault(idx+1, item["text"][:128])
+                labels.setdefault(idx+1, item["text"] if full_labels else item["text"][:128])
     return labels
 
 
@@ -140,7 +140,7 @@ class TalentInputs:
         self.tables[key] = level, table
         return level, table
 
-    def resolve(self, spec, actors, path):
+    def resolve(self, spec, actors, path, *, full_labels=False):
         _check_shape(spec, path)
         if "talent_source" not in spec:
             if next(_locations(spec), None):
@@ -165,7 +165,7 @@ class TalentInputs:
         out.pop("talent_source")
         out["effective_level"] = level
         values, used = table["param_list"], {}
-        labels = _percentages(table)
+        labels = _percentages(table, full_labels=full_labels)
         for obj, pointer in _locations(out):
             ref = obj["multiplier"]
             fields(ref, ("param",))

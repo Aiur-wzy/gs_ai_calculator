@@ -1,5 +1,6 @@
 """Actual failed runs, restart and repair via the same public surface as the plugin."""
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -24,6 +25,63 @@ def submit(runtime, scope, plan, old):
     receipt = call(runtime, "run.submit", {"expected_revision": edit["revision"],
                    "input_sha256": edit["input_sha256"]}, scope=scope, op=f"run-{old}")
     return wait_for(runtime, scope, receipt["run_id"])
+
+
+def test_current_reviews_use_the_same_immutable_generation_as_the_run(
+        tmp_path, accepted_source_database, monkeypatch):
+    from genshin_db import equipment_queries, queries
+
+    database = accepted_source_database
+    if not database.is_file():
+        pytest.skip("local release database not available")
+    runtime = Worker(database, tmp_path / "state", immutable_database=True)
+    try:
+        owner = bind(runtime)
+        with runtime.jobs.database_read_scope():
+            plan = json.loads(reviewed_plan_path(database).read_bytes())
+        fixed = submit(runtime, owner, plan, 0)
+        assert fixed["state"] == "settled"
+
+        def inspect(view):
+            return runtime.dispatch(req("candidate.inspect", {"action": "diagnostics",
+                "request": {"view": view, "run_id": fixed["run_id"]}}, scope=owner))
+
+        attempts = []
+
+        def readonly(path):
+            attempts.append(path)
+            raise PermissionError("component directory is read-only")
+
+        monkeypatch.setattr(equipment_queries, "database_lock", readonly)
+        for view in ("mechanic_review", "revision_review"):
+            reply = inspect(view)
+            assert reply["ok"], reply
+            assert reply["data"]["result"]["data"]["view"] == view
+            assert reply["data"]["run_id"] == fixed["run_id"]
+        assert attempts == []
+
+        # A mutable worker still needs a successful lock before trusting the database.
+        with monkeypatch.context() as mutable:
+            mutable.setattr(runtime.jobs, "immutable_database", False)
+            assert inspect("mechanic_review")["error"]["code"] == "matching_run_required"
+            assert attempts == [database.resolve()]
+
+        # An actual change of database metadata must still invalidate both views.
+        original_meta = queries.get_meta
+        with monkeypatch.context() as changed:
+            changed.setattr(queries, "get_meta", lambda path: {**original_meta(path), "new_generation": True})
+            for view in ("mechanic_review", "revision_review"):
+                assert inspect(view)["error"]["code"] == "matching_run_required"
+
+        # Simulate an active journal without touching the real release database.
+        original_exists = os.path.lexists
+        wal = str(database.resolve()) + "-wal"
+        with monkeypatch.context() as live:
+            live.setattr(os.path, "lexists", lambda path: path == wal or original_exists(path))
+            for view in ("mechanic_review", "revision_review"):
+                assert inspect(view)["error"]["code"] == "database_generation_not_immutable"
+    finally:
+        runtime.close()
 
 
 def test_failed_field_survives_restart_and_repair(tmp_path, accepted_source_database):

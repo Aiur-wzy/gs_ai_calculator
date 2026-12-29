@@ -2,12 +2,12 @@
 
 <!-- database-readme-contract
 schema_version=1
-database_release_id=db-7.3.50-r1
-game_version=7.3.50
-upstream_commit=4919a2dd6159828a24b9b9f82e60eac1fee29245
+database_release_id=db-7.3.52-r1
+game_version=7.3.52
+upstream_commit=c8358b0778556b0b2fa4797281b9f9142d673ea1
 runtime_indexer_version=7
 normalization_version=2
-last_reviewed=2026-12-14
+last_reviewed=2026-12-29
 -->
 
 ## 活动库与资料贡献边界
@@ -213,7 +213,7 @@ GlobalCombat是全局来源，不应强行绑定某个角色。取得原文也�
 
 ### H. opaque字段与未知`$type`的Agent研究入口
 
-opaque表示“原始键和值已完整保存，但项目尚未证明其规范名称或操作语义”，不表示数据损坏或不可读取。本次固定来源为`4919a2dd6159828a24b9b9f82e60eac1fee29245`。混淆token会随快照整体变化，不能继承旧版7个字段／2个类型的标签、次数或pointer，也不能把某个旧token的新拼写当成已证明语义。旧224708示例保留于仓库历史审计`docs/pm/audits/2026-11-07-r9-readme-old-opaque-example-archive.md`，不作为当前读取配方。
+opaque 表示原始键和值已完整保存，但项目尚未证明其规范名称或操作语义。可以读取原文并研究。本次固定来源为 `c8358b0778556b0b2fa4797281b9f9142d673ea1`。混淆 token 会随快照整体变化，不能继承旧版 7 个字段和 2 个类型的标签、次数或 pointer，也不能把某个旧 token 的新拼写当成已证明语义。
 
 本版使用原文中的可读字段名，归一化映射表为空；其它保留的原始键不因此自动获得规范含义。以下是从实际候选库保存原文字节重新读取的**代表性研究入口**，不是全部未知字段清单，也不声称它们是本次新增机制：
 
@@ -229,7 +229,9 @@ opaque表示“原始键和值已完整保存，但项目尚未证明其规范�
 - `PGFIJHCHADK`：`BinOutput/Ability/Temp/AvatarAbilities/ConfigAbility_Avatar_Danica.json`，`/13/Default/abilityMixins/0/PGFIJHCHADK`；另一个样本在`ConfigAbility_Avatar_Mitya.json`的`/28/Default/abilityMixins/0/PGFIJHCHADK`。
 - `$type=GNAFJHHPBBM`：`BinOutput/Ability/Temp/AnimalAbilities/ConfigAbility_Animal_JellyFish_N_01.json`，`/9/Default/abilityMixins/1/$type`。
 
-这些次数只统计当前已导入原文，不推断未导入的Monster或其它上游文件。7.3.50 复核记录`docs/pm/audits/2026-12-14-7350/readme-facts.json`保留样本值、源SHA和pointer，且逐一与本次上游快照核对。7.2.52 的记录`docs/pm/audits/2026-11-19-7.2.52-database-readme-facts.json`保留为历史资料。原始大范围token扫描只是定位候选；动态名称、不同来源族和未受审schema都可能有大批原始键，不能把扫描计数当作字段解释覆盖率或引擎缺陷数量。
+这些次数只统计当前已导入原文，不推断未导入的Monster或其它上游文件。7.3.52 的 3669 份运行原文均已逐字节核对上游选定文件。上表三项代表样本的值、父类型和来源文件 SHA-256 与 7.3.50 相同。按名称形式扫描只能定位候选，不能凭变化次数估算机制覆盖率或引擎缺陷数。
+
+[7.3.52 核对记录](readme-facts.json)保留原值、定位、所属定义和字段形状对照。随包路径为 `skill/references/data/readme-facts.json`。DSH 插件可用 `gs_read_skill` 读取 `references/data/readme-facts.json`。独立 App 原生对话直接查本页表格。若本次工具连接的数据库版本或来源提交不同，按实际版本重查。
 
 Agent可以按以下边界利用这些内容：
 
@@ -263,21 +265,21 @@ Agent可以按以下边界利用这些内容：
 
 ## 5. 当前版本能力快照
 
-本节对应 App 1.0.7 配套的 db-7.3.50-r1。上游资料为 OSCBWin7.3.50，提交时间为 2026-12-13T21:23:27-03:00。数据库 SHA-256 为 `0bf061d262501dcfa4000fe364651f70f8c765cc940835447d333daf4ab98a9d`。默认查询线为 `release`。请按实体的上线状态确认测试服资料使用范围。
+本节对应数据库 `db-7.3.52-r1`。上游资料为 OSCBWin7.3.52，提交时间为 2026-12-28T09:37:48-03:00。数据库 SHA-256 为 `bbd08c0b15ad0d613b78b03996ef45fca26d8e9861efb0f177008394d18ffb9c`。默认查询线为 `release`。请按实体的上线状态确认测试服资料使用范围。
 
-- 已保存全部 534 个角色、武器与套装实体的上线状态证据：448 个已上线、86 个未知。状态仅针对实体，不证明具体技能数值已经与正式服逐项一致。涉及未上线、未知或冲突实体时，按资料使用规则先询问用户；未知仍如实标注未知，使用流程按未上线处理，不得因同名正式实体存在而替换身份。
-- 当前项目知识包含三条 `pending` 附录：71（哥伦比娅山月草露可等价消费）、72（奈芙尔转核后的普通草核清理）、73（哥伦比娅重施元素战技保留有效涟漪的引力）。按目标读取正文及适用条件；这些记录不是引擎的角色专属执行逻辑，仍须由 Agent 形成方案输入。重施技能的其它时序不能由这三条标题推断。
+- 已核对全部 534 个角色、武器与套装实体，其中 450 个已上线、84 个未知。安娜丝塔夏（10000149）和达妮卡（10000147）沿用已上线状态，银昼（15517）和春潮（12517）本次由未知改为已上线。这四项按已上线处理。实体上线不保证每一项技能数值都与正式服一致。遇到未上线、未知或冲突实体时，按资料使用规则先询问用户。未知仍标注未知，使用流程按未上线处理，不得因同名正式实体存在而替换身份。
+- 项目附录有 17 条 `approved`、56 条 `pending`。其中 `mechanic_notes` 有三条待核记录，分别为 71（哥伦比娅山月草露可等价消费）、72（奈芙尔转核后的普通草核清理）、73（哥伦比娅重施元素战技保留有效涟漪的引力）。按目标读取正文及适用条件。这些记录不是引擎的角色专属执行逻辑，仍须由 Agent 形成方案输入。重施技能的其它时序不能由这三条标题推断。
 
 - 173个角色目录、448个技能；448/448技能有目录`character_id`。目录归属不等于完整动作派发。
-- 3505份运行原文、220616条定义、174436条通用运行引用；153698条唯一解析、9224条`unsupported_reference_form`、573条`missing`、162条`ambiguous`、10779条`external_asset`。
-- 9224条未受审出现位置中，4020条字段为`abilityName`、5204条为`modifierName`。这表示当前关系提取器未证明该父操作／位置的操作语义，不等于其值无法读取；按G节逐项核实，不沿用旧版按owner推断的统计作为当前结论。
-- 10349条Gadget／Bullet数字引用中10340条唯一定位、9条missing；全部430条产球Material引用唯一定位。这只证明对象身份。
-- 33,617 条 GadgetExcel 配置名关系中，24,636 条为 resolved、1,104 条为 missing、7,877 条为 source_empty。20,706 条 Gadget→Ability 挂载中，20,674 条为 resolved、32 条为 missing。按 C 节从实际创建引用追查配置和挂载，逐段命中仍需核实。
+- 3669 份运行原文、221754 条定义、6491 条参数绑定。175637 条通用运行引用中，154736 条唯一解析、9378 条 `unsupported_reference_form`、573 条 `missing`、162 条 `ambiguous`、10788 条 `external_asset`。
+- 9378 条未受审出现位置中，4052 条字段为 `abilityName`、5326 条为 `modifierName`。当前关系提取器未证明这些父操作或位置的操作语义。值仍可读取，按 G 节逐项核实。
+- 10357 条 Gadget／Bullet 数字引用中，10348 条唯一定位、9 条 `missing`。全部 431 条产球 Material 引用唯一定位。这只证明对象身份。
+- 33,669 条 GadgetExcel 配置名关系中，25,345 条为 resolved、440 条为 missing、7,884 条为 source_empty。21,392 条 Gadget→Ability 挂载中，21,360 条为 resolved、32 条为 missing。按 C 节从实际创建引用追查配置和挂载，逐段命中仍需核实。
 - `global_combat`现为ready并保存1份公共战斗根配置；已收录 609 份 `animator` 和 1 份 `animation_pattern`，归一化时间仍需校准。GlobalCombat原文与Gadget配置的收录增加研究材料，不自动证明时序、生命周期或引擎规则。
-- 归一化版本2、indexer7；本提交精确profile为`upstream-4919a2dd-readable-schema-v1`，mapping fingerprint `6745ccb062ce6c97686dd2925532ab5dc809fdc8f555adf69b663bdccf861b37`。旧token不跨版本复用；H节的新样本为Agent研究入口，仍没有执行权。
+- 归一化版本2、indexer7；本提交精确profile为`upstream-c8358b07-readable-schema-v1`，mapping fingerprint `6745ccb062ce6c97686dd2925532ab5dc809fdc8f555adf69b663bdccf861b37`。旧 token 不跨版本复用。H 节的样本为Agent研究入口，仍没有执行权。
 - 正式`action_dispatch_profiles`与`gameplay_action_manifests`当前均为空；不能宣称真实角色端到端自动派发覆盖大于0。角色appendix是局部知识候选，不代替完整动作档案。
 - 装备资料可按实体 ID 查询。缺少名称、效果关系或数值时，请查该条目的质量提示。I 节列有非正式候选与正式例外。
-- 本次数据库包含 20 条已支持的星月反应资格记录。冰元素旅行者须选择对应形态。静态属性登记已更新到 V7。具体采用的效果以当前方案的来源回执为准。
+- 本次数据库包含 20 条已支持的星月反应资格记录。冰元素旅行者须选择对应形态。静态属性登记使用 V8。具体采用的效果以当前方案的来源回执为准。
 
 这些缺口只降低相应自动化能力。角色、技能原文、等级参数、装备、面板、通用元素规则以及Agent显式材料化后的计算仍可分别使用。
 

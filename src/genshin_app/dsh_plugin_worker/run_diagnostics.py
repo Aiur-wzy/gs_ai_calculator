@@ -1,6 +1,7 @@
 """Retain repairable calculation issues in the owning run, never the input tree or a result."""
 from __future__ import annotations
 
+import json
 import math
 import re
 import traceback
@@ -19,6 +20,8 @@ MAX_ISSUES = 256
 MAX_BYTES = 128 * 1024
 _FIELDS = ('path', 'field', 'code', 'message', 'action', 'expected', 'actual', 'binding_id', 'part_id')
 _CODE = re.compile(r'[a-zA-Z][a-zA-Z0-9_.-]{0,127}')
+_PROFILE = re.compile(r'mechanics_model\.special_reaction_events(?:\.(\d+)|\[(\d+)\])'
+                      r'\.ability_profile\.profile_content_hash')
 
 
 def record_fault(root, exc):
@@ -82,7 +85,7 @@ def _public_issues(source, maximum=MAX_ISSUES):
     return {"issues": issues, "issue_count": len(rows), "omitted": len(rows) - len(issues)}
 
 
-def schema_error(error):
+def schema_error(error, *, prewrite=True):
     """Expose the same bounded repair locations for preflight and native edits."""
     details = _public_issues(error.details, 8)
     message = _field(str(error)) or "请检查原生输入。"
@@ -92,7 +95,72 @@ def schema_error(error):
         if isinstance(path, str):
             details["path"] = path
             message = f"{message}（{path}）{first.get('message', '')}"
-    return WorkerError(error.reason, message[:384], details={**details, "writes": False})
+    if prewrite:
+        details["writes"] = False
+    return WorkerError(error.reason, message[:384], details=details)
+
+
+def optional_profile_recovery(details, plan, revision):
+    """Keep the original diagnostic even if its optional explanation fails."""
+    try:
+        return profile_recovery(details, json.loads(plan) if isinstance(plan, bytes) else plan, revision)
+    except Exception:  # noqa: BLE001 - no enrichment can prevent the original failure from being read
+        return None
+
+
+def profile_recovery(details, plan, revision):
+    """Annotate only a uniquely identified, current, manually authored profile."""
+    from .assistance import READ
+    from .fill_events import DIRECT_PROFILES
+
+    if "gs_hash_input" not in READ or not isinstance(details, dict):
+        return
+    rows = (plan.get("mechanics_model") or {}).get("special_reaction_events")
+    if not isinstance(rows, list):
+        return
+    updates = []
+    for issue in details.get("issues", [])[:8]:
+        match = _PROFILE.fullmatch(issue.get("path") or "")
+        if not match:
+            continue
+        index = int(match[1] or match[2])
+        event = rows[index] if index < len(rows) else None
+        if not isinstance(event, dict) or event.get("kind") not in DIRECT_PROFILES:
+            continue
+        identity, kind, profile = event.get("id"), event["kind"], event.get("ability_profile")
+        if (not _code(identity, None) or issue.get("event_id", identity) != identity
+                or sum(isinstance(r, dict) and r.get("id") == identity for r in rows) != 1
+                or not isinstance(profile, dict) or profile.get("authority") != "explicit_assumption"
+                or profile.get("status") != "assumed"):
+            continue
+        schema, make_hash, _ = DIRECT_PROFILES[kind]
+        content = profile.get("profile_content_hash")
+        if not set(schema["required"]).difference({"profile_content_hash"}).issubset(profile):
+            continue
+        if issue.get("code") == "schema":
+            if content is not None:
+                continue
+        elif (issue.get("code") != kind.removesuffix("_damage") + "_profile_hash" or not isinstance(content, str)
+              or make_hash(profile) == content):
+            continue
+        pointer = f"/mechanics_model/special_reaction_events/{index}/ability_profile"
+        patch = {"op": "replace" if "profile_content_hash" in profile else "add", "path": pointer + "/profile_content_hash"}
+        updates.append((issue, {"event_id": identity, "profile_pointer": pointer,
+                                "hash_kind": kind + "_profile", "hash_patch": patch}))
+    if not updates:
+        return
+    hint = (f"在同一文档用 gs_candidate，expected_revision={revision}。先用 read 将 request.pointer 设为"
+            "对应问题的 profile_pointer，按 event_id 核对完整 ability_profile、等级、倍率及面板。"
+            "用 assist，request.name=gs_hash_input，request.arguments 中 kind 取对应 hash_kind，"
+            "value 传完整当前档案。将 operation.data.content_hash 填到该条 hash_patch 的 value，"
+            "放入 patch 的 request.operations 数组，先传顶层 preview=true。核对后去掉 preview 提交，"
+            "用新稿回执复算。摘要不证明游戏条件成立。")
+    if len(json_bytes(details)) + len(json_bytes([v for _, v in updates])) + len(hint.encode()) > MAX_BYTES:
+        return
+    for issue, facts in updates:
+        issue.update(facts)
+    details.update(revision=revision, recovery=hint)
+    return hint
 
 
 def describe_failure(root, exc):

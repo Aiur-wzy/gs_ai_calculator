@@ -25,13 +25,14 @@ from genshin_db.queries import get_meta
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT / "plugins/dsh-genshin/client-src/sample/two-noblesse.plan.json"
 PLAN_7350 = ROOT / "tests/fixtures/dsh_plugin/two-noblesse-7.3.50.plan.json"
+PLAN_7352 = ROOT / "tests/fixtures/dsh_plugin/two-noblesse-7.3.52.plan.json"
 
 
 def reviewed_plan_path(database):
     # The plugin's original demo must stay paired with its sealed 7.2.54 report.
     # Use a separately reviewed input for each live DB. Never rewrite proof at runtime.
     release = get_meta(database)["datasets"]["equipment"]["lines"]["release"]
-    for path in (PLAN, PLAN_7350):
+    for path in (PLAN, PLAN_7350, PLAN_7352):
         inputs = json.loads(path.read_bytes())["equipment_inputs"]
         if inputs and all(item["data_version"]["upstream_commit"] == release["upstream_commit"]
                           for item in inputs.values()):
@@ -78,6 +79,44 @@ def worker(tmp_path):
         yield service
     finally:
         service.close()
+
+
+@pytest.mark.parametrize("kind", ["native", "whiteboard"])
+def test_read_unsubmitted_revision_is_the_exact_reviewed_input(worker, monkeypatch, kind):
+    from genshin_app.dsh_plugin_worker import service
+    from genshin_app.equipment.files import json_bytes, native_input
+    from genshin_app.whiteboard import new_whiteboard
+
+    scope = bind(worker)
+    other = bind(worker, "session-B")
+    if kind == "native":
+        plan = json.loads(PLAN.read_bytes())
+        plan["resolved_template"] = {"ignored": True}
+        expected = native_input(plan)
+    else:
+        plan = expected = new_whiteboard()
+    call(worker, "candidate.edit", {"expected_revision": 0, "plan": plan}, scope=scope, op="draft")
+    before = call(worker, "candidate.read", scope=scope)
+    preview = call(worker, "whiteboard.draft", {"revision": 1}, scope=scope)
+    assert preview["draft_only"] and preview["review"]["target_kind"] == kind
+    raw = json_bytes(expected)
+    monkeypatch.setattr(service, "CHUNK_BYTES", len(raw)//2 + 1)
+    data = bytearray()
+    while True:
+        part = call(worker, "whiteboard.bytes", {"revision": 1, "offset": len(data)}, scope=scope)
+        assert part["sha256"] == preview["review"]["target_fingerprint"]
+        assert part["bytes"] == len(raw) and part["offset"] == len(data)
+        data += base64.b64decode(part["content_base64"], validate=True)
+        if part["next_offset"] is None:
+            break
+        assert part["next_offset"] == len(data)
+    assert data == raw
+    assert call(worker, "candidate.read", scope=scope) == before
+    assert call(worker, "run.list", scope=scope)["recent"] == []
+    read = {"revision": 1, "offset": 0}
+    assert worker.dispatch(req("whiteboard.bytes", read, scope=other))["error"]["code"] == "stale_revision"
+    call(worker, "candidate.edit", {"expected_revision": 1, "plan": plan}, scope=scope, op="next")
+    assert worker.dispatch(req("whiteboard.bytes", read, scope=scope))["error"]["code"] == "stale_revision"
 
 
 @pytest.mark.parametrize("value", [b'{"n":1,"n":2}', b'1e999', b'NaN', b'["\xff"]', b'[' * 102 + b']' * 102])

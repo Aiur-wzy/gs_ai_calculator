@@ -1,6 +1,7 @@
 """Source-document correctness and discoverability, separate from task eval."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -9,7 +10,6 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skill"
-MAP = json.loads((ROOT / "docs/design/skill/context-architecture-v2-map.json").read_text(encoding="utf-8"))
 
 
 def _text(relative):
@@ -24,14 +24,53 @@ def _links(path):
 
 
 def test_exact_migration_targets_no_python_prototype_in_production_bundle():
+    from genshin_app.agent_chat.tools import skill_resource_names
+
     actual = {p.relative_to(SKILL).as_posix() for p in SKILL.rglob("*.md")}
+    assert set(skill_resource_names()) == actual
+    assert not (SKILL / "references/native-agent.md").exists()
+    snapshot = ROOT / "SOURCE-SNAPSHOT.json"
+    if snapshot.is_file() and not (ROOT / "docs/design/skill").exists():
+        # The public archive deliberately has no internal design/archival tree.
+        # Check its independently generated export inventory including JSON.
+        inventory = {row["path"]: row["sha256"]
+                     for row in json.loads(snapshot.read_bytes())["files"]
+                     if row["path"].startswith("skill/")}
+        assert inventory == {
+            path.relative_to(ROOT).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in SKILL.rglob("*") if path.is_file()
+        }
+        return
     # Preserve the r9 migration targets while allowing maintained new resources.
+    migration = json.loads((ROOT / "docs/design/skill/context-architecture-v2-map.json").read_bytes())
     current = json.loads((ROOT / "docs/design/skill/current-resources.json").read_text(encoding="utf-8"))
-    assert set(MAP["proposed_skill_paths"]) <= actual
+    assert set(migration["proposed_skill_paths"]) <= actual
     assert actual == {row["resource"] for row in current["resources"]}
     assert current["resource_count"] == len(actual)
-    assert not (SKILL / "references/native-agent.md").exists()
     assert (ROOT / "docs/archive/skill/native-agent-python-v1.md").is_file()
+
+
+def test_teaching_library_is_discoverable_through_real_native_reads():
+    from genshin_app.agent_chat.tools import _skill
+
+    registry = json.loads((SKILL / "worked-examples.json").read_bytes())
+    directory = SKILL / "references/workflow/examples"
+    index = (directory / "index.md").resolve()
+    for start in ("SKILL.md", "references/index.md", "references/workflow/index.md",
+                  "references/runtime/native-agent.md", "references/runtime/software-entrypoints.md"):
+        assert index in set(_links(SKILL / start)), start
+    pages = {"index": registry["index_sha256"]}
+    pages.update({name: case["sha256"] for name, case in registry["cases"].items()
+                  if case["state"] == "reviewed"})
+    assert {p.name for p in directory.iterdir()} == {name + ".md" for name in pages}
+    assert set(_links(index)) == {directory / (name + ".md") for name in pages if name != "index"}
+    for name, digest in pages.items():
+        resource = f"references/workflow/examples/{name}.md"
+        page = _skill(None, {"resource": resource})
+        assert page["next_offset"] is None
+        assert page["content_hash"] == digest
+        if name != "index":
+            assert registry["app"] in page["text"] and registry["database"] in page["text"]
 
 
 def test_report_window_delta_is_readable_through_the_production_skill_tool():

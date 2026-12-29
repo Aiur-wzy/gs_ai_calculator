@@ -190,6 +190,8 @@ def test_review_true_raw_attack_group_points_to_damage_record(real_sources, exac
             ("ALJBCOCLPOO", "LONMFMMEPNN", "BJNOBFDFNGG", "EOBMOFPGMLP"),
         "4919a2dd6159828a24b9b9f82e60eac1fee29245":
             ("DamageByAttackValue", "attackInfo", "attenuationGroup", "attackTag"),
+        "c8358b0778556b0b2fa4797281b9f9142d673ea1":
+            ("DamageByAttackValue", "attackInfo", "attenuationGroup", "attackTag"),
     }
     for element, result in real_sources.items():
         source = result["sources"]["origin_attack"]

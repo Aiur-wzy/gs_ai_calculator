@@ -54,15 +54,19 @@ def energy_sources(plan, event_log=None):
         actor = actions.get(action) if action else None
         source = _text(declared.get("source_kind"))
         element = _text(declared.get("element"))
-        groups[actor, row["type"], source, element].append(
+        amounts = declared.get("amounts")
+        recipients = tuple(sorted(amounts)) if row["type"] == "energy_direct" and isinstance(amounts, dict) else ()
+        groups[actor, row["type"], source, element, recipients].append(
             (instant, entry_id, _text(row.get("frontline")) if event_log is not None else None))
     if not groups and not skipped:
         return None
     summaries = []
-    for (actor, kind, source, element), items in list(groups.items())[:12]:
+    for (actor, kind, source, element, recipients), items in list(groups.items())[:12]:
         items.sort(key=lambda item: item[:2])
         group = {"action_owner": actor, "type": kind, "source_kind": source, "element": element,
                  "events": len(items), "first_t": items[0][0], "last_t": items[-1][0]}
+        if recipients:
+            group["direct_recipients"] = list(recipients)
         if len(items) > 1:
             left, right = min(pairwise(items), key=lambda pair: pair[1][0] - pair[0][0])
             group.update(min_interval=round(right[0]-left[0], 9), nearest=[
@@ -78,7 +82,7 @@ def energy_sources(plan, event_log=None):
         summaries.append(group)
     return {"basis": "declared_templates" if event_log is None else "passed_source_cycle_0",
             "groups": summaries, "groups_truncated": len(groups) > len(summaries), "unmatched_events": skipped,
-            "check": "按关联动作角色、来源类别、元素分组。核对跨轮最短间隔、触发命中与当时前台。"
+            "check": "按关联动作角色、来源类别、元素和直接回能对象分组。最短间隔仅供定位，不能视作冷却。"
                      "不同来源可能同组，时点为产球或直接回能。须另查触发资格、内置冷却和实际接球。"}
 
 

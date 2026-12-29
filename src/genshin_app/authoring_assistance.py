@@ -88,7 +88,8 @@ def handler_matrix():
             "payload_fields": ["binding_ids", "materialization"],
             "handler": "current composition effect_requirements or explicitly requested current materialization envelope",
             "generated": "Exact current source/envelope fingerprints only. Changed source fingerprint resets coverage to unreviewed; source verification and rule status are never promoted.",
-            "limits": "Requires a matching current composition report; not an approval, confirmation or database correction.",
+            "example": {"binding_ids": ["effect.sample"]},
+            "limits": "请把样例编号换成本稿 effect_bindings 中选定的唯一 binding_id。装备效果需要同稿组合报告，DSH 自动按本稿组合。仅重绑材料化输入时传 materialization:true，无需装备报告。此操作不确认覆盖。",
             "manual_equivalent": ["effect_bindings[].source_fingerprint", "effect_bindings[].coverage.source_fingerprint"]},
         "batch": {
             "payload_fields": ["steps"],
@@ -136,7 +137,7 @@ def authoring_intents():
          "route": "remove_hit_ids + special_reaction_events；已有派生所有者需要先在原生编辑中明确调整",
          "boundary": "不同时保留被替换的普通伤害；不写运行时领域层数或伪造能力来源。"},
         {"intent": "改完输入后刷新技术绑定", "kind": "binding_refresh",
-         "route": "重新compose当前输入，再明确binding_ids；materialization:true只重绑当前输入与拓扑",
+         "route": "读取 /effect_bindings，按需明确 payload.binding_ids。仅重绑材料化输入与拓扑时用 materialization:true。直伤档案摘要另查完整 ability_profile。",
          "boundary": "技术指纹更新不等于游戏事实确认；变化的覆盖确认会回到unreviewed。"},
     ]
 

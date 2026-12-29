@@ -1,14 +1,16 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
+import { digest } from './task-digest.mjs'
 import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { recordDocument } from './task-document.mjs'
+import { reviewChoice, reviewHeld } from './review-intent.mjs'
 
-export const digest = text => createHash('sha256').update(JSON.stringify(text)).digest('hex')
+export { digest }
 export const documentId = (session, document) => document === undefined
   ? session : 'document:' + digest([session, document])
-export const modes = Object.freeze({off:'普通聊天',look:'资料问答',review:'复核',build:'自主拉表',optimize:'寻优'})
-export const editable = mode => mode === 'build' || mode === 'optimize'
+export const modes = Object.freeze({off:'普通聊天',look:'资料问答',review:'复核',build:'自主拉表',flow:'编排拉表',optimize:'寻优'})
+export const editable = mode => mode === 'build' || mode === 'flow' || mode === 'optimize'
 export const validMode = value => typeof value === 'string' && Object.hasOwn(modes, value)
 
 // Store only actual user turns in opted-in tasks. A document's revision,
@@ -58,6 +60,11 @@ export function taskStore(root, initial = 'off') {
         let task = row.task
         if (task?.turns.at(-1)?.message === message) return
         if (!task || reset) task = row.task = {id:randomUUID(),revision:0,turns:[],stage:'待建立方案',documents:[]}
+        // The review preference belongs to this task even if its source turn
+        // later leaves the bounded replay window. A reset starts a fresh task.
+        const choice=reviewChoice(text)
+        if(choice==='hold')task.reviewHeld=true
+        else if(reviewHeld(task))task.reviewHeld=choice!=='request'
         task.revision++
         task.turns.push({message,text:text.slice(0,32768),truncated:text.length>32768,hash:digest(text)})
         if (task.turns.length>12) task.turns.splice(1,1)

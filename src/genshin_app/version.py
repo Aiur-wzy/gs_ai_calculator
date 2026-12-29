@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import urllib.request
 
-APP_VERSION = "1.0.7"
+APP_VERSION = "1.0.8"
 UPDATE_MANIFEST_URL = ""  # 更新渠道确定后在此配置
 APP_DIR_NAME = 'GenshinCalcStable'
 
@@ -24,16 +24,16 @@ APP_DIR_NAME = 'GenshinCalcStable'
 # Advance the database ID/sequence only when database content or its own
 # release contract changes.  App compatibility is declared by PairManifest,
 # not by minting a duplicate database release.
-APP_RELEASE_ID = 'app-1.0.7'
-RELEASE_PAIR_ID = 'pair-1.0.7-db-7.3.50-r1'
+APP_RELEASE_ID = 'app-1.0.8'
+RELEASE_PAIR_ID = 'pair-1.0.8-db-7.3.52-r1'
 # APP_VERSION is the feature version; each release ID identifies one immutable
 # package and may never be reused for a different rebuild.
-RELEASE_PAIR_SEQUENCE = 15
-# Pair 14 is the signed installed predecessor for this joint update.
-ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = '2ce74870273c267edff437ee8d88b20f8f4a767d335f2342d1dca1d83ced36ba'
+RELEASE_PAIR_SEQUENCE = 16
+# Pair 15 is the signed installed predecessor for this joint update.
+ACCEPTED_PREDECESSOR_PAIR_MANIFEST_SHA256 = 'eade503a6f62d896f05f2271a06d7c835796d4c9ce05a9f893413065727ab446'
 DATABASE_PAIR_POLICY = "exact"
-DATABASE_RELEASE_ID = "db-7.3.50-r1"
-DATABASE_RELEASE_SEQUENCE = 11
+DATABASE_RELEASE_ID = "db-7.3.52-r1"
+DATABASE_RELEASE_SEQUENCE = 12
 DATABASE_RELEASE_CHANNEL = "stable"
 DATABASE_RELEASE_MANIFEST_URL = 'https://aiur-wzy.github.io/gs_ai_calculator/stable/v3/latest.json'
 # Public verification keys are release inputs, not user preferences.  Each
@@ -53,7 +53,7 @@ NATIVE_AGENT_RUNTIME_GENERATION = "dsh_client_shell"
 # pins belong to historical release evidence, not executable fallback paths.
 # Set after the final runtime + frontend cohort has been reviewed together.
 NATIVE_AGENT_DSH_SHELL_MANIFEST_SHA256 = (
-    "ad5b0ec5dccf1686d86c8e28f704d98f17733987dc60c5eb5462319acd28e3bb"
+    "a62bce4638bdfe0416bbd5588e7c88308d1f1d3e7a69a343a2d42d43656aac66"
 )
 NATIVE_AGENT_NODE_VERSION = "24.19.0"
 NATIVE_AGENT_NODE_BINARY_SHA256 = (

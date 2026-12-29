@@ -162,7 +162,7 @@ class _AttributeLinks:
                 "samples": list(self.unresolved.values())[:8]}
 
 
-def observe_effects(plan, result, report=None, *, on_consumed=None):
+def observe_effects(plan, result, report=None, *, on_consumed=None, on_paths=None):
     """Optionally stream deduplicated formula edges without changing saved observations."""
     records, projection = {}, {}
 
@@ -306,6 +306,10 @@ def observe_effects(plan, result, report=None, *, on_consumed=None):
                 sample(record, {"event_id": event.get("event_id"), "stage": "attribute_dependency_consumed",
                                 "ref": "/damage_explanations/events/" + _segment(key),
                                 "beneficiary": event.get("character"), **indirect[record_key]})
+            if on_paths is not None:
+                # The union alone cannot show whether a component affected a
+                # modifier, an attribute upstream of that modifier, or both.
+                on_paths(event.get("event_id"), direct, indirect)
             for record_key in direct | indirect.keys():
                 records[record_key]["formula_consumed_count"] += 1
                 if on_consumed is not None:

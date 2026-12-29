@@ -303,6 +303,8 @@ def get_character_detail(db_path: Path, char_id: int, version_line: str = "relea
         navigation = {}
         if selection and "depot_navigation" in selection.get("sections", ()):
             from genshin_db.depot_navigation import character_depot_navigation
+            from genshin_db.runtime_queries import bind_source_cache
+            bind_source_cache(conn, db_path, version_line)
             navigation["depot_navigation"] = character_depot_navigation(conn, char_id, version_line)
         return project_detail({
             "character": character,

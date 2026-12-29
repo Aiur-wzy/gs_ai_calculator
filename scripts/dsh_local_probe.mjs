@@ -9,13 +9,17 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {pathToFileURL} from 'node:url'
 import {WorkerChannel} from '../plugins/dsh-genshin/host/worker.mjs'
 import {NativePlanFile} from '../plugins/dsh-genshin/host/plan-file.mjs'
+import {sampleForDatabase} from '../plugins/dsh-genshin/client-src/sample/identity.mjs'
 import {readIndex, compatible} from '../plugins/dsh-genshin/updates/release.mjs'
 import {exists, stageObject, verifyObject, publishStagedDirectory} from '../plugins/dsh-genshin/updates/storage.mjs'
 
 const repo = resolve(import.meta.dirname, '..')
 const root = join(repo, 'build', 'dsh-local-sync')
-const oldSample = join(repo, 'plugins/dsh-genshin/client-src/sample/two-noblesse.plan.json')
-const newSample = join(repo, 'tests/fixtures/dsh_plugin/two-noblesse-7.3.50.plan.json')
+function samplePath(database) {
+  const pair = sampleForDatabase(database)
+  assert.ok(pair,'No reviewed offline fixture for '+database)
+  return join(repo, 'plugins/dsh-genshin/client-src/sample',pair.stem+'.plan.json')
+}
 const digest = data => createHash('sha256').update(data).digest('hex')
 const json = async file => JSON.parse(await readFile(file))
 const methods = ['domain.bind','data.query','candidate.edit','candidate.summary','candidate.preflight',
@@ -44,7 +48,7 @@ async function baseline(options) {
   if (staging) await publishStagedDirectory(base,target,signal)
   return {version:'1.0.4',build:combo.worker.id,database:combo.database.id,
     command:join(target,'worker',combo.worker.entry),db:join(target,'database',combo.database.entry),
-    sample:oldSample,required:[],indexSequence:index.sequence}
+    sample:samplePath(combo.database.id),required:[],indexSequence:index.sequence}
 }
 
 function openWorker(pair,stateDir) {
@@ -168,7 +172,7 @@ assert.match(options.name,/^[A-Za-z0-9_-]{1,48}$/)
 const dir = join(root,'workers',options.name,'dist','GenshinDSHWorker')
 await verifyObject(dir,{files:options.inventory})
 const local = {version:options.version,build:options.build,database:options.database,required:options.required,
-  command:join(dir,'GenshinDSHWorker.exe'),db:join(root,'databases',options.database,'genshin.db'),sample:newSample}
+  command:join(dir,'GenshinDSHWorker.exe'),db:join(root,'databases',options.database,'genshin.db'),sample:samplePath(options.database)}
 const prior = options.rehearse ? await baseline(options) : null
 const steps = prior ? [prior,local,prior,local] : [local,local]
 const state = join(options.scratch,'worker-state')
